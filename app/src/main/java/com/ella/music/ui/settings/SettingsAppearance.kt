@@ -470,6 +470,8 @@ internal fun SettingsAppearanceSection(
             stringResource(R.string.settings_player_page_style_immersive_lyrics),
         SettingsManager.PLAYER_PAGE_STYLE_VINYL_TURNTABLE to
             stringResource(R.string.settings_player_page_style_vinyl_turntable),
+        SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL to
+            stringResource(R.string.settings_player_page_style_twilight_vinyl),
         SettingsManager.PLAYER_PAGE_STYLE_FAN_CARDS to
             stringResource(R.string.settings_player_page_style_fan_cards),
         SettingsManager.PLAYER_PAGE_STYLE_CINEMASCOPE to

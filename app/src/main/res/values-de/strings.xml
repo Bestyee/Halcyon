@@ -1921,6 +1921,8 @@
     <string name="settings_player_page_style_apple_music">Apple Music</string>
     <string name="settings_player_page_style_immersive_lyrics">Immersive Liedtexte</string>
     <string name="settings_player_page_style_vinyl_turntable">Vinyl-Plattenspieler</string>
+    <string name="settings_player_page_style_twilight_vinyl">Vinyl im Abendlicht</string>
+    <string name="player_toggle_transport_controls">Wiedergabesteuerung ein- oder ausblenden</string>
     <string name="settings_player_page_style_fan_cards">Kartenfächer</string>
     <string name="settings_player_page_style_cinemascope">Cinemascope</string>
     <string name="settings_player_page_style_signal">Signal</string>

@@ -1179,6 +1179,8 @@
     <string name="settings_player_page_style_apple_music">Apple Music</string>
     <string name="settings_player_page_style_immersive_lyrics">Immersive lyrics</string>
     <string name="settings_player_page_style_vinyl_turntable">Vinyl turntable</string>
+    <string name="settings_player_page_style_twilight_vinyl">Twilight Vinyl</string>
+    <string name="player_toggle_transport_controls">Show or hide playback controls</string>
     <string name="settings_player_page_style_fan_cards">Fanned cards</string>
     <string name="settings_player_page_style_cinemascope">Cinemascope</string>
     <string name="settings_player_page_style_signal">Signal</string>

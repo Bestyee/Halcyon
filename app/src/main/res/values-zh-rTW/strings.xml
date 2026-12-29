@@ -1994,6 +1994,8 @@
     <string name="settings_player_page_style_apple_music">Apple Music</string>
     <string name="settings_player_page_style_immersive_lyrics">沉浸歌詞</string>
     <string name="settings_player_page_style_vinyl_turntable">黑膠唱機</string>
+    <string name="settings_player_page_style_twilight_vinyl">暮光黑膠</string>
+    <string name="player_toggle_transport_controls">顯示或隱藏播放控制項</string>
     <string name="settings_player_page_style_fan_cards">卡片扇形</string>
     <string name="settings_player_page_style_cinemascope">膠卷</string>
     <string name="settings_player_page_style_signal">電波</string>

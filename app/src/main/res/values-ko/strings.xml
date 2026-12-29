@@ -1921,6 +1921,8 @@
     <string name="settings_player_page_style_apple_music">Apple Music</string>
     <string name="settings_player_page_style_immersive_lyrics">몰입형 가사</string>
     <string name="settings_player_page_style_vinyl_turntable">바이닐 턴테이블</string>
+    <string name="settings_player_page_style_twilight_vinyl">황혼의 레코드</string>
+    <string name="player_toggle_transport_controls">재생 컨트롤 표시 또는 숨기기</string>
     <string name="settings_player_page_style_fan_cards">카드 부채꼴</string>
     <string name="settings_player_page_style_cinemascope">시네마스코프</string>
     <string name="settings_player_page_style_signal">시그널</string>

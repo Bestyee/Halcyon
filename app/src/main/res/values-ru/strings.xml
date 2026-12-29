@@ -1908,6 +1908,8 @@
     <string name="settings_player_page_style_apple_music">Apple Music</string>
     <string name="settings_player_page_style_immersive_lyrics">Иммерсивный текст песни</string>
     <string name="settings_player_page_style_vinyl_turntable">Виниловый проигрыватель</string>
+    <string name="settings_player_page_style_twilight_vinyl">Винил в сумерках</string>
+    <string name="player_toggle_transport_controls">Показать или скрыть управление воспроизведением</string>
     <string name="settings_player_page_style_fan_cards">Веер карточек</string>
     <string name="settings_player_page_style_cinemascope">Синемаскоп</string>
     <string name="settings_player_page_style_signal">Сигнал</string>

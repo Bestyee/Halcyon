@@ -157,6 +157,7 @@ internal fun CoverPageContent(
     onLyricShare: () -> Unit,
     navigateToArtistOrChoose: (String) -> Unit,
     onShowLyrics: () -> Unit,
+    onClosePlayer: () -> Unit,
     onSwipePrevious: () -> Unit,
     drawBackground: Boolean = true,
     modifier: Modifier = Modifier
@@ -290,6 +291,7 @@ internal fun CoverPageContent(
             onToggleQueue = { onQueueExpandedChange(!queueExpanded) },
             onDismissQueue = { onQueueExpandedChange(false) },
             onShowLyrics = onShowLyrics,
+            onClosePlayer = onClosePlayer,
             onLyricLineClick = { line -> playerViewModel.seekTo(line.timeMs) },
             // #727: scrubbing the opening blank lyric row previews on the seek bar and
             // commits one seek on release instead of live-seeking every move.

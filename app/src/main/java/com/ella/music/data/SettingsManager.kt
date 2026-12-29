@@ -962,6 +962,7 @@ class SettingsManager(private val context: Context) :
         const val PLAYER_PAGE_STYLE_CINEMASCOPE = 5
         const val PLAYER_PAGE_STYLE_SIGNAL = 6
         const val PLAYER_PAGE_STYLE_EDITORIAL = 7
+        const val PLAYER_PAGE_STYLE_TWILIGHT_VINYL = 8
         const val DEFAULT_PLAYER_PAGE_STYLE = PLAYER_PAGE_STYLE_HALCYON
         const val PLAYER_PROGRESS_STYLE_GLOW = 0
         const val PLAYER_PROGRESS_STYLE_WAVEFORM = 1
@@ -1021,7 +1022,8 @@ class SettingsManager(private val context: Context) :
             PLAYER_PAGE_STYLE_FAN_CARDS,
             PLAYER_PAGE_STYLE_CINEMASCOPE,
             PLAYER_PAGE_STYLE_SIGNAL,
-            PLAYER_PAGE_STYLE_EDITORIAL -> style
+            PLAYER_PAGE_STYLE_EDITORIAL,
+            PLAYER_PAGE_STYLE_TWILIGHT_VINYL -> style
             else -> DEFAULT_PLAYER_PAGE_STYLE
         }
 

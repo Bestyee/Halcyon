@@ -1403,6 +1403,8 @@
     <string name="settings_player_page_style_apple_music">Apple Music</string>
     <string name="settings_player_page_style_immersive_lyrics">كلمات الأغاني الشاملة</string>
     <string name="settings_player_page_style_vinyl_turntable">مشغل الفينيل</string>
+    <string name="settings_player_page_style_twilight_vinyl">أسطوانة الشفق</string>
+    <string name="player_toggle_transport_controls">إظهار عناصر التحكم بالتشغيل أو إخفاؤها</string>
     <string name="settings_player_page_style_fan_cards">بطاقات مروحية</string>
     <string name="settings_player_page_style_cinemascope">سينماسكوب</string>
     <string name="settings_player_page_style_signal">إشارة</string>

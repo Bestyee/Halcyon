@@ -257,6 +257,7 @@ internal fun CoverPlayerPage(
     onToggleQueue: () -> Unit,
     onDismissQueue: () -> Unit,
     onShowLyrics: () -> Unit,
+    onClosePlayer: () -> Unit,
     onLyricLineClick: (LyricLine) -> Unit,
     onLyricLineLongClick: (LyricLine) -> Unit,
     /** #727: opening blank-lyric scrubs preview through the seek bar and commit on release. */
@@ -628,7 +629,9 @@ internal fun CoverPlayerPage(
     } else {
         null
     }
-    val canvasFill = !musicVideoVisible && displayedDynamicCover?.fillsPlayer(playerScreenAspectRatio) == true
+    val canvasFill = !musicVideoVisible &&
+        (playerPageStyle != SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL || (playerScreenAspectRatio ?: 0f) > 1f) &&
+        displayedDynamicCover?.fillsPlayer(playerScreenAspectRatio) == true
     val canvasChrome = rememberSpotifyCanvasChrome(
         active = canvasFill,
         paused = menuExpanded || localActionMenuPage != null || queueExpanded ||
@@ -1749,6 +1752,82 @@ internal fun CoverPlayerPage(
         }
 
         @Composable
+        fun VinylTransport(transportPalette: PlayerPalette, modifier: Modifier = Modifier.requiredHeight(76.dp)) {
+            PlayerTransportControls(
+                isPlaying = visualIsPlaying,
+                shuffleEnabled = shuffleEnabled,
+                repeatMode = repeatMode,
+                palette = transportPalette,
+                queueExpanded = queueExpanded,
+                playlist = playlist,
+                currentQueueIndexHint = currentQueueIndexHint,
+                favoriteSongKeys = favoriteSongKeys,
+                loadSongRating = loadSongRating,
+                ratingRevision = ratingRevision,
+                currentSongKey = song?.playlistIdentityKey(),
+                queueLocked = queueLocked,
+                onCyclePlaybackMode = onCyclePlaybackMode,
+                onToggleQueueLock = playerViewModel::toggleQueueLock,
+                onPrevious = onPrevious,
+                onPlayPause = syncMusicVideoPlayPause,
+                onNext = onNext,
+                onToggleQueue = onToggleQueue,
+                onDismissQueue = onDismissQueue,
+                onQueueSongClick = onQueueSongClick,
+                onRemoveQueueSong = onRemoveQueueSong,
+                onMoveQueueSong = onMoveQueueSong,
+                onRandomizeQueue = playerViewModel::randomizePlaylistOrder,
+                onAddQueueToPlaylist = onAddQueueToPlaylist,
+                onClearQueue = onClearQueue,
+                modifier = modifier
+            )
+        }
+
+        @Composable
+        fun TwilightVinylPage() {
+            TwilightVinylPlayer(
+                song = song,
+                playing = visualIsPlaying,
+                lyrics = lyrics,
+                lyricIndex = currentLyricIndex,
+                loading = lyricsLoading,
+                showTranslation = showTranslation,
+                font = fontFamily,
+                translationFont = translationFontFamily,
+                currentPosition = currentPosition,
+                duration = duration,
+                allowTapSeek = playerTapSeekEnabled,
+                queueExpanded = queueExpanded,
+                reserveStatus = shouldReserveStatusBar,
+                reserveNavigation = shouldReserveNavigationBar,
+                swipeModifier = coverSwipeModifier,
+                onClose = onClosePlayer,
+                onPlayPause = syncMusicVideoPlayPause,
+                onMenu = onToggleMenu,
+                onArtist = onArtist,
+                onLyrics = onShowLyrics,
+                onSeek = onSeek,
+                artwork = {
+                    AlbumArtView(
+                        song = song,
+                        embeddedCover = embeddedCover,
+                        coverModel = resolvedStaticCoverPreviewModel,
+                        artworkPainter = stableArtworkPainter,
+                        cornerRadius = 0.dp,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                },
+                video = {
+                    MusicVideoArtworkOverlay(modifier = Modifier.fillMaxSize())
+                },
+                controls = {
+                    VinylTransport(pagePalette.copy(onBackground = Color.White), Modifier.height(64.dp))
+                }
+            )
+        }
+
+        @Composable
         fun VinylTurntablePlayerPage() {
             // Continuous turntable spin. Pausing keeps the record where it stopped; resuming
             // continues from the stored angle instead of snapping back to zero.
@@ -2069,34 +2148,7 @@ internal fun CoverPlayerPage(
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                PlayerTransportControls(
-                    isPlaying = visualIsPlaying,
-                    shuffleEnabled = shuffleEnabled,
-                    repeatMode = repeatMode,
-                    palette = pagePalette,
-                    queueExpanded = queueExpanded,
-                    playlist = playlist,
-                    currentQueueIndexHint = currentQueueIndexHint,
-                    favoriteSongKeys = favoriteSongKeys,
-                    loadSongRating = loadSongRating,
-                    ratingRevision = ratingRevision,
-                    currentSongKey = song?.playlistIdentityKey(),
-                    queueLocked = queueLocked,
-                    onCyclePlaybackMode = onCyclePlaybackMode,
-                    onToggleQueueLock = playerViewModel::toggleQueueLock,
-                    onPrevious = onPrevious,
-                    onPlayPause = syncMusicVideoPlayPause,
-                    onNext = onNext,
-                    onToggleQueue = onToggleQueue,
-                    onDismissQueue = onDismissQueue,
-                    onQueueSongClick = onQueueSongClick,
-                    onRemoveQueueSong = onRemoveQueueSong,
-                    onMoveQueueSong = onMoveQueueSong,
-                    onRandomizeQueue = playerViewModel::randomizePlaylistOrder,
-                    onAddQueueToPlaylist = onAddQueueToPlaylist,
-                    onClearQueue = onClearQueue,
-                    modifier = Modifier.requiredHeight(76.dp)
-                )
+                VinylTransport(pagePalette)
                 PlayerBottomClearance(reserveNavigation = shouldReserveNavigationBar)
             }
         }
@@ -3703,6 +3755,7 @@ internal fun CoverPlayerPage(
                         ImmersiveLyricsPlayerPage()
                     }
                 }
+                SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL -> TwilightVinylPage()
                 com.ella.music.data.SettingsManager.PLAYER_PAGE_STYLE_VINYL_TURNTABLE -> {
                     Box(modifier = Modifier.fillMaxSize().spotifyCanvasChromeFade()) {
                         VinylTurntablePlayerPage()
@@ -4358,7 +4411,7 @@ internal fun CoverPlayerPage(
         }
 
         PlayerCoverActionSheet(
-            showHeaderFavorite = centerTitle,
+            showHeaderFavorite = centerTitle || selectedPlayerPageStyle == SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL,
             isFavorite = isFavorite,
             onToggleFavorite = onToggleFavorite,
             useAppleIcons = playerPageStyle == SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC && appleMusicUseAppleFavorite,

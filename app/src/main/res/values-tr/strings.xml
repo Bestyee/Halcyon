@@ -1403,6 +1403,8 @@
     <string name="settings_player_page_style_apple_music">Apple Music</string>
     <string name="settings_player_page_style_immersive_lyrics">Sarmal şarkı sözleri</string>
     <string name="settings_player_page_style_vinyl_turntable">Plak çalar</string>
+    <string name="settings_player_page_style_twilight_vinyl">Alacakaranlık plağı</string>
+    <string name="player_toggle_transport_controls">Oynatma kontrollerini göster veya gizle</string>
     <string name="settings_player_page_style_fan_cards">Yelpaze kartları</string>
     <string name="settings_player_page_style_cinemascope">Sinemaskop</string>
     <string name="settings_player_page_style_signal">Sinyal</string>

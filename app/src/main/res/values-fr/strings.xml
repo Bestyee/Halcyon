@@ -1921,6 +1921,8 @@
     <string name="settings_player_page_style_apple_music">Apple Music</string>
     <string name="settings_player_page_style_immersive_lyrics">Paroles immersives</string>
     <string name="settings_player_page_style_vinyl_turntable">Platine vinyle</string>
+    <string name="settings_player_page_style_twilight_vinyl">Vinyle au crépuscule</string>
+    <string name="player_toggle_transport_controls">Afficher ou masquer les commandes de lecture</string>
     <string name="settings_player_page_style_fan_cards">Cartes en éventail</string>
     <string name="settings_player_page_style_cinemascope">Cinémascope</string>
     <string name="settings_player_page_style_signal">Signal</string>

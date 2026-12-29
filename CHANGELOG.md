@@ -1,3 +1,8 @@
+# Unreleased
+
+- 新增可选的「暮光黑胶」竖屏播放页。唱片随播放旋转，轻触唱片可暂停或继续，轻触音柱可切换播放控件，轻触双行歌词可打开完整歌词。
+- Added the optional Twilight Vinyl portrait player. Tap the spinning record to pause or resume, the animated bars to toggle playback controls, or the two-line preview to open full lyrics.
+
 # 1.3.1
 
 From `1.3.0` to `1.3.1` — 列表、自定义分类与文件夹 / lists, custom categories, and folders.
