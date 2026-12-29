@@ -595,17 +595,16 @@ fun PlayerScreen(
         playerVisible = playerVisible && entryAligned
     )
 
-    val dismissPlayer = {
-        playerViewModel.setShowLyrics(false)
-        onBack()
-    }
     PlayerDismissMotionHost(
         openToken = openToken,
         onDismissProgressChange = onDismissProgressChange,
         // Always retain an in-app back handler while the player overlay is visible. Disabling
         // it made Android fall through to MainActivity's default back action and finish the app.
         backEnabled = playerDismissBackEnabled(playerVisible, restorePlayerOnBack),
-        onDismiss = dismissPlayer,
+        onDismiss = {
+            playerViewModel.setShowLyrics(false)
+            onBack()
+        },
         overlayContent = {
             PlayerLyricShareHost(
                 request = lyricShareRequest,
@@ -898,7 +897,6 @@ fun PlayerScreen(
                         },
                         navigateToArtistOrChoose = ::navigateToArtistOrChoose,
                         onShowLyrics = onShowLyrics,
-                        onClosePlayer = dismissPlayer,
                         onSwipePrevious = { playerViewModel.skipToPreviousTrack() },
                         drawBackground = false,
                         modifier = pageModifier

@@ -8,7 +8,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -48,9 +47,7 @@ internal fun TwilightVinylPlayer(
     lyrics: List<LyricLine>,
     lyricIndex: Int,
     loading: Boolean,
-    showTranslation: Boolean,
     font: FontFamily?,
-    translationFont: FontFamily?,
     currentPosition: Long,
     duration: Long,
     allowTapSeek: Boolean,
@@ -58,7 +55,6 @@ internal fun TwilightVinylPlayer(
     reserveStatus: Boolean,
     reserveNavigation: Boolean,
     swipeModifier: Modifier,
-    onClose: () -> Unit,
     onPlayPause: () -> Unit,
     onMenu: () -> Unit,
     onArtist: () -> Unit,
@@ -73,7 +69,6 @@ internal fun TwilightVinylPlayer(
     val showControls = expanded || queueExpanded
     val toggle = { expanded = !expanded }
     val toggleLabel = stringResource(R.string.player_toggle_transport_controls)
-    val closeLabel = stringResource(R.string.common_close)
     val playLabel = stringResource(R.string.desktop_lyric_play_pause)
     val moreLabel = stringResource(R.string.player_more_actions)
 
@@ -84,20 +79,7 @@ internal fun TwilightVinylPlayer(
                 .then(if (reserveNavigation) Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility) else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.weight(0.11f), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(48.dp).semantics { contentDescription = closeLabel }.playerNoIndicationClick(onClose),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(Modifier.size(32.dp).background(Color(0xD8222933), CircleShape)) {
-                        val d = size.width * 0.116f
-                        for (y in listOf(d, -d)) {
-                            val delta = Offset(d, y)
-                            drawLine(Color(0xEFFFFFFF), center - delta, center + delta, 1.7.dp.toPx(), StrokeCap.Round)
-                        }
-                    }
-                }
-            }
+            Spacer(Modifier.weight(0.035f))
             BoxWithConstraints(
                 Modifier.fillMaxWidth().weight(0.48f),
                 contentAlignment = Alignment.Center
@@ -141,10 +123,10 @@ internal fun TwilightVinylPlayer(
                 }
             }
             Box(
-                Modifier.weight(0.15f).fillMaxWidth().playerNoIndicationClick(onLyrics).padding(horizontal = 18.dp),
+                Modifier.weight(0.225f).fillMaxWidth().playerNoIndicationClick(onLyrics).padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
-                TwilightLyrics(lyrics, lyricIndex, showTranslation, loading, font, translationFont)
+                TwilightLyrics(lyrics, lyricIndex, loading, font)
             }
             CompositionLocalProvider(LocalPlayerContentColor provides Color.White) {
                 GlowSeekBar(
@@ -196,36 +178,60 @@ private fun TwilightText(
     )
 }
 
+internal class TwilightLyricWindow(lyrics: List<LyricLine>) {
+    private val lines = lyrics.mapIndexedNotNull { index, line ->
+        if (line.isOpeningMetadata) return@mapIndexedNotNull null
+        val text = line.text.takeUnless { it.isMusicSymbolOnly() } ?: line.backgroundText.orEmpty()
+        text.trim().takeUnless { it.isMusicSymbolOnly() }?.let { index to it }
+    }
+
+    val isEmpty get() = lines.isEmpty()
+
+    fun centerAt(sourceIndex: Int): Int {
+        val match = lines.binarySearchBy(sourceIndex) { it.first }
+        // During an interlude retain the last sung line. Before the first cue, preview line one.
+        return if (match >= 0) match else (-match - 2).coerceAtLeast(0)
+    }
+
+    fun textAt(position: Int): String = lines.getOrNull(position)?.second.orEmpty()
+}
+
 @Composable
 private fun TwilightLyrics(
-    lyrics: List<LyricLine>, index: Int, showTranslation: Boolean,
-    loading: Boolean, font: FontFamily?, translationFont: FontFamily?
+    lyrics: List<LyricLine>, index: Int, loading: Boolean, font: FontFamily?
 ) {
-    if (lyrics.isEmpty()) {
+    val window = remember(lyrics) { TwilightLyricWindow(lyrics) }
+    if (window.isEmpty) {
         if (!loading) TwilightText(stringResource(R.string.player_no_lyrics), 15, FontWeight.Medium, 0.76f, font)
         return
     }
     AnimatedContent(
-        targetState = index,
+        targetState = window.centerAt(index),
         transitionSpec = {
             val direction = if (targetState >= initialState) 1 else -1
-            (slideInVertically(tween(320)) { direction * it / 2 } + fadeIn(tween(260))) togetherWith
-                (slideOutVertically(tween(320)) { -direction * it / 2 } + fadeOut(tween(180)))
+            (slideInVertically(tween(320)) { direction * it / 3 } + fadeIn(tween(260))) togetherWith
+                (slideOutVertically(tween(320)) { -direction * it / 3 } + fadeOut(tween(210)))
         },
         contentAlignment = Alignment.Center,
         label = "vinylLyrics"
-    ) { lineIndex ->
-        val current = lyrics.getOrNull(lineIndex)
-        val translation = current?.translation?.trim()?.takeIf { showTranslation && it.isNotEmpty() }
-        val next = remember(lyrics, lineIndex) {
-            lyrics.asSequence().drop((lineIndex + 1).coerceAtLeast(0))
-                .firstOrNull { it.text.isNotBlank() && !it.isOpeningMetadata }?.text?.trim()
-        }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            TwilightText(current?.text?.trim().orEmpty(), 19, FontWeight.Bold, 1f, font, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(9.dp))
-            TwilightText(translation ?: next.orEmpty(), if (translation != null) 16 else 18,
-                FontWeight.SemiBold, 0.79f, if (translation == null) font else translationFont, Modifier.fillMaxWidth())
+    ) { center ->
+        Column(Modifier.fillMaxWidth().heightIn(max = 120.dp).fillMaxHeight()) {
+            for (offset in -1..1) {
+                val current = offset == 0
+                val text = window.textAt(center + offset)
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    if (text.isNotEmpty()) {
+                        TwilightText(
+                            text = text,
+                            size = if (current) 19 else 16,
+                            weight = if (current) FontWeight.Bold else FontWeight.Medium,
+                            alpha = if (current) 1f else 0.65f,
+                            font = font,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
         }
     }
 }
