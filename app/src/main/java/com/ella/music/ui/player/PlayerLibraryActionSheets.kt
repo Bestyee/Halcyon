@@ -8,8 +8,6 @@ import com.ella.music.R
 import com.ella.music.data.exception.WritePermissionRequiredException
 import com.ella.music.data.model.Song
 import com.ella.music.ui.components.ConfirmDangerDialog
-import com.ella.music.ui.components.EllaMiuixBottomSheet
-import com.ella.music.ui.components.SongAudioSheet
 import com.ella.music.ui.components.toast
 import com.ella.music.viewmodel.MainViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -28,20 +26,6 @@ internal fun PlayerLibraryActionSheets(
     onDeleteConfirmSongChange: (Song?) -> Unit,
     onWritePermissionRequired: (WritePermissionRequiredException, suspend () -> Unit) -> Unit
 ) {
-    songAudioSheetSong?.let { currentSong ->
-        EllaMiuixBottomSheet(
-            show = true,
-            enableNestedScroll = false,
-            title = stringResource(R.string.song_audio_sheet_title),
-            onDismissRequest = { onSongAudioSheetSongChange(null) }
-        ) {
-            SongAudioSheet(
-                song = currentSong,
-                onDismiss = { onSongAudioSheetSongChange(null) }
-            )
-        }
-    }
-
     ConfirmDangerDialog(
         show = deleteConfirmSong != null,
         title = stringResource(R.string.song_more_delete_song_title),

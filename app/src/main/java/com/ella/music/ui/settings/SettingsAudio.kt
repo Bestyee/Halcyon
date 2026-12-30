@@ -104,15 +104,11 @@ fun AudioSettingsScreen(
     val selectedDecoderMode = decoderMode.coerceIn(decoderLabels.indices)
     val audioOutputBackendValues = listOf(
         SettingsManager.AUDIO_OUTPUT_BACKEND_AUTO,
-        SettingsManager.AUDIO_OUTPUT_BACKEND_OPENSLES,
-        SettingsManager.AUDIO_OUTPUT_BACKEND_AAUDIO,
         SettingsManager.AUDIO_OUTPUT_BACKEND_HI_RES,
         SettingsManager.AUDIO_OUTPUT_BACKEND_AUDIOTRACK
     )
     val audioOutputBackendLabels = listOf(
         stringResource(R.string.settings_audio_output_backend_auto),
-        stringResource(R.string.settings_audio_output_backend_opensles),
-        stringResource(R.string.settings_audio_output_backend_aaudio),
         stringResource(R.string.settings_audio_output_backend_hires),
         stringResource(R.string.settings_audio_output_backend_audiotrack)
     )
@@ -219,18 +215,10 @@ fun AudioSettingsScreen(
         ),
         DropdownItem(
             title = audioOutputBackendLabels[1],
-            summary = stringResource(R.string.settings_audio_output_backend_compat_summary)
-        ),
-        DropdownItem(
-            title = audioOutputBackendLabels[2],
-            summary = stringResource(R.string.settings_audio_output_backend_compat_summary)
-        ),
-        DropdownItem(
-            title = audioOutputBackendLabels[3],
             summary = stringResource(R.string.settings_audio_output_backend_hires_summary)
         ),
         DropdownItem(
-            title = audioOutputBackendLabels[4],
+            title = audioOutputBackendLabels[2],
             summary = stringResource(R.string.settings_audio_output_backend_audiotrack_summary)
         )
     )
@@ -326,22 +314,6 @@ fun AudioSettingsScreen(
                 .padding(horizontal = 12.dp)
         ) {
             Spacer(modifier = Modifier.height(64.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()))
-            SmallTitle(text = stringResource(R.string.equalizer_section_effects))
-
-            SettingsCardGroup(highlight = highlightKey == "audio_effects") {
-                SettingsFocusAnchor(active = highlightKey == "audio_effects") {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.equalizer_screen_title) {
-                    ArrowPreference(
-                        title = stringResource(R.string.equalizer_screen_title),
-                        summary = stringResource(R.string.settings_audio_equalizer_summary),
-                        onClick = onNavigateToEqualizer
-                    )
-                    } // search-anchor:end
-
-                }
-            }
-
             SmallTitle(text = stringResource(R.string.settings_audio_output_section))
 
             SettingsCardGroup(highlight = highlightKey == "audio_output") {

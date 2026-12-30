@@ -61,31 +61,14 @@ internal class NoArtworkMediaNotificationProvider(
         lastMediaButtonPreferences = mediaButtonPreferences
         lastActionFactory = actionFactory
         lastCallback = onNotificationChangedCallback
-        PlaybackTickerState.setRefreshCallback {
-            onNotificationChangedCallback.onNotificationChanged(
-                createNotification(
-                    mediaSession,
-                    mediaButtonPreferences,
-                    actionFactory,
-                    onNotificationChangedCallback
-                )
-            )
-        }
         service.appShuffleEnabled = service.loadAppShuffleEnabled()
         ensureChannel()
         val player = mediaSession.player
         val metadata = player.mediaMetadata
-        val tickerPayload = PlaybackTickerState.current()
         val largeIcon = resolveLargeIcon(metadata)
-        service.updateOriginOsMediaIslandArtwork(mediaSession, largeIcon)
-        // Render the app-owned card from the ticker snapshot. Session metadata is published
-        // separately for MiPlay/Flyme/Bluetooth clients. Reading the session copy here caused
-        // two card rebuilds for each line and visible flashing on ColorOS media controls.
-        val contentTitle = tickerPayload?.text
-            ?: metadata.title?.takeIf { it.isNotBlank() }
+        val contentTitle = metadata.title?.takeIf { it.isNotBlank() }
             ?: service.getString(R.string.app_name)
-        val contentText = tickerPayload?.translation
-            ?: metadata.artist?.takeIf { it.isNotBlank() }
+        val contentText = metadata.artist?.takeIf { it.isNotBlank() }
             ?: metadata.albumTitle
             ?: ""
         val builder = NotificationCompat.Builder(service, CHANNEL_ID)
@@ -93,19 +76,11 @@ internal class NoArtworkMediaNotificationProvider(
             .setLargeIcon(largeIcon)
             .setContentTitle(contentTitle)
             .setContentText(contentText)
-            .setTicker(tickerPayload?.text)
             .setContentIntent(mediaSession.sessionActivity)
             .setDeleteIntent(actionFactory.createNotificationDismissalIntent(mediaSession))
             .setOnlyAlertOnce(true)
             .setOngoing(isMediaNotificationOngoing(player.playWhenReady, player.playbackState))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-
-        if (OriginOsMediaIslandAccess.isSupportedDevice()) {
-            // The optional island-only SuperX summary shares this group. With this one
-            // child, SystemUI displays the music card and omits the duplicate summary.
-            // Keep the child grouped before the island is posted or its setting loads.
-            builder.setGroup(OriginOsMediaIslandController.NOTIFICATION_GROUP)
-        }
 
         val compactIndices = mutableListOf<Int>()
         var actionCount = 0
@@ -143,14 +118,6 @@ internal class NoArtworkMediaNotificationProvider(
         val playbackModeAction = player.playbackModeAction()
         val selectedButtons = service.mediaNotificationButtonIds.toSet()
 
-        if (SettingsManager.MEDIA_NOTIFICATION_BUTTON_DESKTOP_LYRIC in selectedButtons) {
-            addCustomAction(
-                PlaybackService.ACTION_TOGGLE_DESKTOP_LYRIC,
-                service.desktopLyricNotificationIcon(),
-                service.getString(R.string.notification_action_desktop_lyric),
-                compact = false
-            )
-        }
         if (SettingsManager.MEDIA_NOTIFICATION_BUTTON_FAVORITE in selectedButtons) {
             addCustomAction(
                 PlaybackService.ACTION_TOGGLE_FAVORITE,
@@ -201,23 +168,7 @@ internal class NoArtworkMediaNotificationProvider(
             builder.foregroundServiceBehavior = NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
         }
         val notification = builder.build()
-        currentSong?.let { song ->
-            service.xiaomiMediaIslandShareParams(song)?.let { shareParams ->
-                notification.extras.putString("miui.focus.param.media", shareParams)
-            }
-        }
         Log.d(PlaybackService.TIMING_TAG, "notification update mediaId=${player.currentMediaItem?.mediaId}")
-        if (tickerPayload != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-                notification.extras.putBoolean("ticker_icon_switch", false)
-                notification.extras.putInt("ticker_icon", R.drawable.ic_flyme_ticker)
-                notification.extras.putString("ticker_text", tickerPayload.text)
-                notification.extras.putString("lyric", tickerPayload.text)
-                tickerPayload.translation?.let { notification.extras.putString("ticker_translation", it) }
-            }
-            notification.flags = notification.flags or FLAG_ALWAYS_SHOW_TICKER_FALLBACK
-            notification.flags = notification.flags or FLAG_ONLY_UPDATE_TICKER_FALLBACK
-        }
         return MediaNotification(NOTIFICATION_ID, notification)
     }
 

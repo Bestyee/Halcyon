@@ -28,19 +28,12 @@ import com.ella.music.data.repository.CoverUsage
 import com.ella.music.data.repository.MusicRepository
 import com.ella.music.data.repository.isWebDavRemoteSong
 import com.ella.music.data.repository.isFileLibraryRemoteSong
-import com.ella.music.player.DesktopLyricBridge
 import com.ella.music.player.ExoPlayerManager
-import com.ella.music.player.LyricGetterBridge
 import com.ella.music.player.LiveLyricNotificationBridge
 import com.ella.music.player.buildLiveLyricSecondaryText
 import com.ella.music.player.buildLiveLyricNotificationText
-import com.ella.music.player.LyriconBridge
 import com.ella.music.player.MediaNotificationLyricPatchPolicy
-import com.ella.music.player.OriginOsMediaIslandLyrics
 import com.ella.music.player.PlaybackService
-import com.ella.music.player.SuperLyricBridge
-import com.ella.music.player.TickerBridge
-import com.ella.music.player.XiaomiSuperIslandLyricBridge
 import com.ella.music.player.adjacentPlaylistIndex
 import com.ella.music.player.isSamePlaybackIdentity
 import androidx.media3.common.Player
@@ -110,13 +103,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         SharingStarted.Eagerly,
         SettingsManager.DEFAULT_PLAY_COUNT_THRESHOLD_DURATION_MS
     )
-    val lyriconBridge = LyriconBridge(application)
-    val tickerBridge = TickerBridge(application)
     private val liveLyricNotificationBridge = LiveLyricNotificationBridge(application)
-    private val xiaomiSuperIslandLyricBridge = XiaomiSuperIslandLyricBridge(application, viewModelScope)
-    val desktopLyricBridge = DesktopLyricBridge(application)
-    val superLyricBridge = SuperLyricBridge()
-    val lyricGetterBridge = LyricGetterBridge(application)
     private val playlistStore = PlaylistStore.getInstance(application)
     private val openSubsonicCollectionsStore = OpenSubsonicCollectionsStore.getInstance(application)
     private val playbackStatsStore = PlaybackStatsStore.getInstance(application)
@@ -328,9 +315,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val sleepTimerStopAfterSongKeys: StateFlow<Set<String>> = sleepTimerController.stopAfterSongKeys
 
     private var positionUpdateJob: Job? = null
-    private var seekExternalLyricSyncJob: Job? = null
     private var lastSentPlayingState: Boolean? = null
-    private var lastTickerPayload: Pair<String, String?>? = null
     private var lastLiveUpdateLyricPayload: LiveLyricNotificationState? = null
     private var liveUpdateArtwork: Bitmap? = null
 
@@ -360,21 +345,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var bluetoothLyricEnabled = false
     private var bluetoothLyricTranslationEnabled = true
     private var bluetoothLyricPronunciationEnabled = false
-    private var lyriconTranslationEnabled = true
-    private var lyriconPronunciationEnabled = false
-    private var samsungFloatingLyricTranslationEnabled = false
-    private var statusBarAllowPhoneticEnabled = false
-    private var tickerHideNotificationEnabled = false
     private var liveUpdateLyricEnabled = false
     private var liveUpdateLyricMode = SettingsManager.LIVE_UPDATE_LYRIC_MODE_ORIGINAL
     private var liveUpdateLyricDisplayMode = SettingsManager.LIVE_UPDATE_LYRIC_DISPLAY_MODE_COMPACT
     private var liveUpdateLyricSecondaryMode = SettingsManager.LIVE_UPDATE_LYRIC_SECONDARY_MODE_SONG
-    private var xiaomiSuperIslandLyricEnabled = false
-    private var desktopLyricHideWhenPausedEnabled = false
-    private var desktopLyricStatusBarModeEnabled = false
-    private var desktopLyricStatusBarHideWhenPausedEnabled = false
-    private var superLyricTranslationEnabled = true
-    private var superLyricPronunciationEnabled = false
     private var lyricSourceMode = SettingsManager.LYRIC_SOURCE_AUTO
     private var lyricOffsetOverrides = emptyMap<String, Long>()
     private var lyricBlacklistRules = emptyList<LyricBlacklistRule>()
@@ -413,13 +387,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         prewarmTimelineWaveforms()
         observeWebDavMetadataRevision()
         observePlayState()
-        initLyricon()
-        initTicker()
         initLiveUpdateLyric()
-        initXiaomiSuperIslandLyric()
-        initDesktopLyric()
-        initSuperLyric()
-        initLyricGetter()
         initLyricPageTranslation()
         initBluetoothLyric()
         playbackSettingsBridge.initShuffleMode()
@@ -440,101 +408,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         initLyricOpeningTemplate()
         playbackSettingsBridge.initBluetoothAutoPlay()
         playbackSettingsBridge.initExternalPlaybackSync()
-    }
-
-    private fun initLyricon() {
-        viewModelScope.launch {
-            val enabled = settingsManager.lyriconEnabled.first()
-            lyriconTranslationEnabled = settingsManager.lyriconTranslation.first()
-            lyriconPronunciationEnabled = settingsManager.lyriconPronunciation.first()
-            if (lyriconTranslationEnabled && lyriconPronunciationEnabled) {
-                lyriconTranslationEnabled = false
-                settingsManager.setLyriconTranslation(false)
-            }
-            lyriconBridge.setSecondaryMode(currentLyriconSecondaryMode())
-            lyriconBridge.setEnabled(enabled)
-            if (enabled) resendExternalLyrics()
-        }
-        viewModelScope.launch {
-            settingsManager.lyriconTranslation.distinctUntilChanged().collect { enabled ->
-                lyriconTranslationEnabled = enabled
-                if (enabled && lyriconPronunciationEnabled) {
-                    lyriconPronunciationEnabled = false
-                    settingsManager.setLyriconPronunciation(false)
-                }
-                lyriconBridge.setSecondaryMode(currentLyriconSecondaryMode())
-                if (lyriconBridge.isEnabled()) resendExternalLyrics(force = true)
-            }
-        }
-        viewModelScope.launch {
-            settingsManager.lyriconPronunciation.distinctUntilChanged().collect { enabled ->
-                lyriconPronunciationEnabled = enabled
-                if (enabled && lyriconTranslationEnabled) {
-                    lyriconTranslationEnabled = false
-                    settingsManager.setLyriconTranslation(false)
-                }
-                lyriconBridge.setSecondaryMode(currentLyriconSecondaryMode())
-                if (lyriconBridge.isEnabled()) resendExternalLyrics(force = true)
-            }
-        }
-    }
-
-    private fun initTicker() {
-        viewModelScope.launch {
-            val enabled = settingsManager.tickerEnabled.first()
-            val hideNotification = true
-            if (settingsManager.tickerHideNotification.first() != hideNotification) {
-                settingsManager.setTickerHideNotification(hideNotification)
-            }
-            tickerHideNotificationEnabled = hideNotification
-            samsungFloatingLyricTranslationEnabled = settingsManager.samsungFloatingLyricTranslation.first()
-            statusBarAllowPhoneticEnabled = settingsManager.statusBarAllowPhonetic.first()
-            tickerBridge.setHideNotification(hideNotification)
-            tickerBridge.setHeadsUpLyricsEnabled(settingsManager.tickerHeadsUpLyrics.first())
-            tickerBridge.setEnabled(enabled)
-            if (enabled) resendTickerLyric()
-        }
-        viewModelScope.launch {
-            settingsManager.tickerHideNotification.distinctUntilChanged().collect { enabled ->
-                if (!enabled) {
-                    settingsManager.setTickerHideNotification(true)
-                    return@collect
-                }
-                tickerHideNotificationEnabled = true
-                tickerBridge.setHideNotification(true)
-                lastTickerPayload = null
-                if (tickerBridge.isEnabled()) resendTickerLyric(force = true)
-            }
-        }
-        viewModelScope.launch {
-            settingsManager.tickerHeadsUpLyrics.distinctUntilChanged().collect { enabled ->
-                tickerBridge.setHeadsUpLyricsEnabled(enabled)
-                lastTickerPayload = null
-                if (tickerBridge.isEnabled()) resendTickerLyric(force = true)
-            }
-        }
-        viewModelScope.launch {
-            settingsManager.samsungFloatingLyricTranslation.distinctUntilChanged().collect { enabled ->
-                samsungFloatingLyricTranslationEnabled = enabled
-                if (samsungFloatingLyricTranslationEnabled && statusBarAllowPhoneticEnabled) {
-                    statusBarAllowPhoneticEnabled = false
-                    settingsManager.setStatusBarAllowPhonetic(false)
-                }
-                lastTickerPayload = null
-                if (tickerBridge.isEnabled()) resendTickerLyric()
-            }
-        }
-        viewModelScope.launch {
-            settingsManager.statusBarAllowPhonetic.distinctUntilChanged().collect { enabled ->
-                statusBarAllowPhoneticEnabled = enabled
-                if (enabled && samsungFloatingLyricTranslationEnabled) {
-                    samsungFloatingLyricTranslationEnabled = false
-                    settingsManager.setSamsungFloatingLyricTranslation(false)
-                }
-                lastTickerPayload = null
-                if (tickerBridge.isEnabled()) resendTickerLyric(force = true)
-            }
-        }
     }
 
     private fun initLiveUpdateLyric() {
@@ -576,129 +449,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     }
-
-    private fun initXiaomiSuperIslandLyric() {
-        viewModelScope.launch {
-            settingsManager.xiaomiSuperIslandSettings.distinctUntilChanged().collect { settings ->
-                xiaomiSuperIslandLyricBridge.setSettings(settings)
-                if (xiaomiSuperIslandLyricEnabled) resendXiaomiSuperIslandLyric()
-            }
-        }
-        viewModelScope.launch {
-            xiaomiSuperIslandLyricEnabled = settingsManager.xiaomiSuperIslandLyricEnabled.first()
-            xiaomiSuperIslandLyricBridge.setEnabled(xiaomiSuperIslandLyricEnabled)
-            if (xiaomiSuperIslandLyricEnabled) resendXiaomiSuperIslandLyric()
-        }
-        viewModelScope.launch {
-            settingsManager.xiaomiSuperIslandLyricEnabled.distinctUntilChanged().collect { enabled ->
-                xiaomiSuperIslandLyricEnabled = enabled
-                xiaomiSuperIslandLyricBridge.setEnabled(enabled)
-                if (enabled) resendXiaomiSuperIslandLyric()
-            }
-        }
-    }
-
-    private fun initDesktopLyric() {
-        viewModelScope.launch {
-            desktopLyricStatusBarModeEnabled = settingsManager.desktopLyricStatusBarMode.first()
-            desktopLyricHideWhenPausedEnabled = settingsManager.desktopLyricHideWhenPaused.first()
-            desktopLyricStatusBarHideWhenPausedEnabled = settingsManager.desktopLyricStatusBarHideWhenPaused.first()
-        }
-        viewModelScope.launch {
-            settingsManager.desktopLyricEnabled.distinctUntilChanged().collect { enabled ->
-                desktopLyricBridge.setEnabled(enabled)
-                if (enabled) {
-                    resendDesktopLyric()
-                }
-            }
-        }
-        viewModelScope.launch {
-            settingsManager.desktopLyricHideWhenPaused.distinctUntilChanged().collect { enabled ->
-                desktopLyricHideWhenPausedEnabled = enabled
-                if (!desktopLyricStatusBarModeEnabled && enabled && !isPlaying.value) {
-                    desktopLyricBridge.clearLyric()
-                } else {
-                    resendDesktopLyric()
-                }
-            }
-        }
-        viewModelScope.launch {
-            settingsManager.desktopLyricStatusBarMode.distinctUntilChanged().collect { statusBarMode ->
-                desktopLyricStatusBarModeEnabled = statusBarMode
-                if (activeDesktopLyricHideWhenPaused() && !isPlaying.value) desktopLyricBridge.clearLyric()
-                else resendDesktopLyric()
-            }
-        }
-        viewModelScope.launch {
-            settingsManager.desktopLyricStatusBarHideWhenPaused.distinctUntilChanged().collect { enabled ->
-                desktopLyricStatusBarHideWhenPausedEnabled = enabled
-                if (desktopLyricStatusBarModeEnabled && enabled && !isPlaying.value) desktopLyricBridge.clearLyric()
-                else resendDesktopLyric()
-            }
-        }
-    }
-
-    private fun activeDesktopLyricHideWhenPaused(): Boolean =
-        if (desktopLyricStatusBarModeEnabled) desktopLyricStatusBarHideWhenPausedEnabled
-        else desktopLyricHideWhenPausedEnabled
-
-    private fun initSuperLyric() {
-        viewModelScope.launch {
-            val enabled = settingsManager.superLyricEnabled.first()
-            superLyricTranslationEnabled = settingsManager.superLyricTranslation.first()
-            superLyricPronunciationEnabled = settingsManager.superLyricPronunciation.first()
-            if (superLyricTranslationEnabled && superLyricPronunciationEnabled) {
-                superLyricTranslationEnabled = false
-                settingsManager.setSuperLyricTranslation(false)
-            }
-            superLyricBridge.setSecondaryMode(currentSuperLyricSecondaryMode())
-            superLyricBridge.setEnabled(enabled)
-            if (enabled) resendSuperLyric()
-        }
-        viewModelScope.launch {
-            settingsManager.superLyricTranslation.distinctUntilChanged().collect { enabled ->
-                superLyricTranslationEnabled = enabled
-                if (enabled && superLyricPronunciationEnabled) {
-                    superLyricPronunciationEnabled = false
-                    settingsManager.setSuperLyricPronunciation(false)
-                }
-                superLyricBridge.setSecondaryMode(currentSuperLyricSecondaryMode())
-                if (superLyricBridge.isEnabled()) resendSuperLyric(force = true)
-            }
-        }
-        viewModelScope.launch {
-            settingsManager.superLyricPronunciation.distinctUntilChanged().collect { enabled ->
-                superLyricPronunciationEnabled = enabled
-                if (enabled && superLyricTranslationEnabled) {
-                    superLyricTranslationEnabled = false
-                    settingsManager.setSuperLyricTranslation(false)
-                }
-                superLyricBridge.setSecondaryMode(currentSuperLyricSecondaryMode())
-                if (superLyricBridge.isEnabled()) resendSuperLyric(force = true)
-            }
-        }
-    }
-
-    private fun initLyricGetter() {
-        viewModelScope.launch {
-            settingsManager.lyricGetterEnabled.distinctUntilChanged().collect { enabled ->
-                lyricGetterBridge.setEnabled(enabled)
-                if (enabled) resendLyricGetter(force = true)
-            }
-        }
-    }
-
-    private fun currentLyriconSecondaryMode(): LyriconBridge.SecondaryMode =
-        lyriconSecondaryMode(
-            translationEnabled = lyriconTranslationEnabled,
-            pronunciationEnabled = lyriconPronunciationEnabled
-        )
-
-    private fun currentSuperLyricSecondaryMode(): SuperLyricBridge.SecondaryMode =
-        superLyricSecondaryMode(
-            translationEnabled = superLyricTranslationEnabled,
-            pronunciationEnabled = superLyricPronunciationEnabled
-        )
 
     private fun initBluetoothLyric() {
         viewModelScope.launch {
@@ -937,11 +687,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     updateCurrentLyricIndex()
                     updatePlaybackStats()
                     updateSleepTimer()
-
-                    if (lyriconBridge.isEnabled()) {
-                        lyriconBridge.sendPosition(playerManager.currentPosition.value)
-                    }
-                    updateDesktopLyricFrame()
                 }.onFailure { error ->
                     AppLogStore.warn(
                         getApplication(),
@@ -990,7 +735,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     _lyrics.value = emptyList()
                     _currentLyricOffsetMs.value = 0L
                     _currentLyricIndex.value = -1
-                    clearExternalLyrics(clearLyricon = true, clearSuperLyricSong = true)
+                    clearExternalLyrics()
                     return@collectLatest
                 }
                 // Playlist records created before WebDAV metadata hydration may still contain
@@ -1095,11 +840,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 liveUpdateArtwork = notificationArtwork
                 val displayedLyrics = loadedLyricsForCurrentSong()
 
-                if (lyriconBridge.isEnabled()) {
-                    lyriconBridge.sendSong(activeSong, displayedLyrics)
-                }
                 if (displayedLyrics.isEmpty()) {
-                    clearExternalLyrics(clearLyricon = false, clearSuperLyricSong = false)
+                    clearExternalLyrics()
                 } else {
                     scheduleExternalLyricResend()
                 }
@@ -1131,21 +873,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             playerManager.isPlaying.collect { playing ->
                 if (lastSentPlayingState != playing) {
                     lastSentPlayingState = playing
-                    lyriconBridge.sendPlaybackState(playing)
                     if (!playing) {
-                        seekExternalLyricSyncJob?.cancel()
-                        seekExternalLyricSyncJob = null
-                        tickerBridge.clearLyric()
                         liveLyricNotificationBridge.clear()
                         lastLiveUpdateLyricPayload = null
-                        xiaomiSuperIslandLyricBridge.onPlaybackPaused()
-                        if (activeDesktopLyricHideWhenPaused()) {
-                            desktopLyricBridge.clearLyric()
-                        } else {
-                            resendDesktopLyric()
-                        }
-                        superLyricBridge.sendStop()
-                        lyricGetterBridge.clearLyric()
                         playerManager.clearBluetoothLyric()
                         lastBluetoothLyricPayload = null
                         bluetoothLyricRetryJob?.cancel()
@@ -1158,24 +888,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun sendSuperLyricAt(index: Int, lyrics: List<LyricLine>) {
-        if (!superLyricBridge.isEnabled() || !isPlaying.value) return
-
-        val line = lyrics.getOrNull(index) ?: return
-        superLyricBridge.sendLyric(
-            line = line,
-            positionMs = currentPosition.value,
-            showTranslation = _showLyricTranslation.value && superLyricTranslationEnabled
-        )
-    }
-
     private fun updateCurrentLyricIndex() {
         val songKey = currentSong.value?.lyricIdentityKey()
         if (songKey == null || _lyricsSongKey.value != songKey) {
-            // The backing list may still contain the previous song while the replacement is being
-            // fetched. Never advance/send that list against the new song's position.
             if (_currentLyricIndex.value != -1) _currentLyricIndex.value = -1
-            OriginOsMediaIslandLyrics.clear()
             liveLyricNotificationBridge.clear()
             lastLiveUpdateLyricPayload = null
             lastLyricPositionSongKey = songKey
@@ -1184,7 +900,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         val currentLyrics = _lyrics.value
         if (currentLyrics.isEmpty()) {
-            OriginOsMediaIslandLyrics.clear()
             liveLyricNotificationBridge.clear()
             lastLiveUpdateLyricPayload = null
             lastLyricPositionSongKey = songKey
@@ -1224,22 +939,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             _currentLyricIndex.value = index
 
             if (index >= 0 && index < currentLyrics.size) {
-                sendTickerLyric(index, currentLyrics)
                 sendBluetoothLyric(index, currentLyrics)
-                sendSuperLyricAt(index, currentLyrics)
-                sendLyricGetterAt(index, currentLyrics)
             }
         }
         if (index >= 0 && index < currentLyrics.size) {
-            // Word-timed lyrics can change while the line index remains stable. The Live Update
-            // helper deduplicates unchanged results, so this stays a 10 Hz calculation rather
-            // than a 10 Hz notification stream.
             sendLiveUpdateLyric(index, currentLyrics, effectivePosition)
-            sendXiaomiSuperIslandLyric(index, currentLyrics, effectivePosition)
         }
-        // Whole-line island text is independent of notification/translation lyric settings.
-        // StateFlow suppresses the unchanged line during the existing position ticker.
-        OriginOsMediaIslandLyrics.update(currentSong.value, currentLyrics.getOrNull(index))
         lastLyricPositionSongKey = songKey
         lastLyricPositionMs = effectivePosition
     }
@@ -1257,7 +962,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun resendExternalLyrics(force: Boolean = false) {
         val song = currentSong.value ?: return
         val songKey = song.lyricIdentityKey()
-        // Guard: if lyrics are loaded for a different song, skip this resend
         if (loadedLyricSongKey != null && loadedLyricSongKey != songKey) return
         if (_lyricsSongKey.value != songKey || _lyrics.value.isEmpty()) {
             val loaded = repository.getLyrics(song, lyricSourceMode)
@@ -1266,30 +970,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             setLoadedLyrics(song, loaded, notifyExternal = false)
         }
         val songLyrics = loadedLyricsForCurrentSong()
-        // Re-verify after potential async fetch
         if (playerManager.currentSong.value?.lyricIdentityKey() != songKey) return
-        lyriconBridge.sendSong(song, songLyrics)
-        lyriconBridge.sendPlaybackState(isPlaying.value)
-        lyriconBridge.sendPosition(currentPosition.value)
         if (songLyrics.isEmpty()) {
-            clearExternalLyrics(clearLyricon = false, clearSuperLyricSong = false)
+            clearExternalLyrics()
             return
         }
-        resendTickerLyric(force)
         resendLiveUpdateLyric(force)
-        resendXiaomiSuperIslandLyric()
-        resendDesktopLyric()
-        resendSuperLyric(force)
-        resendLyricGetter(force)
-    }
-
-    private fun resendTickerLyric(force: Boolean = false) {
-        if (!tickerBridge.isEnabled() || !isPlaying.value) return
-        if (force) lastTickerPayload = null
-        val index = _currentLyricIndex.value
-        val currentLyrics = loadedLyricsForCurrentSong()
-        if (currentLyrics.isEmpty()) return
-        sendTickerLyric(index, currentLyrics)
     }
 
     private fun resendLiveUpdateLyric(force: Boolean = false) {
@@ -1301,34 +987,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             index = _currentLyricIndex.value,
             lyrics = currentLyrics,
             positionMs = effectiveLyricPositionMs()
-        )
-    }
-
-    private fun resendXiaomiSuperIslandLyric() {
-        if (!xiaomiSuperIslandLyricEnabled || !isPlaying.value) return
-        val currentLyrics = loadedLyricsForCurrentSong()
-        if (currentLyrics.isEmpty()) return
-        sendXiaomiSuperIslandLyric(
-            index = _currentLyricIndex.value,
-            lyrics = currentLyrics,
-            positionMs = effectiveLyricPositionMs()
-        )
-    }
-
-    private fun sendXiaomiSuperIslandLyric(
-        index: Int,
-        lyrics: List<LyricLine>,
-        positionMs: Long
-    ) {
-        if (!xiaomiSuperIslandLyricEnabled || !isPlaying.value) return
-        val song = currentSong.value ?: return
-        val line = lyrics.getOrNull(index) ?: return
-        xiaomiSuperIslandLyricBridge.sendLyric(
-            song = song,
-            line = line,
-            positionMs = positionMs,
-            durationMs = duration.value,
-            artwork = liveUpdateArtwork
         )
     }
 
@@ -1385,65 +1043,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    private var desktopInterludeLyrics: List<LyricLine>? = null
-    private var desktopInterludeWindows = emptyList<com.ella.music.ui.player.AppleMusicInterlude>()
-
-    private fun desktopInterludeAt(lyrics: List<LyricLine>, position: Long): com.ella.music.ui.player.AppleMusicInterlude? {
-        if (desktopInterludeLyrics !== lyrics) {
-            desktopInterludeLyrics = lyrics
-            desktopInterludeWindows = lyrics.interludes()
-        }
-        return desktopInterludeWindows.firstOrNull { it.isActiveAt(position) }
-    }
-
-    private fun resendDesktopLyric() {
-        if (!desktopLyricBridge.isEnabled()) return
-        if (activeDesktopLyricHideWhenPaused() && !isPlaying.value) return
-        val index = _currentLyricIndex.value
-        val currentLyrics = loadedLyricsForCurrentSong()
-        if (currentLyrics.isEmpty()) return
-        desktopLyricBridge.sendLyric(
-            line = currentLyrics.getOrNull(index),
-            positionMs = effectiveLyricPositionMs(),
-            showTranslation = _showLyricTranslation.value,
-            showPronunciation = _showLyricPronunciation.value,
-            interlude = desktopInterludeAt(currentLyrics, effectiveLyricPositionMs()),
-            songHasPronunciation = desktopLyricSetHasPronunciation(currentLyrics),
-            songHasTranslation = desktopLyricSetHasTranslation(currentLyrics)
-        )
-    }
-
-    private fun updateDesktopLyricFrame() {
-        if (!desktopLyricBridge.isEnabled()) return
-        if (activeDesktopLyricHideWhenPaused() && !isPlaying.value) return
-        val index = _currentLyricIndex.value
-        val currentLyrics = loadedLyricsForCurrentSong()
-        val position = effectiveLyricPositionMs()
-        desktopLyricBridge.sendLyric(
-            currentLyrics.getOrNull(index), position,
-            _showLyricTranslation.value, _showLyricPronunciation.value,
-            desktopInterludeAt(currentLyrics, position),
-            songHasPronunciation = desktopLyricSetHasPronunciation(currentLyrics),
-            songHasTranslation = desktopLyricSetHasTranslation(currentLyrics)
-        )
-    }
-
-    // The floating desktop lyric reserves secondary rows so the original text never shifts when
-    // a line lacks a row other lines have (#727). Only report presence the user opted to display:
-    // the view reserves slots unconditionally once a flag says the song has them.
-    private fun desktopLyricSetHasPronunciation(lyrics: List<LyricLine>): Boolean =
-        lyrics.any { !it.pronunciation.isNullOrBlank() || it.pronunciationWords.isNotEmpty() }
-
-    private fun desktopLyricSetHasTranslation(lyrics: List<LyricLine>): Boolean =
-        lyrics.any { !it.translation.isNullOrBlank() }
-
-    /**
-     * The lyric page and Live Update already use [lastLyricPositionMs], which filters the small
-     * backwards samples emitted by the player position ticker.  Desktop lyrics animate from each
-     * received position anchor, so feeding them the raw value makes a single backwards sample
-     * visibly replay the current words. Keep all lyric surfaces on the same effective position;
-     * a real seek updates this value immediately in [applySeekSideEffects].
-     */
     private fun effectiveLyricPositionMs(): Long {
         val songKey = currentSong.value?.lyricIdentityKey()
         return if (songKey != null && songKey == lastLyricPositionSongKey) {
@@ -1453,33 +1052,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun resendSuperLyric(force: Boolean = false) {
-        if (!superLyricBridge.isEnabled() || !isPlaying.value) return
-        val index = _currentLyricIndex.value
-        val line = loadedLyricsForCurrentSong().getOrNull(index) ?: return
-        superLyricBridge.sendLyric(line, currentPosition.value, _showLyricTranslation.value && superLyricTranslationEnabled, force)
-    }
-
-    private fun sendLyricGetterAt(index: Int, lyrics: List<LyricLine>) {
-        if (!lyricGetterBridge.isEnabled() || !isPlaying.value) return
-        lyricGetterBridge.sendLyric(lyrics.getOrNull(index))
-    }
-
-    private fun resendLyricGetter(force: Boolean = false) {
-        if (!lyricGetterBridge.isEnabled() || !isPlaying.value) return
-        lyricGetterBridge.sendLyric(loadedLyricsForCurrentSong().getOrNull(_currentLyricIndex.value), force)
-    }
-
     private fun setLoadedLyrics(
         song: Song,
         rawLyrics: List<LyricLine>,
         notifyExternal: Boolean
     ) {
-        // Do not expose the old list while the new list is being transformed. The key is set
-        // again only after the display-time offset/blacklist pipeline has completed.
         _lyricsSongKey.value = null
         _currentLyricIndex.value = -1
-        OriginOsMediaIslandLyrics.clear()
         _rawLyrics.value = rawLyrics
         applyCurrentLyricOffset(song = song, notifyExternal = notifyExternal)
         _lyricsSongKey.value = song.lyricIdentityKey()
@@ -1512,21 +1091,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             _currentLyricIndex.value = -1
             suppressLeadingZeroLyric = true
             updateCurrentLyricIndex()
-            lastTickerPayload = null
             lastLiveUpdateLyricPayload = null
             lastBluetoothLyricPayload = null
         }
         if (!notifyExternal) return
-        if (lyriconBridge.isEnabled()) lyriconBridge.sendSong(song, loadedLyricsForCurrentSong())
-        superLyricBridge.sendSong(song)
         if (loadedLyricsForCurrentSong().isEmpty()) {
-            clearExternalLyrics(clearLyricon = false, clearSuperLyricSong = false)
+            clearExternalLyrics()
         } else {
-            resendTickerLyric(force = true)
             resendLiveUpdateLyric(force = true)
-            resendDesktopLyric()
-            resendSuperLyric(force = true)
-            resendLyricGetter(force = true)
             resendBluetoothLyric(force = true)
             scheduleExternalLyricResend()
         }
@@ -1538,11 +1110,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         externalLyricResendJob = viewModelScope.launch {
             repeat(3) { attempt ->
                 delay(350L + attempt * 550L)
-                // Skip if song changed since scheduling
                 if (currentSong.value?.lyricIdentityKey() != scheduledSongKey) return@launch
                 resendExternalLyrics(force = true)
                 resendBluetoothLyric(force = true)
-                resendLyricGetter(force = true)
             }
         }
     }
@@ -1553,24 +1123,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private fun List<LyricLine>.preparedForDisplay(): List<LyricLine> =
         preparedForDisplay(lyricBlacklistRules, hideLyricExtraInfo)
 
-    private fun clearExternalLyrics(clearLyricon: Boolean, clearSuperLyricSong: Boolean) {
+    private fun clearExternalLyrics() {
         externalLyricResendJob?.cancel()
         bluetoothLyricRetryJob?.cancel()
-        lastTickerPayload = null
         lastLiveUpdateLyricPayload = null
         lastBluetoothLyricPayload = null
-        tickerBridge.clearLyric()
         liveLyricNotificationBridge.clear()
-        xiaomiSuperIslandLyricBridge.clear()
-        desktopLyricBridge.clearLyric()
-        lyricGetterBridge.clearLyric()
         playerManager.clearBluetoothLyric()
-        if (clearLyricon) lyriconBridge.clearSong()
-        if (clearSuperLyricSong) {
-            superLyricBridge.destroy()
-        } else {
-            superLyricBridge.sendStop()
-        }
     }
 
     private fun initLyricPageTranslation() {
@@ -1733,29 +1292,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             suppressLeadingZero = positionMs in 0L until LEADING_ZERO_LYRIC_SUPPRESSION_MS
         ).index
         _currentLyricIndex.value = index
-        OriginOsMediaIslandLyrics.update(currentSong.value, lyrics.getOrNull(index))
-        scheduleSeekExternalLyricSync(positionMs)
-    }
-
-    /**
-     * A seek is a UI-critical controller command.  The Lyricon/SuperLyric publishers can make
-     * synchronous IPC calls, so issuing them for every tap on the lyric page used to leave those
-     * calls queued ahead of the next pause.  Coalesce a burst and publish only its final target.
-     */
-    private fun scheduleSeekExternalLyricSync(positionMs: Long) {
-        if (!lyriconBridge.isEnabled() && !superLyricBridge.isEnabled()) return
-        seekExternalLyricSyncJob?.cancel()
-        seekExternalLyricSyncJob = viewModelScope.launch(Dispatchers.IO) {
-            delay(SEEK_EXTERNAL_LYRIC_SYNC_DEBOUNCE_MS)
-            lyriconBridge.seekTo(positionMs)
-            if (!isPlaying.value || !superLyricBridge.isEnabled()) return@launch
-            val line = loadedLyricsForCurrentSong().getOrNull(_currentLyricIndex.value) ?: return@launch
-            superLyricBridge.sendLyric(
-                line = line,
-                positionMs = positionMs,
-                showTranslation = _showLyricTranslation.value && superLyricTranslationEnabled
-            )
-        }
     }
 
     fun toggleShuffle() = playerManager.toggleShuffle()
@@ -2106,7 +1642,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _lyricsSongKey.value = null
         _currentLyricIndex.value = -1
         _lyricsLoading.value = true
-        lastTickerPayload = null
         lastLiveUpdateLyricPayload = null
         lastBluetoothLyricPayload = null
         bluetoothLyricRetryJob?.cancel()
@@ -2143,16 +1678,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         setLoadedLyrics(song, songLyrics, notifyExternal = false)
         _lyricsLoading.value = false
         val displayedLyrics = loadedLyricsForCurrentSong()
-        if (lyriconBridge.isEnabled()) lyriconBridge.sendSong(song, displayedLyrics)
-        superLyricBridge.sendSong(song)
         if (displayedLyrics.isEmpty()) {
-            clearExternalLyrics(clearLyricon = false, clearSuperLyricSong = false)
+            clearExternalLyrics()
         } else {
-            if (tickerBridge.isEnabled()) resendTickerLyric(force = true)
             if (liveUpdateLyricEnabled) resendLiveUpdateLyric(force = true)
-            if (desktopLyricBridge.isEnabled()) resendDesktopLyric()
-            if (superLyricBridge.isEnabled()) resendSuperLyric(force = true)
-            if (lyricGetterBridge.isEnabled()) resendLyricGetter(force = true)
             if (bluetoothLyricEnabled) resendBluetoothLyric(force = true)
             scheduleExternalLyricResend()
         }
@@ -2195,48 +1724,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setLyricPagePronunciation(enabled: Boolean) {
         _showLyricPronunciation.value = enabled
-        resendDesktopLyric()
-    }
-
-    fun setLyriconEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setLyriconEnabled(enabled)
-            lyriconBridge.setEnabled(enabled)
-            if (enabled) {
-                currentSong.value?.let { song ->
-                    lyriconBridge.sendSong(song, loadedLyricsForCurrentSong())
-                    lyriconBridge.sendPlaybackState(isPlaying.value)
-                }
-            }
-        }
-    }
-
-    fun setLyriconTranslation(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setLyriconTranslation(enabled)
-            lyriconTranslationEnabled = enabled
-            if (enabled && lyriconPronunciationEnabled) {
-                lyriconPronunciationEnabled = false
-                settingsManager.setLyriconPronunciation(false)
-            }
-            lyriconBridge.setSecondaryMode(currentLyriconSecondaryMode())
-            if (lyriconBridge.isEnabled()) resendExternalLyrics(force = true)
-        }
-    }
-
-    fun setTickerEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setTickerEnabled(enabled)
-            if (enabled) {
-                settingsManager.setTickerHideNotification(true)
-                tickerHideNotificationEnabled = true
-            }
-            tickerBridge.setHideNotification(true)
-            tickerBridge.setHeadsUpLyricsEnabled(settingsManager.tickerHeadsUpLyrics.first())
-            tickerBridge.setEnabled(enabled)
-            lastTickerPayload = null
-            if (enabled) resendTickerLyric()
-        }
     }
 
     fun setLiveUpdateLyricEnabled(enabled: Boolean) {
@@ -2246,15 +1733,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             lastLiveUpdateLyricPayload = null
             liveLyricNotificationBridge.setEnabled(enabled)
             if (enabled) resendLiveUpdateLyric(force = true) else liveLyricNotificationBridge.clear()
-        }
-    }
-
-    fun setXiaomiSuperIslandLyricEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setXiaomiSuperIslandLyricEnabled(enabled)
-            xiaomiSuperIslandLyricEnabled = enabled
-            xiaomiSuperIslandLyricBridge.setEnabled(enabled)
-            if (enabled) resendXiaomiSuperIslandLyric()
         }
     }
 
@@ -2291,136 +1769,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             )
             lastLiveUpdateLyricPayload = null
             if (liveUpdateLyricEnabled) resendLiveUpdateLyric(force = true)
-        }
-    }
-
-    fun setTickerHideNotification(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setTickerHideNotification(true)
-            tickerHideNotificationEnabled = true
-            tickerBridge.setHideNotification(true)
-            lastTickerPayload = null
-            if (tickerBridge.isEnabled()) resendTickerLyric(force = true)
-        }
-    }
-
-    fun setTickerHeadsUpLyrics(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setTickerHeadsUpLyrics(enabled)
-            tickerBridge.setHeadsUpLyricsEnabled(enabled)
-            lastTickerPayload = null
-            if (tickerBridge.isEnabled()) resendTickerLyric(force = true)
-        }
-    }
-
-    fun setSamsungFloatingLyricTranslation(enabled: Boolean) {
-        viewModelScope.launch {
-            val safeEnabled = enabled
-            settingsManager.setSamsungFloatingLyricTranslation(safeEnabled)
-            samsungFloatingLyricTranslationEnabled = safeEnabled
-            if (safeEnabled && statusBarAllowPhoneticEnabled) {
-                statusBarAllowPhoneticEnabled = false
-                settingsManager.setStatusBarAllowPhonetic(false)
-            }
-            lastTickerPayload = null
-            if (tickerBridge.isEnabled()) resendTickerLyric()
-        }
-    }
-
-    fun setStatusBarAllowPhonetic(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setStatusBarAllowPhonetic(enabled)
-            statusBarAllowPhoneticEnabled = enabled
-            if (enabled && samsungFloatingLyricTranslationEnabled) {
-                samsungFloatingLyricTranslationEnabled = false
-                settingsManager.setSamsungFloatingLyricTranslation(false)
-            }
-            lastTickerPayload = null
-            if (tickerBridge.isEnabled()) resendTickerLyric(force = true)
-        }
-    }
-
-    fun setLyriconPronunciation(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setLyriconPronunciation(enabled)
-            lyriconPronunciationEnabled = enabled
-            if (enabled && lyriconTranslationEnabled) {
-                lyriconTranslationEnabled = false
-                settingsManager.setLyriconTranslation(false)
-            }
-            lyriconBridge.setSecondaryMode(currentLyriconSecondaryMode())
-            if (lyriconBridge.isEnabled()) resendExternalLyrics(force = true)
-        }
-    }
-
-    fun setDesktopLyricEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setDesktopLyricEnabled(enabled)
-            desktopLyricBridge.setEnabled(enabled)
-            if (enabled) resendDesktopLyric()
-        }
-    }
-
-    fun setDesktopLyricHideWhenPaused(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setDesktopLyricHideWhenPaused(enabled)
-            desktopLyricHideWhenPausedEnabled = enabled
-            desktopLyricBridge.applySettings()
-            if (!desktopLyricStatusBarModeEnabled && enabled && !isPlaying.value) {
-                desktopLyricBridge.clearLyric()
-            } else {
-                resendDesktopLyric()
-            }
-        }
-    }
-
-    fun applyDesktopLyricSettings() {
-        desktopLyricBridge.applySettings()
-        resendDesktopLyric()
-    }
-
-    fun setSuperLyricEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setSuperLyricEnabled(enabled)
-            superLyricBridge.setEnabled(enabled)
-            if (enabled) {
-                currentSong.value?.let { superLyricBridge.sendSong(it) }
-                resendSuperLyric()
-            }
-        }
-    }
-
-    fun setLyricGetterEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setLyricGetterEnabled(enabled)
-            lyricGetterBridge.setEnabled(enabled)
-            if (enabled) resendLyricGetter(force = true)
-        }
-    }
-
-    fun setSuperLyricTranslation(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setSuperLyricTranslation(enabled)
-            superLyricTranslationEnabled = enabled
-            if (enabled && superLyricPronunciationEnabled) {
-                superLyricPronunciationEnabled = false
-                settingsManager.setSuperLyricPronunciation(false)
-            }
-            superLyricBridge.setSecondaryMode(currentSuperLyricSecondaryMode())
-            if (superLyricBridge.isEnabled()) resendSuperLyric(force = true)
-        }
-    }
-
-    fun setSuperLyricPronunciation(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsManager.setSuperLyricPronunciation(enabled)
-            superLyricPronunciationEnabled = enabled
-            if (enabled && superLyricTranslationEnabled) {
-                superLyricTranslationEnabled = false
-                settingsManager.setSuperLyricTranslation(false)
-            }
-            superLyricBridge.setSecondaryMode(currentSuperLyricSecondaryMode())
-            if (superLyricBridge.isEnabled()) resendSuperLyric(force = true)
         }
     }
 
@@ -2465,21 +1813,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun sendTickerLyric(index: Int, lyrics: List<LyricLine>) {
-        if (!tickerBridge.isEnabled() || !playerManager.isPlaying.value) return
-
-        val payload = lyrics.lyricPayloadAt(index, samsungFloatingLyricTranslationEnabled) ?: return
-        if (payload == lastTickerPayload) return
-
-        lastTickerPayload = payload
-        val pronunciation = if (statusBarAllowPhoneticEnabled) {
-            lyrics.getOrNull(index)?.pronunciation?.takeIf { it.isNotBlank() }
-        } else {
-            null
-        }
-        tickerBridge.sendLyric(payload.first, payload.second, pronunciation)
-    }
-
     //endregion
 
     override fun onCleared() {
@@ -2496,15 +1829,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         super.onCleared()
         externalLyricResendJob?.cancel()
         positionUpdateJob?.cancel()
-        OriginOsMediaIslandLyrics.clear()
-        seekExternalLyricSyncJob?.cancel()
         sleepTimerController.dispose()
-        tickerBridge.clearLyric()
         liveLyricNotificationBridge.clear()
-        xiaomiSuperIslandLyricBridge.destroy()
-        lyricGetterBridge.clearLyric()
-        superLyricBridge.destroy()
-        lyriconBridge.destroy()
         playerManager.disconnect()
     }
 }

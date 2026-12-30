@@ -27,22 +27,27 @@ class AppLocaleTest {
     }
 
     @Test
-    fun systemChineseScriptAndRegionSelectTheMatchingVariant() {
+    fun systemChineseVariantResolvesToSimplifiedChinese() {
         val locale = resolveHalcyonLocale(
             SettingsManager.APP_LANGUAGE_SYSTEM,
             listOf(Locale.forLanguageTag("zh-Hant-HK"))
         )
 
-        assertEquals("TW", locale.country)
+        assertEquals(Locale.SIMPLIFIED_CHINESE, locale)
     }
 
     @Test
     fun explicitInAppChoiceOverridesDeviceLanguages() {
-        val locale = resolveHalcyonLocale(
-            SettingsManager.APP_LANGUAGE_DE,
+        val english = resolveHalcyonLocale(
+            SettingsManager.APP_LANGUAGE_EN,
             listOf(Locale.SIMPLIFIED_CHINESE, Locale.ENGLISH)
         )
+        val chinese = resolveHalcyonLocale(
+            SettingsManager.APP_LANGUAGE_ZH_CN,
+            listOf(Locale.ENGLISH)
+        )
 
-        assertEquals(Locale.GERMAN, locale)
+        assertEquals(Locale.ENGLISH, english)
+        assertEquals(Locale.SIMPLIFIED_CHINESE, chinese)
     }
 }

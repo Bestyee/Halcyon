@@ -96,15 +96,6 @@ class SongListSorterTest {
         )
     }
 
-    @Test
-    fun fastIndexSectionsResolveAsciiAndNonAsciiTitles() {
-        assertEquals("A", FastIndexSectionResolver.sectionForText("Alice"))
-
-        val section = FastIndexSectionResolver.sectionForText("中文")
-
-        assertTrue(section.isNotBlank())
-    }
-
     private fun song(
         id: Long = 1L,
         title: String = "Title",

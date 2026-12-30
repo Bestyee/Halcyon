@@ -5,7 +5,6 @@ import com.ella.music.data.model.Song
 import com.ella.music.data.model.albumIdentityId
 import com.ella.music.data.repository.readLibraryCacheSongs
 import com.ella.music.data.repository.writeLibrarySnapshotJson
-import com.ella.music.data.scanner.PersistentMetadataCache
 import com.ella.music.ui.components.selectMetadataCategoryCoverSong
 import com.ella.music.viewmodel.buildMetadataCategoryItems
 import com.ella.music.viewmodel.filterSongsForMetadataCategory
@@ -72,9 +71,6 @@ class CustomMetadataCategoriesTest {
             // Exercise the changed streaming format; Android AtomicFile itself is unchanged.
             file.bufferedWriter().use { writeLibrarySnapshotJson(it, listOf(original), emptyList()) }
             assertEquals(original, readLibraryCacheSongs(file).single())
-            val cached = PersistentMetadataCache.CachedMetadata.from(original)
-            val reloaded = PersistentMetadataCache.CachedMetadata.fromJson(cached.toJson())!!
-            assertEquals(original.customTags, reloaded.applyTo(original.copy(customTags = emptyMap(), customTagsLoaded = false)).customTags)
             file.writeText("""{"songs":[{"id":1,"title":"Old","path":"/old.mp3"}]}""")
             val old = readLibraryCacheSongs(file).single()
             assertTrue(old.customTags.isEmpty())

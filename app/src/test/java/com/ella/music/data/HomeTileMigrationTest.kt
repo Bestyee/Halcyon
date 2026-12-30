@@ -26,11 +26,4 @@ class HomeTileMigrationTest {
         assertTrue(shortcuts.intersect(features.toSet()).isEmpty())
         assertEquals(4, migratedHomeItems(order, "", true).split(',').size)
     }
-
-    @Test fun matchingDoesNotAcceptAnotherSingerWithSimilarName() {
-        assertTrue(artistImageNameMatches("周杰伦", "周杰伦 (Jay Chou)"))
-        assertTrue(artistImageNameMatches("JAY", "jay"))
-        assertFalse(artistImageNameMatches("Jay", "Jay Sean"))
-        assertFalse(artistImageNameMatches("", ""))
-    }
 }

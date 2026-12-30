@@ -30,8 +30,6 @@ import com.ella.music.R
 import sh.calvin.reorderable.ReorderableItem
 import com.ella.music.data.repository.MusicRepository
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.ella.music.ui.poster.PosterLyricScene
-import com.ella.music.ui.poster.PosterLyricStyle
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,30 +122,6 @@ class KaraokeGlowRenderingTest {
             redCover.delete()
             greenCover.delete()
         }
-    }
-
-    @Test fun aCachedNeteasePreviewIsLabelledAndExplainsItsPlaybackLimit() {
-        val context = RuntimeEnvironment.getApplication()
-        val info = com.ella.music.data.netease.NeteaseStreamInfo("", "exhigh", "mp3", 320000, 44100, isTrial = true)
-        context.getSharedPreferences("netease_served_quality", android.content.Context.MODE_PRIVATE).edit()
-            .putString(com.ella.music.data.netease.NeteaseStreamCache.cacheKey("123"),
-                com.ella.music.data.netease.encodeNeteaseServedQuality(info)).commit()
-        val store = com.ella.music.data.netease.NeteaseLibraryStore.getInstance(context)
-        val audio = store.audioInfoFor("123")
-        val song = com.ella.music.data.model.Song(123, "Preview track", "Artist", "Album", 0, 180000,
-            "halcyon-netease://song/123", "Preview track.mp3", onlineSource = "netease", onlineId = "123")
-        compose.setContent {
-            androidx.compose.runtime.CompositionLocalProvider(LocalPlayerSurfaceActive provides false) {
-                MiuixTheme {
-                    PlayerProgressBlock(currentPosition = 10000, duration = 30000, song = song, audioInfo = audio,
-                        bluetoothDeviceName = null, palette = PlayerPalette.Default, allowTapSeek = false,
-                        showTotalDuration = true, onSeek = {}, progressStyleOverride = SettingsManager.PLAYER_PROGRESS_STYLE_GLOW)
-                }
-            }
-        }
-        compose.onNodeWithText(context.getString(R.string.netease_trial_playback_badge), substring = true)
-            .assertIsDisplayed().performTouchInput { click(center) }
-        assertEquals(context.getString(R.string.netease_trial_playback_hint), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun lyricViewportTransitionSoftensOnlyTheConfiguredTopBoundary() {
@@ -314,10 +288,6 @@ class KaraokeGlowRenderingTest {
             assertEquals(SettingsManager.PLAYER_CLOCK_COLOR_COVER, settings.playerClockColor.first())
             for (color in 0..2) {
                 settings.setPlayerClockColor(color)
-                assertEquals(color, settings.playerClockColor.first())
-                val exported = settings.exportSettingsJson()
-                settings.setPlayerClockColor(-1)
-                settings.restoreSettingsJson(exported)
                 assertEquals(color, settings.playerClockColor.first())
             }
         }
@@ -505,40 +475,6 @@ class KaraokeGlowRenderingTest {
         output.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         compose.runOnIdle { below.value = true }
         checkAlignment()
-    }
-
-    @Test fun theaterPalettesIgnoreTheNormalPlayersRainbowSetting() {
-        val settings = SettingsManager.getInstance(RuntimeEnvironment.getApplication())
-        val style = mutableStateOf(PosterLyricStyle.Glow)
-        val position = mutableLongStateOf(1000L)
-        val time = mutableFloatStateOf(0f)
-        val line = LyricLine(0, "Weave that prosaic poem", words = listOf(
-            LyricWord("Weave ", 0, 800), LyricWord("that ", 800, 1500),
-            LyricWord("prosaic ", 1500, 2500), LyricWord("poem", 2500, 3500)), endMs = 3500)
-        fun rainbow(enabled: Boolean) {
-            boundedSettings {
-                settings.setLyricRainbowEnabled(enabled)
-                settings.lyricRainbowEnabled.first { it == enabled }
-            }
-            compose.waitForIdle()
-        }
-        compose.setContent {
-            Box(Modifier.size(640.dp, 360.dp).testTag("theater-palette")) {
-                PosterLyricScene(style.value, listOf(line), 0, position, time, "", false, false)
-            }
-        }
-        for (scene in PosterLyricStyle.entries) {
-            compose.runOnIdle { style.value = scene }
-            rainbow(false)
-            val original = compose.onNodeWithTag("theater-palette").captureToImage().asAndroidBitmap()
-            rainbow(true)
-            val configured = compose.onNodeWithTag("theater-palette").captureToImage().asAndroidBitmap()
-            assertTrue("$scene must retain its own lyric colors", original.sameAs(configured))
-            val output = File("build/outputs/poster-wall-preview/theater-${scene.name.lowercase()}.png")
-            output.parentFile.mkdirs()
-            output.outputStream().use { configured.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        }
-        rainbow(false)
     }
 
     @Test fun goldenGlowWaitsUntilTheRevealActuallyReachesAGlyphStroke() {

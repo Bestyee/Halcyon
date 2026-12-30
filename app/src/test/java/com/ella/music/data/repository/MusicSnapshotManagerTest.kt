@@ -48,19 +48,6 @@ class MusicSnapshotManagerTest {
     }
 
     @Test
-    fun updateRatingSnapshotStoresRefreshedFileMetadata() {
-        val manager = snapshotManager()
-        val refreshed = song(path = "/music/song.flac", dateModified = 9_000L, fileSize = 777L)
-
-        manager.updateRatingSnapshot(refreshed, 5)
-
-        val entry = manager.ratingSnapshotEntry(refreshed)
-        assertEquals(9_000L, entry?.dateModified)
-        assertEquals(777L, entry?.fileSize)
-        assertEquals("/music/song.flac", entry?.path)
-    }
-
-    @Test
     fun clearMetadataCacheOnlyClearsExactSongKey() {
         val manager = snapshotManager()
         val first = song(id = 1L, path = "/music/one.flac")

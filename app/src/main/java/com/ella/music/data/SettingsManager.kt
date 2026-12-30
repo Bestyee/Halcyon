@@ -63,14 +63,19 @@ enum class BottomBarStyle {
 class SettingsManager(private val context: Context) :
     SystemLyricSettingsAccess by SystemLyricSettingsAccessImpl(context),
     PlaybackSettingsAccess by PlaybackSettingsAccessImpl(context),
-    AudioEffectSettingsAccess by AudioEffectSettingsAccessImpl(context),
-    EqualizerPresetSettingsAccess by EqualizerPresetSettingsAccessImpl(context),
     LyricSettingsAccess by LyricSettingsAccessImpl(context),
     PlayerUiSettingsAccess by PlayerUiSettingsAccessImpl(context),
     AppearanceSettingsAccess by AppearanceSettingsAccessImpl(context),
     LibrarySettingsAccess by LibrarySettingsAccessImpl(context),
     SortSettingsAccess by SortSettingsAccessImpl(context),
     RemoteSourceSettingsAccess by RemoteSourceSettingsAccessImpl(context) {
+
+    val platformSpatialAudioEnabled: Flow<Boolean> =
+        context.dataStore.data.map { it[KEY_PLATFORM_SPATIAL_AUDIO_ENABLED] ?: false }
+
+    suspend fun setPlatformSpatialAudioEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_PLATFORM_SPATIAL_AUDIO_ENABLED] = enabled }
+    }
 
     internal val applicationContext: Context get() = context.applicationContext
 

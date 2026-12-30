@@ -32,17 +32,6 @@ class PlaybackSourceNavigationTest {
         assertEquals(CategoryResumeKeys.playlist("beta"), sources[song(3L, "C").playlistIdentityKey()])
     }
 
-    @Test
-    fun recentSongSourceCanBeClearedBeforeIndependentPlayback() {
-        val songKey = "recent-song"
-        PlaybackSourceNavigation.updateSource(null)
-        PlaybackSourceNavigation.recordSongSources(mapOf(songKey to CategoryResumeKeys.DASHBOARD))
-
-        PlaybackSourceNavigation.clearSourceForSong(songKey)
-
-        assertNull(PlaybackSourceNavigation.sourceForSong(songKey))
-    }
-
     private fun song(id: Long, title: String): Song = Song(
         id = id,
         title = title,

@@ -2,7 +2,6 @@ package com.ella.music.viewmodel
 
 import com.ella.music.data.PlaybackHistoryEntry
 import com.ella.music.data.PlaybackHistorySource
-import com.ella.music.data.lastfm.LastFmTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -27,41 +26,6 @@ class MainViewModelListeningHistoryTest {
         assertEquals(2, merged.size)
         assertSame(local, merged.single { it.source == PlaybackHistorySource.LOCAL })
         assertEquals(remoteDistinct, merged.single { it.source == PlaybackHistorySource.LAST_FM })
-    }
-
-    @Test
-    fun combinedDurationDoesNotCountTheSameLocalAndRemoteListenTwice() {
-        val local = PlaybackHistoryEntry(
-            songId = 42L,
-            title = "See You Again",
-            artist = "Wiz Khalifa",
-            album = "Furious 7",
-            playedAt = 1_000_000L
-        )
-        val remote = LastFmTrack(
-            title = "See You Again",
-            artist = "Wiz Khalifa",
-            album = "Furious 7",
-            playedAt = 1_030_000L,
-            durationMs = 90_000L
-        )
-
-        assertEquals(
-            emptyMap<String, Long>(),
-            estimateLastFmDailyListenMs(listOf(remote), emptyList(), listOf(local))
-        )
-    }
-
-    @Test
-    fun remoteHistoryUsesAStableEntryIdThatCanBeHiddenLocally() {
-        val track = LastFmTrack(
-            title = "Bad record",
-            artist = "Unknown",
-            album = "Broken import",
-            playedAt = 1_000_000L
-        )
-
-        assertEquals(track.toPlaybackHistoryEntry().entryId, track.toPlaybackHistoryEntry().entryId)
     }
 
     @Test

@@ -43,7 +43,6 @@ import com.ella.music.ui.playlist.PlaylistDetailScreen
 import com.ella.music.ui.playlist.PlaylistScreen
 import com.ella.music.ui.search.LibrarySearchScreen
 import com.ella.music.ui.settings.AudioSettingsScreen
-import com.ella.music.ui.settings.EqualizerScreen
 import com.ella.music.ui.settings.BottomNavigationSettingsScreen
 import com.ella.music.ui.settings.PlayerShortcutSettingsScreen
 import com.ella.music.ui.settings.AppearanceSubpageScreen
@@ -829,11 +828,6 @@ internal fun AppNavigation(
             mainDestination(Screen.Settings.route, backStackEntry)
         }
 
-        navigationPage(Screen.ExperimentalSettings.route) {
-            com.ella.music.ui.settings.ExperimentalSettingsScreen(
-                onBack = { navController.popBackStack() })
-        }
-
         navigationPage(
             route = Screen.AudioSettings.route,
             arguments = listOf(navArgument("highlight") { defaultValue = "" })
@@ -841,21 +835,9 @@ internal fun AppNavigation(
             AudioSettingsScreen(
                 onBack = { navController.popBackStack() },
                 playerViewModel = playerViewModel,
-                onNavigateToEqualizer = { navController.navigate(Screen.Equalizer.createRoute()) },
+                onNavigateToEqualizer = {},
                 highlightKey = backStackEntry.arguments?.getString("highlight").orEmpty()
             )
-        }
-
-        navigationPage(
-            route = Screen.Equalizer.route,
-            arguments = listOf(navArgument("highlight") { defaultValue = "" })
-        ) { backStackEntry ->
-            SettingsLevel3Or4Scope(closeSettings) {
-                EqualizerScreen(
-                    onBack = { navController.popBackStack() },
-                    highlightKey = backStackEntry.arguments?.getString("highlight").orEmpty()
-                )
-            }
         }
 
         navigationPage(Screen.SettingsWizard.route) {

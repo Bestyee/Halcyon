@@ -74,13 +74,11 @@ internal fun SettingsLyricsSection(
     var showLyricSizingSheet by remember { mutableStateOf(false) }
     var showPlayerMiniLyricsSheet by remember { mutableStateOf(false) }
     var showOpeningTemplateSheet by remember { mutableStateOf(false) }
-    var showXiaomiSuperIslandSheet by remember { mutableStateOf(false) }
     val searchRequest = SettingsSearchFocus.request
     androidx.compose.runtime.LaunchedEffect(searchRequest?.token) {
         when (searchRequest?.sheet) {
             "sizing" -> showLyricSizingSheet = true
             "mini" -> showPlayerMiniLyricsSheet = true
-            "island" -> showXiaomiSuperIslandSheet = true
         }
     }
     var blacklistDraft by remember(lyricLineBlacklist) { mutableStateOf(lyricLineBlacklist.joinToString("\n")) }
@@ -383,46 +381,18 @@ internal fun SettingsLyricsSection(
         }
     }
 
-    SettingsCardGroup(highlight = highlightKey == "lyricon") {
-        Column {
-            SettingsLyriconControls(playerViewModel = playerViewModel, highlightKey = highlightKey)
-        }
-    }
-
     SettingsCardGroup(
-        highlight = highlightKey == "live_update_lyric" || highlightKey == "vivo_atom_walkman_whitelist"
+        highlight = highlightKey == "live_update_lyric"
     ) {
         Column {
             SettingsLiveUpdateLyricControls(
                 playerViewModel = playerViewModel,
-                highlightKey = highlightKey,
-                onOpenXiaomiSuperIslandSettings = { showXiaomiSuperIslandSheet = true }
+                highlightKey = highlightKey
             )
         }
     }
 
-    EllaMiuixBottomSheet(
-        show = showXiaomiSuperIslandSheet,
-        title = stringResource(R.string.settings_xiaomi_super_island_custom),
-        onDismissRequest = { showXiaomiSuperIslandSheet = false }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 650.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            SettingsXiaomiSuperIslandControls()
-        }
-    }
-
-    SettingsCardGroup(highlight = highlightKey == "desktop_lyric") {
-        Column {
-            SettingsDesktopLyricControls(playerViewModel = playerViewModel, highlightKey = highlightKey)
-        }
-    }
-
-    SettingsCardGroup(highlight = highlightKey == "lyric_output" || highlightKey == "coloros_lock_screen_lyric") {
+    SettingsCardGroup(highlight = highlightKey == "lyric_output") {
         Column {
             SettingsLyricOutputControls(
                 playerViewModel = playerViewModel,

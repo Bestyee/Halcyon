@@ -116,7 +116,6 @@ import com.ella.music.ui.navigation.Screen
 import com.ella.music.ui.navigation.EXTRA_SHORTCUT_ACTION
 import com.ella.music.ui.navigation.SHORTCUT_ACTION_PLAY
 import com.ella.music.ui.navigation.SHORTCUT_ACTION_SHUFFLE_ALL
-import com.ella.music.player.DesktopLyricService
 import com.ella.music.ui.player.PlayerScreen
 import com.ella.music.ui.player.AppNowPlayingFlowBackground
 import com.ella.music.ui.player.rememberAppNowPlayingArtwork
@@ -412,18 +411,7 @@ fun EllaApp(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            playerViewModel.desktopLyricBridge.setHostPage(DesktopLyricService.HOST_PAGE_NONE)
         }
-    }
-    LaunchedEffect(isPlayerVisible, showLyrics, appInForeground) {
-        playerViewModel.desktopLyricBridge.setHostPage(
-            when {
-                !appInForeground -> DesktopLyricService.HOST_PAGE_NONE
-                isPlayerVisible && showLyrics -> DesktopLyricService.HOST_PAGE_LYRICS
-                isPlayerVisible -> DesktopLyricService.HOST_PAGE_PLAYER
-                else -> DesktopLyricService.HOST_PAGE_NONE
-            }
-        )
     }
     val libraryCacheLoaded by mainViewModel.libraryCacheLoaded.collectAsState()
     val setupWizardCompleted by settingsManager.setupWizardCompleted.collectAsState(initial = true)

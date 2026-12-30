@@ -390,20 +390,6 @@ fun SongMoreActionHost(
         }
     }
 
-    songAudioSong?.let { song ->
-        EllaMiuixBottomSheet(
-            show = true,
-            enableNestedScroll = false,
-            title = songAudioTitle,
-            onDismissRequest = { songAudioSong = null }
-        ) {
-            SongAudioSheet(
-                song = song,
-                onDismiss = { songAudioSong = null }
-            )
-        }
-    }
-
     SongMorePlaylistActionSheets(
         context = context,
         mainViewModel = mainViewModel,

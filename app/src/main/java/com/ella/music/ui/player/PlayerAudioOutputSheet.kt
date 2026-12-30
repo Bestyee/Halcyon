@@ -52,10 +52,6 @@ internal fun AudioOutputInfoSheetContent(
     val requestedBitDepth by settingsManager.audioOutputBitDepth.collectAsState(initial = 0)
     val requestedSampleRate by settingsManager.audioOutputSampleRate.collectAsState(initial = 0)
     val replayGainMode by settingsManager.replayGainMode.collectAsState(initial = SettingsManager.REPLAY_GAIN_OFF)
-    val eqEnabled by settingsManager.eqEnabled.collectAsState(initial = false)
-    val bassBoostEnabled by settingsManager.bassBoostEnabled.collectAsState(initial = false)
-    val virtualizerEnabled by settingsManager.virtualizerEnabled.collectAsState(initial = false)
-    val reverbPreset by settingsManager.reverbPreset.collectAsState(initial = 0)
     val resolvedAudioInfo by produceState(initialValue = audioInfo, song, audioInfo) {
         value = audioInfo ?: song?.let { current ->
             withContext(Dispatchers.IO) {
@@ -106,10 +102,6 @@ internal fun AudioOutputInfoSheetContent(
         playbackPcmEncodingLabel(info.outputEncoding)
     ).joinToString(" → ")
     val dsp = buildList {
-        if (eqEnabled) add(stringResource(R.string.equalizer_master))
-        if (bassBoostEnabled) add(stringResource(R.string.equalizer_bass_boost))
-        if (virtualizerEnabled) add(stringResource(R.string.equalizer_virtualizer))
-        if (reverbPreset > 0) add(stringResource(R.string.equalizer_reverb))
         if (replayGainMode != SettingsManager.REPLAY_GAIN_OFF) add("ReplayGain")
     }.joinToString(" · ").ifBlank { stringResource(R.string.player_audio_output_dsp_bypass) }
     val decoder = when (decoderMode) {

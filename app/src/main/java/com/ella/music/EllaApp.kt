@@ -1,29 +1,22 @@
 package com.ella.music
 
 import android.app.Application
-import android.os.Build
 import com.ella.music.data.AppLogcatCollector
 import com.ella.music.data.AppLogStore
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.repository.RemoteAudioCache
 import com.ella.music.oem.AppMemoryTrimAdapter
-import com.ella.music.oem.HyperOsFairMemoryAdapter
 import com.ella.music.ui.LibrarySortUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class EllaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // Before anything touches DataStore: tells a clean install apart from an over-install.
         runCatching { com.ella.music.data.AppUpgradeNotice.capture(this) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            runCatching { HiddenApiBypass.addHiddenApiExemptions("") }
-                .onFailure { AppLogStore.warn(this, "EllaApp", "Unable to exempt hidden APIs", it) }
-        }
         RemoteAudioCache.init(this)
         AppLogStore.install(this)
         AppLogcatCollector.start(this)
@@ -33,7 +26,6 @@ class EllaApp : Application() {
             previousHandler?.uncaughtException(thread, throwable)
         }
         AppLogStore.info(this, "EllaApp", "Application started")
-        HyperOsFairMemoryAdapter.initialize(this)
         AppMemoryTrimAdapter.initialize(this)
 
         val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

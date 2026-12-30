@@ -27,9 +27,7 @@ internal class EllaLibrarySessionCallback(
             .buildUpon()
         if (controller.isTrusted) {
             sessionCommandsBuilder
-                .add(SessionCommand(PlaybackService.ACTION_TOGGLE_TRANSLATION, Bundle.EMPTY))
                 .add(SessionCommand(PlaybackService.ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
-                .add(SessionCommand(PlaybackService.ACTION_TOGGLE_DESKTOP_LYRIC, Bundle.EMPTY))
                 .add(SessionCommand(PlaybackService.ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY))
                 .add(SessionCommand(PlaybackService.ACTION_UPDATE_NOTIFICATION_LYRIC, Bundle.EMPTY))
                 .add(SessionCommand(PlaybackService.ACTION_SYNC_PLAYBACK_MODE, Bundle.EMPTY))
@@ -77,16 +75,6 @@ internal class EllaLibrarySessionCallback(
             SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED)
         }
         return Futures.immediateFuture(result)
-    }
-
-    override fun onSetMediaItems(
-        session: MediaSession,
-        controller: MediaSession.ControllerInfo,
-        mediaItems: List<MediaItem>,
-        startIndex: Int,
-        startPositionMs: Long
-    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        return service.prepareOplusLyricForSetMediaItems(mediaItems, startIndex, startPositionMs)
     }
 
     override fun onGetLibraryRoot(

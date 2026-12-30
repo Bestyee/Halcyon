@@ -147,13 +147,6 @@ android {
         targetSdk = 37
         versionCode = 41
         versionName = appVersionName + if (originOsTestBuild) "-originos-test" else ""
-        externalNativeBuild {
-            cmake {
-                cppFlags += "-std=c++17"
-                // Oboe (prefab) ships against the shared STL.
-                arguments += "-DANDROID_STL=c++_shared"
-            }
-        }
     }
 
     splits {
@@ -222,11 +215,8 @@ android {
     }
 
     buildFeatures {
-        // The Shizuku user service uses a small app-local Binder interface.
-        aidl = true
         compose = true
         buildConfig = true
-        prefab = true
     }
 
     lint {
@@ -235,13 +225,6 @@ android {
         // Skip the automatic release-gate lint so assembleRelease can package; run :app:lint
         // separately when you want a full report.
         checkReleaseBuilds = false
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
     }
 
     packaging {
@@ -306,22 +289,15 @@ dependencies {
     implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.ui)
-    // Optional on-device enhancement: enables HONOR's 96-192 kHz playback path when the
-    // device exposes HNAUDIO_SERVICE_HIGHSAMPLERATEPLAY. Unsupported devices simply no-op.
-    implementation(libs.honor.media.audio)
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.lyricon.provider)
-    implementation(libs.lyric.getter.api)
-    implementation(libs.superlyric.api)
     implementation(libs.reorderable)
     implementation(libs.compose.material.icons.extended)
     implementation(project(":ffmpeg-decoder"))
-    implementation(libs.oboe)
 
     implementation(libs.miuix.ui)
     implementation(libs.miuix.icons.symbol)
@@ -330,11 +306,6 @@ dependencies {
     implementation(libs.miuix.material)
     implementation(libs.miuix.preference)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.focus.api)
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
-    implementation(libs.hidden.api.bypass)
-    compileOnly(project(":hidden-api"))
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

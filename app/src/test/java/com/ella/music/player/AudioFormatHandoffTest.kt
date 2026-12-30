@@ -16,26 +16,6 @@ class AudioFormatHandoffTest {
         putShort(12000.toShort()); putShort((-12000).toShort()); flip()
     }
 
-    @Test fun equalizerKeepsDrainingStereoWhenNextTrackIsSurround() {
-        val processor = EqualizerAudioProcessor()
-        processor.setSettings(EqualizerSettings(peakLimiterEnabled = false))
-        processor.configure(stereo)
-        processor.flush()
-        assertEquals(AudioProcessor.AudioFormat.NOT_SET, processor.configure(surround))
-        val input = pcm()
-        processor.queueInput(input)
-        assertFalse(input.hasRemaining())
-        assertEquals(4, processor.output.remaining())
-        processor.queueEndOfStream()
-        assertTrue(processor.isEnded)
-        processor.flush()
-        assertFalse(processor.isActive)
-        processor.configure(stereo)
-        processor.flush()
-        processor.queueInput(pcm())
-        assertEquals(4, processor.output.remaining())
-    }
-
     @Test fun gainDoesNotInterpretOldShortSamplesAsNextTrackFloats() {
         val processor = CrossfadeGainAudioProcessor()
         processor.configure(stereo)

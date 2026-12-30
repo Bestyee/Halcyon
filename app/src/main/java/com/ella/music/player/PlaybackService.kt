@@ -3,7 +3,6 @@ package com.ella.music.player
 import android.app.PendingIntent
 import android.os.SystemClock
 import android.content.Intent
-import android.media.audiofx.AudioEffect
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -35,14 +34,10 @@ import com.ella.music.data.allowUserConfiguredCleartext
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.primaryEndMs
 import com.ella.music.data.repository.MusicRepository
-import com.ella.music.dsp.TenBandEqualizer
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.MoreExecutors
-import com.google.common.util.concurrent.SettableFuture
-import com.ella.music.oem.HonorHdAudioSupport
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,12 +46,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
 import android.os.Bundle
 
 @OptIn(UnstableApi::class)
@@ -69,10 +61,7 @@ class PlaybackService : MediaLibraryService() {
         private const val PLAYBACK_PREFS = "ella_playback_state"
         private const val KEY_APP_SHUFFLE = "app_shuffle_enabled"
         private const val KEY_APP_REPEAT = "app_repeat_mode"
-        const val ACTION_TOGGLE_TRANSLATION =
-            "io.github.andrealtb.lockscreenlyrics.action.TOGGLE_TRANSLATION"
         const val ACTION_TOGGLE_FAVORITE = "com.ella.music.action.TOGGLE_FAVORITE"
-        const val ACTION_TOGGLE_DESKTOP_LYRIC = "com.ella.music.action.TOGGLE_DESKTOP_LYRIC"
         const val ACTION_TOGGLE_SHUFFLE = "com.ella.music.action.TOGGLE_SHUFFLE"
         const val ACTION_UPDATE_NOTIFICATION_LYRIC =
             "com.ella.music.action.UPDATE_NOTIFICATION_LYRIC"
@@ -127,24 +116,14 @@ class PlaybackService : MediaLibraryService() {
     private var crossfadePlaybackCoordinator: CrossfadePlaybackCoordinator? = null
     private var crossfadePresentationSettlementJob: kotlinx.coroutines.Job? = null
     private lateinit var notificationProvider: NoArtworkMediaNotificationProvider
-    private var originOsMediaIslandController: OriginOsMediaIslandController? = null
     private lateinit var settingsManager: SettingsManager
     private lateinit var musicRepository: MusicRepository
-    private lateinit var desktopLyricBridge: DesktopLyricBridge
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var bluetoothReceiver: BluetoothAutoPlayReceiver? = null
     private var bluetoothReceiverRegistered = false
     private var lastBluetoothAutoPlayAttemptMs = 0L
     private var bluetoothPauseJob: kotlinx.coroutines.Job? = null
-    private var openedAudioEffectSessionId = -1
-    private val audioEffectController = AudioEffectController()
-    private lateinit var equalizerAudioProcessor: EqualizerAudioProcessor
     private lateinit var karaokeAccompanimentProcessor: CenterChannelSuppressorAudioProcessor
-    private lateinit var usbAudioController: UsbAudioController
-    private var honorHdAudioSupport: HonorHdAudioSupport? = null
-    private lateinit var oplusLyricHandler: OPlusLyricHandler
-    @Volatile
-    private var colorOsLockScreenLyricEnabled = false
     @Volatile
     private var previousButtonAction = SettingsManager.PREVIOUS_BUTTON_PREVIOUS
     @Volatile
@@ -153,25 +132,14 @@ class PlaybackService : MediaLibraryService() {
     internal var mediaNotificationButtonIds: List<String> =
         SettingsManager.DEFAULT_MEDIA_NOTIFICATION_BUTTON_IDS
     @Volatile
-    internal var desktopLyricEnabled = false
-    @Volatile
-    internal var desktopLyricLocked = false
-    @Volatile
     private var bluetoothAutoPlayEnabled = false
     @Volatile
     private var openPlayerFromNotification = false
-
-    internal fun desktopLyricNotificationIcon(): Int = when {
-        desktopLyricEnabled && desktopLyricLocked -> R.drawable.ic_notification_desktop_lyrics_locked
-        desktopLyricEnabled -> R.drawable.ic_notification_desktop_lyrics_enabled
-        else -> R.drawable.ic_notification_desktop_lyrics
-    }
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
-        honorHdAudioSupport = HonorHdAudioSupport(this).also { it.initialize() }
         notificationProvider = NoArtworkMediaNotificationProvider(this)
         setMediaNotificationProvider(notificationProvider)
         settingsManager = SettingsManager.getInstance(this)
@@ -179,44 +147,12 @@ class PlaybackService : MediaLibraryService() {
             settingsManager.openPlayerFromNotification.first()
         }
         musicRepository = MusicRepository.getInstance(this)
-        desktopLyricBridge = DesktopLyricBridge(this)
         mediaNotificationButtonIds = runBlocking(Dispatchers.IO) {
             settingsManager.mediaNotificationButtonIds.first()
         }
-        desktopLyricEnabled = runBlocking(Dispatchers.IO) {
-            settingsManager.desktopLyricEnabled.first()
-        }
-        desktopLyricLocked = runBlocking(Dispatchers.IO) {
-            settingsManager.desktopLyricLocked.first()
-        }
-        usbAudioController = UsbAudioController.getInstance(this)
-        oplusLyricHandler = OPlusLyricHandler(
-            settingsManager,
-            musicRepository,
-            serviceScope,
-            playerProvider = { mediaSession?.player },
-            onLyricInfoChanged = { song, lyricInfoJson, forceRepublish ->
-                sessionPresentationPlayer?.setOplusLyric(
-                    songKey = song?.playbackStackKey(),
-                    lyricInfoJson = lyricInfoJson,
-                    forceRepublish = forceRepublish
-                )
-                sessionPresentationPlayer?.replaceCurrentOplusLyricInfo(song, lyricInfoJson)
-                if (!forceRepublish) {
-                    updateMediaButtonPreferences()
-                }
-            }
-        )
         appShuffleEnabled = loadAppShuffleEnabled()
         previousButtonAction = runBlocking(Dispatchers.IO) {
             settingsManager.previousButtonAction.first()
-        }
-        colorOsLockScreenLyricEnabled = runBlocking(Dispatchers.IO) {
-            settingsManager.colorOsLockScreenLyricEnabled.first()
-        }
-        oplusLyricHandler.colorOsLockScreenLyricEnabled = colorOsLockScreenLyricEnabled
-        oplusLyricHandler.colorOsLockScreenLyricMode = runBlocking(Dispatchers.IO) {
-            settingsManager.colorOsLockScreenLyricMode.first()
         }
         bluetoothAutoPlayEnabled = runBlocking(Dispatchers.IO) {
             settingsManager.bluetoothAutoPlay.first()
@@ -245,17 +181,6 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         serviceScope.launch {
-            combine(
-                settingsManager.desktopLyricEnabled,
-                settingsManager.desktopLyricLocked
-            ) { enabled, locked -> enabled to locked }.collect { (enabled, locked) ->
-                desktopLyricEnabled = enabled
-                desktopLyricLocked = locked
-                updateMediaButtonPreferences()
-                notificationProvider.refresh()
-            }
-        }
-        serviceScope.launch {
             var initialized = false
             settingsManager.bluetoothAutoPlay.collect { enabled ->
                 val wasEnabled = bluetoothAutoPlayEnabled
@@ -268,42 +193,6 @@ class PlaybackService : MediaLibraryService() {
                     ensureBluetoothAutoPlayReceiverRegistered()
                     scheduleBluetoothAutoPlayIfConnected("setting enabled")
                 }
-            }
-        }
-        serviceScope.launch {
-            settingsManager.colorOsLockScreenLyricEnabled.collect { enabled ->
-                colorOsLockScreenLyricEnabled = enabled
-                oplusLyricHandler.colorOsLockScreenLyricEnabled = enabled
-                sessionPresentationPlayer?.setKeepSongIdentityMetadata(
-                    OPlusLyricPublishPolicy.shouldKeepSongIdentityMetadata(enabled)
-                )
-                if (enabled) {
-                    oplusLyricHandler.refreshCurrentOplusLyricInfo()
-                } else {
-                    oplusLyricHandler.clearCurrentOplusLyricInfo()
-                }
-                updateMediaButtonPreferences()
-            }
-        }
-        serviceScope.launch {
-            settingsManager.colorOsLockScreenLyricMode.collect { mode ->
-                if (oplusLyricHandler.colorOsLockScreenLyricMode == mode) return@collect
-                oplusLyricHandler.colorOsLockScreenLyricMode = mode
-                if (colorOsLockScreenLyricEnabled) {
-                    oplusLyricHandler.clearCurrentOplusLyricInfo()
-                    oplusLyricHandler.refreshCurrentOplusLyricInfo()
-                }
-                updateMediaButtonPreferences()
-            }
-        }
-        serviceScope.launch {
-            settingsManager.usbDacMode.collect { _ ->
-                usbAudioController.applyUsbRoutingIfEnabled()
-            }
-        }
-        serviceScope.launch {
-            usbAudioController.preferredUsbDevice.collect { _ ->
-                usbAudioController.applyUsbRoutingIfEnabled()
             }
         }
         val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
@@ -331,15 +220,12 @@ class PlaybackService : MediaLibraryService() {
             // on the hardware path instead of the quieter stereo FFmpeg mix.
             setEnableDecoderFallback(decoderMode != 0)
         }
-        equalizerAudioProcessor = EqualizerAudioProcessor()
-        val secondaryEqualizerAudioProcessor = EqualizerAudioProcessor()
         karaokeAccompanimentProcessor = CenterChannelSuppressorAudioProcessor()
         val secondaryKaraokeAccompanimentProcessor = CenterChannelSuppressorAudioProcessor()
         val primaryWaveformProbe = WaveformLevelAudioProcessor()
         val secondaryWaveformProbe = WaveformLevelAudioProcessor()
         val primaryTransitionGain = CrossfadeGainAudioProcessor()
         val secondaryTransitionGain = CrossfadeGainAudioProcessor().apply { gain = 0f }
-        renderersFactory.setEqualizerAudioProcessor(equalizerAudioProcessor)
         renderersFactory.setExtraAudioProcessors(listOf(karaokeAccompanimentProcessor, primaryWaveformProbe))
         renderersFactory.setTransitionGainAudioProcessor(primaryTransitionGain)
         renderersFactory.setPlaybackOutputSettings(playbackOutputSettings)
@@ -350,16 +236,13 @@ class PlaybackService : MediaLibraryService() {
             "Audio output backend=${playbackOutputSettings.backend}, bitDepth=${playbackOutputSettings.bitDepth}, sampleRate=${playbackOutputSettings.sampleRate}"
         )
 
-        var customSurroundEnabled = runBlocking(Dispatchers.IO) {
-            settingsManager.audioEffectSettings.first().let { it.surround360Enabled || it.panoramic360Enabled }
-        }
         var platformSpatialRequested = runBlocking(Dispatchers.IO) {
             settingsManager.platformSpatialAudioEnabled.first()
         }
         fun resolvedAudioAttributes(): AudioAttributes = AndroidSpatialAudio.mediaAttributes(
             context = this,
             platformRequested = platformSpatialRequested,
-            customSpatialRenderer = customSurroundEnabled
+            customSpatialRenderer = false
         )
         var mediaAudioAttributes = resolvedAudioAttributes()
         val player = ExoPlayer.Builder(this, renderersFactory)
@@ -402,9 +285,6 @@ class PlaybackService : MediaLibraryService() {
                         }
                     )
                     setEnableDecoderFallback(decoderMode != 0)
-                    // AudioProcessor instances are stateful and belong to exactly one AudioSink.
-                    // Sharing the primary instances lets either player flush/reset the other's DSP.
-                    setEqualizerAudioProcessor(secondaryEqualizerAudioProcessor)
                     setExtraAudioProcessors(listOf(secondaryKaraokeAccompanimentProcessor, secondaryWaveformProbe))
                     setTransitionGainAudioProcessor(secondaryTransitionGain)
                     setPlaybackOutputSettings(playbackOutputSettings)
@@ -414,17 +294,8 @@ class PlaybackService : MediaLibraryService() {
                 val promotedMediaId = promotedPlayer.currentMediaItem?.mediaId
                 localPlayer.promote(promotedPlayer)
                 PlaybackAudioSession.update(promotedPlayer.audioSessionId)
-                audioEffectController.bind(promotedPlayer.audioSessionId)
                 crossfadePresentationSettlementJob?.cancel()
                 crossfadePresentationSettlementJob = serviceScope.launch {
-                    // ForwardingSimpleBasePlayer invalidates its delegate synchronously, while
-                    // CastPlayer -> RepeatOneLockingPlayer -> MediaSession clients receive that
-                    // invalidation on following main-loop turns. Keep the explicit incoming-song
-                    // presentation active until the complete forwarding chain has reported the
-                    // promoted media item for several consecutive frames. Clearing it immediately
-                    // lets a late callback from the retired player overwrite cover/title/lyrics
-                    // with the outgoing song even though audio and system metadata are already on
-                    // the target.
                     var stableChecks = 0
                     repeat(CROSSFADE_PROMOTION_SETTLE_MAX_CHECKS) {
                         val activeMatches = promotedMediaId != null &&
@@ -436,7 +307,6 @@ class PlaybackService : MediaLibraryService() {
                             sessionPresentationPlayer?.clearCrossfadePresentation()
                             val publishedPlayer = sessionPresentationPlayer ?: sessionPlayer
                             publishExternalPlaybackSnapshot(publishedPlayer)
-                            oplusLyricHandler.refreshCurrentOplusLyricInfo(sessionPlayer)
                             Log.d(
                                 TIMING_TAG,
                                 "crossfade presentation committed mediaId=$promotedMediaId"
@@ -445,9 +315,6 @@ class PlaybackService : MediaLibraryService() {
                         }
                         delay(CROSSFADE_PROMOTION_SETTLE_CHECK_MS)
                     }
-                    // The promoted decoder is authoritative. Do not expose the outgoing song on
-                    // timeout; retain the target presentation and leave a precise diagnostic for
-                    // vendor-specific forwarding chains that fail to settle.
                     Log.w(
                         TIMING_TAG,
                         "crossfade presentation settle timed out mediaId=$promotedMediaId " +
@@ -470,7 +337,6 @@ class PlaybackService : MediaLibraryService() {
             scope = serviceScope,
             onPlayerCreated = { decoder, gain ->
                 bindPlayerReplayGain(decoder, gain, settingsManager, musicRepository, serviceScope)
-                bindPlayerSongVolume(decoder, gain, settingsManager, serviceScope)
             },
             transitionHintLoader = { source, target, sourceDurationMs, fadeMs ->
                 computeCrossfadeTransitionHints(source, target, sourceDurationMs, fadeMs)
@@ -495,136 +361,29 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         PlaybackAudioSession.update(player.audioSessionId)
-        audioEffectController.bind(player.audioSessionId)
         serviceScope.launch {
-            PlaybackAudioSession.audioSessionId.collect { sessionId ->
-                if (sessionId > 0) {
-                    audioEffectController.bind(sessionId)
-                }
-            }
-        }
-        val sessionMediaItem = kotlinx.coroutines.flow.MutableStateFlow(sessionPlayer.currentMediaItem)
-        sessionPlayer.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { sessionMediaItem.value = mediaItem }
-        })
-        /**
-         * The effect settings the equalizer should use right now: the global snapshot, overlaid with
-         * the current song's own profile when per-song audio is enabled. Follows the session
-         * player's item so the overlay switches with the song that is actually heard.
-         */
-        fun resolvedAudioEffectSettings() = combine(
-            settingsManager.audioEffectSettings,
-            settingsManager.songAudioMode,
-            settingsManager.songAudioProfiles,
-            sessionMediaItem
-        ) { global, mode, profiles, media ->
-            val song = media?.toSongFromMediaItemExtras()
-            val profile = if (mode == com.ella.music.data.SongAudioMode.PerSong && song != null) {
-                profiles[com.ella.music.data.songAudioProfileKey(song.path, song.fileSize, song.dateModified)]
-            } else {
-                null
-            }
-            com.ella.music.data.SongAudioResolver.resolve(global, profile, mode)
-        }
-        serviceScope.launch {
-            combine(
-                resolvedAudioEffectSettings(),
-                settingsManager.platformSpatialAudioEnabled
-            ) { settings, platformSpatial -> settings to platformSpatial }.collect { (settings, platformSpatial) ->
-                val customSpatialEnabled = settings.surround360Enabled || settings.panoramic360Enabled
-                val attributesNeedUpdate = customSurroundEnabled != customSpatialEnabled ||
-                    platformSpatialRequested != platformSpatial
-                customSurroundEnabled = customSpatialEnabled
-                platformSpatialRequested = platformSpatial
-                if (attributesNeedUpdate) {
+            settingsManager.platformSpatialAudioEnabled.collect { platformSpatial ->
+                if (platformSpatialRequested != platformSpatial) {
+                    platformSpatialRequested = platformSpatial
                     mediaAudioAttributes = resolvedAudioAttributes()
                     localPlayer.activePlayer.setAudioAttributes(mediaAudioAttributes, handleAudioFocus)
                     crossfadePlaybackCoordinator?.setAudioAttributes(mediaAudioAttributes)
                 }
-                audioEffectController.apply(settings)
-                val equalizerSettings = EqualizerSettings(
-                        enabled = settings.eqEnabled,
-                        bandGainsDb = FloatArray(TenBandEqualizer.BAND_COUNT) { index ->
-                            settings.eqBandLevelsMb.getOrElse(index) { 0 } / 100f
-                        },
-                        masterGainDb = if (settings.masterGainEnabled) settings.masterGainTenthsDb / 10f else 0f,
-                        eqQ = settings.eqQ / 100f,
-                        bassGainDb = settings.bassGainDb.toFloat(),
-                        trebleGainDb = settings.trebleGainDb.toFloat(),
-                        compressorEnabled = settings.compressorEnabled,
-                        compressorThresholdDb = settings.compressorThresholdDb.toFloat(),
-                        compressorRatio = settings.compressorRatio.toFloat(),
-                        compressorMakeupDb = settings.compressorMakeupDb.toFloat(),
-                        stereoWidth = settings.stereoWidth / 100f,
-                        reverbPreset = settings.reverbPreset,
-                        surround360Enabled = settings.surround360Enabled,
-                        surround360Intensity = settings.surround360Intensity.toFloat(),
-                        surround360RotationSpeed = settings.surround360RotationSpeed.toFloat(),
-                        panoramic360Enabled = settings.panoramic360Enabled,
-                        panoramic360Intensity = settings.panoramic360Intensity.toFloat(),
-                        panoramic360AzimuthDegrees = settings.panoramic360AzimuthDegrees.toFloat(),
-                        panoramic360ElevationDegrees = settings.panoramic360ElevationDegrees.toFloat(),
-                        loudnessBalanceEnabled = settings.loudnessBalanceEnabled,
-                        loudnessPercent = settings.loudnessPercent.toFloat(),
-                        channelBalance = settings.channelBalance.toFloat(),
-                        crossfeedEnabled = settings.crossfeedEnabled,
-                        crossfeedLowCutHz = settings.crossfeedLowCutHz.toFloat(),
-                        crossfeedHighCutHz = settings.crossfeedHighCutHz.toFloat(),
-                        crossfeedAttenuationDb = settings.crossfeedAttenuationDbTenths / 10f,
-                        monoBassEnabled = settings.monoBassEnabled,
-                        monoBassCrossoverHz = settings.monoBassCrossoverHz.toFloat(),
-                        monoBassAmount = settings.monoBassAmount.toFloat(),
-                        speakerOutputEnabled = settings.speakerOutputEnabled,
-                        speakerOutputMode = settings.speakerOutputMode,
-                        speakerOutputStrength = settings.speakerOutputStrength.toFloat(),
-                        dynamicEqEnabled = settings.dynamicEqEnabled,
-                        dynamicEqIntensity = settings.dynamicEqIntensity.toFloat(),
-                        deEsserAmount = settings.deEsserAmount.toFloat(),
-                        deEsserFrequencyHz = settings.deEsserFrequencyHz.toFloat(),
-                        moogLadderEnabled = settings.moogLadderEnabled,
-                        moogLadderMode = settings.moogLadderMode,
-                        moogLadderCutoffHz = settings.moogLadderCutoffHz.toFloat(),
-                        moogLadderResonance = settings.moogLadderResonance.toFloat(),
-                        moogLadderDriveDb = settings.moogLadderDriveDb.toFloat(),
-                        moogLadderMix = settings.moogLadderMix.toFloat(),
-                        peakLimiterEnabled = settings.peakLimiterEnabled,
-                        peqEnabled = settings.peqEnabled,
-                        peqBandsJson = settings.peqBands,
-                        peqPreampDb = settings.peqPreampTenthsDb / 10f
-                    )
-                equalizerAudioProcessor.setSettings(equalizerSettings)
-                secondaryEqualizerAudioProcessor.setSettings(equalizerSettings)
             }
         }
         var localOutputBackend = PlaybackAudioOutputState.info.value.outputBackend
         sessionPlayer.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 PlaybackAudioSession.update(audioSessionId)
-                audioEffectController.bind(audioSessionId)
-                if (localPlayer.activePlayer.isPlaying) openAudioEffectSession(audioSessionId)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                val isLocalPlayback = sessionPlayer.deviceInfo.playbackType != DeviceInfo.PLAYBACK_TYPE_REMOTE
-                if (isPlaying && isLocalPlayback) {
-                    // Retry attaching effects now that the audio track is live: some ROMs
-                    // (e.g. ColorOS/OxygenOS) reject Equalizer creation before playback starts.
-                    val activeAudioSessionId = localPlayer.activePlayer.audioSessionId
-                    audioEffectController.bind(activeAudioSessionId)
-                    openAudioEffectSession(activeAudioSessionId)
-                } else if (crossfadePlaybackCoordinator?.isIncomingAudible() != true) {
-                    // The session player briefly stops its AudioTrack while seeking into the
-                    // already-audible incoming item. Keep the effects session and public playback
-                    // state alive until that PCM handoff has actually completed.
-                    closeAudioEffectSession()
-                }
                 val publishedPlayer = sessionPresentationPlayer ?: sessionPlayer
                 publishExternalPlaybackSnapshot(publishedPlayer)
             }
 
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                 notifyLibraryChanged(sessionPlayer.mediaItemCount)
-                oplusLyricHandler.refreshCurrentOplusLyricInfo(sessionPlayer)
                 scheduleLegacyArtworkCompat(sessionPlayer.mediaMetadata)
             }
 
@@ -646,7 +405,6 @@ class PlaybackService : MediaLibraryService() {
                 )
                 sessionPresentationPlayer?.clearNotificationLyric()
                 updateMediaButtonPreferences()
-                oplusLyricHandler.refreshCurrentOplusLyricInfo(sessionPlayer)
                 val publishedPlayer = sessionPresentationPlayer ?: sessionPlayer
                 publishExternalPlaybackSnapshot(publishedPlayer)
             }
@@ -666,10 +424,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
                     Player.STATE_BUFFERING -> Log.d(TIMING_TAG, "player state BUFFERING mediaId=${sessionPlayer.currentMediaItem?.mediaId}")
-                    Player.STATE_READY -> {
-                        Log.d(TIMING_TAG, "player state READY mediaId=${sessionPlayer.currentMediaItem?.mediaId}")
-                        audioEffectController.bind(localPlayer.activePlayer.audioSessionId)
-                    }
+                    Player.STATE_READY -> Log.d(TIMING_TAG, "player state READY mediaId=${sessionPlayer.currentMediaItem?.mediaId}")
                     Player.STATE_ENDED -> Log.d(TIMING_TAG, "player state ENDED mediaId=${sessionPlayer.currentMediaItem?.mediaId}")
                 }
                 val publishedPlayer = sessionPresentationPlayer ?: sessionPlayer
@@ -679,10 +434,9 @@ class PlaybackService : MediaLibraryService() {
             override fun onDeviceInfoChanged(deviceInfo: DeviceInfo) {
                 if (deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) {
                     localOutputBackend = PlaybackAudioOutputState.info.value.outputBackend
-                    closeAudioEffectSession()
                     PlaybackAudioSession.clear()
                     PlaybackAudioOutputState.clear()
-                    PlaybackAudioOutputState.updateBackend("Chromecast")
+                    PlaybackAudioOutputState.updateBackend("Remote")
                     crossfadePlaybackCoordinator?.setDuration(0)
                 } else {
                     PlaybackAudioSession.update(localPlayer.activePlayer.audioSessionId)
@@ -702,8 +456,6 @@ class PlaybackService : MediaLibraryService() {
             override fun onRepeatModeChanged(repeatMode: Int) {
                 appShuffleEnabled = loadAppShuffleEnabled()
                 persistAppRepeatMode(repeatMode)
-                // Keep the crossfade primary decoder's repeat mode aligned with the session
-                // player so REPEAT_ONE cannot crossfade into the next queue item.
                 crossfadePlaybackCoordinator?.setSessionRepeatMode(repeatMode)
                 updateMediaButtonPreferences()
                 notificationProvider.refresh()
@@ -718,11 +470,7 @@ class PlaybackService : MediaLibraryService() {
                 player = sessionPlayer,
                 previousButtonActionProvider = { previousButtonAction },
                 onExternalPlaybackChanged = ::scheduleExternalPlaybackRefresh
-            ),
-            cachedOplusLyricProvider = { songKey -> oplusLyricHandler.peekLyricInfoJson(songKey) }
-        )
-        presentationPlayer.setKeepSongIdentityMetadata(
-            OPlusLyricPublishPolicy.shouldKeepSongIdentityMetadata(colorOsLockScreenLyricEnabled)
+            )
         )
         sessionPresentationPlayer = presentationPlayer
         mediaSession = MediaLibrarySession.Builder(
@@ -732,12 +480,6 @@ class PlaybackService : MediaLibraryService() {
         )
             .setSessionActivity(pendingIntent)
             .build()
-        if (OriginOsMediaIslandAccess.isSupportedDevice()) {
-            originOsMediaIslandController = OriginOsMediaIslandController(
-                this, presentationPlayer, settingsManager.vivoMediaIslandEnabled,
-                settingsManager.vivoMediaIslandOnly, serviceScope
-            )
-        }
         scheduleLegacyArtworkCompat(presentationPlayer.mediaMetadata)
 
         updateMediaButtonPreferences()
@@ -821,11 +563,6 @@ class PlaybackService : MediaLibraryService() {
         return mediaSession
     }
 
-    internal fun updateOriginOsMediaIslandArtwork(session: MediaSession, artwork: android.graphics.Bitmap?) {
-        if (session !== mediaSession) return
-        originOsMediaIslandController?.updateArtwork(session.player.currentMediaItem?.mediaId, artwork)
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         mediaSession?.player?.let { player ->
@@ -869,24 +606,16 @@ class PlaybackService : MediaLibraryService() {
         }
         bluetoothPauseJob?.cancel()
         bluetoothPauseJob = null
-        audioEffectController.release()
-        AudioEffectState.publish(null)
         crossfadePresentationSettlementJob?.cancel()
         crossfadePresentationSettlementJob = null
-        originOsMediaIslandController?.close()
-        originOsMediaIslandController = null
         crossfadePlaybackCoordinator?.release()
         crossfadePlaybackCoordinator = null
         mediaSession?.run {
-            closeAudioEffectSession()
             player.release()
             release()
         }
         mediaSession = null
         sessionPresentationPlayer = null
-        usbAudioController.clearUsbRouting()
-        honorHdAudioSupport?.release()
-        honorHdAudioSupport = null
         PlaybackAudioSession.clear()
         PlaybackAudioOutputState.clear()
         serviceScope.cancel()
@@ -1017,28 +746,6 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun openAudioEffectSession(audioSessionId: Int) {
-        if (audioSessionId <= 0) return
-        if (openedAudioEffectSessionId == audioSessionId) return
-        closeAudioEffectSession()
-        sendBroadcast(Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
-            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-            putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-        })
-        openedAudioEffectSessionId = audioSessionId
-    }
-
-    private fun closeAudioEffectSession() {
-        val audioSessionId = openedAudioEffectSessionId
-        if (audioSessionId <= 0) return
-        sendBroadcast(Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
-            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-        })
-        openedAudioEffectSessionId = -1
-    }
-
     fun handleNotificationCustomAction(action: String): Boolean {
         return when (action) {
             ACTION_TOGGLE_SHUFFLE -> {
@@ -1072,27 +779,6 @@ class PlaybackService : MediaLibraryService() {
                 true
             }
 
-            ACTION_TOGGLE_DESKTOP_LYRIC -> {
-                AppLogStore.info(this, TAG, "NotificationAction desktop lyric clicked")
-                serviceScope.launch {
-                    val nextEnabled = !settingsManager.desktopLyricEnabled.first()
-                    val locked = settingsManager.desktopLyricLocked.first()
-                    if (!nextEnabled && locked) {
-                        settingsManager.setDesktopLyricLocked(false)
-                        desktopLyricBridge.unlock()
-                    } else {
-                        settingsManager.setDesktopLyricEnabled(nextEnabled)
-                        desktopLyricBridge.setEnabled(nextEnabled)
-                        if (nextEnabled) {
-                            PlaybackTickerState.current()?.text?.let(desktopLyricBridge::sendLyric)
-                        }
-                    }
-                    updateMediaButtonPreferences()
-                    notificationProvider.refresh()
-                }
-                true
-            }
-
             ACTION_SKIP_PREVIOUS -> {
                 AppLogStore.info(this, TAG, "NotificationAction previous clicked")
                 mediaSession?.player?.seekToPreviousMediaItem()
@@ -1120,51 +806,8 @@ class PlaybackService : MediaLibraryService() {
                 true
             }
 
-            ACTION_TOGGLE_TRANSLATION -> {
-                AppLogStore.info(this, TAG, "Lockscreen translation action delegated to bridge module")
-                true
-            }
-
             else -> false
         }
-    }
-
-    internal fun prepareOplusLyricForSetMediaItems(
-        mediaItems: List<MediaItem>,
-        startIndex: Int,
-        startPositionMs: Long
-    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
-        val job = serviceScope.launch {
-            var preparedMediaItems = mediaItems
-            try {
-                withTimeoutOrNull(OPlusLyricPublishPolicy.INITIAL_PREPARE_TIMEOUT_MS) {
-                    preparedMediaItems = oplusLyricHandler.prepareInitialOplusLyricInfo(mediaItems, startIndex)
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                Log.w(TAG, "Failed to attach OPlus lyricInfo before initial publish", error)
-            }
-            if (!result.isDone) {
-                result.set(
-                    MediaSession.MediaItemsWithStartPosition(
-                        preparedMediaItems,
-                        startIndex,
-                        startPositionMs
-                    )
-                )
-            }
-        }
-        job.invokeOnCompletion { cause ->
-            if (cause == null || result.isDone) return@invokeOnCompletion
-            if (cause is CancellationException) {
-                result.cancel(false)
-            } else {
-                result.setException(cause)
-            }
-        }
-        return result
     }
 
     internal fun updateNotificationLyricPresentation(args: Bundle): Boolean {
@@ -1178,9 +821,7 @@ class PlaybackService : MediaLibraryService() {
             title = args.getString(EXTRA_NOTIFICATION_LYRIC_TEXT),
             secondaryText = args.getString(EXTRA_NOTIFICATION_LYRIC_SECONDARY_TEXT)
         )
-        // Flyme's hidden ticker path already refreshes the app notification from the same lyric
-        // snapshot. Other devices still need one explicit refresh for the app-owned media card.
-        if (PlaybackTickerState.current() == null) notificationProvider.refresh()
+        notificationProvider.refresh()
         return true
     }
 
@@ -1219,22 +860,6 @@ class PlaybackService : MediaLibraryService() {
         val playbackModeAction = player.notificationPlaybackModeAction()
         val selectedButtons = mediaNotificationButtonIds.toSet()
         val buttons = mutableListOf<CommandButton>()
-
-        if (player.shouldPublishOplusTranslationAction()) {
-            buttons += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setDisplayName(getString(R.string.settings_status_secondary_translation))
-                .setCustomIconResId(R.drawable.ic_translation)
-                .setSessionCommand(SessionCommand(ACTION_TOGGLE_TRANSLATION, Bundle.EMPTY))
-                .build()
-        }
-
-        if (SettingsManager.MEDIA_NOTIFICATION_BUTTON_DESKTOP_LYRIC in selectedButtons) {
-            buttons += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setDisplayName(getString(R.string.notification_action_desktop_lyric))
-                .setCustomIconResId(desktopLyricNotificationIcon())
-                .setSessionCommand(SessionCommand(ACTION_TOGGLE_DESKTOP_LYRIC, Bundle.EMPTY))
-                .build()
-        }
 
         if (SettingsManager.MEDIA_NOTIFICATION_BUTTON_FAVORITE in selectedButtons) {
             buttons += CommandButton.Builder(CommandButton.ICON_UNDEFINED)
@@ -1285,26 +910,6 @@ class PlaybackService : MediaLibraryService() {
         }
 
         session.setMediaButtonPreferences(ImmutableList.copyOf(buttons))
-    }
-
-    internal fun xiaomiMediaIslandShareParams(song: Song): String? {
-        val shareContent = listOf(song.title.trim(), song.artist.trim())
-            .filter(String::isNotBlank)
-            .joinToString(" - ")
-            .ifBlank { song.fileName.trim() }
-            .takeIf(String::isNotBlank)
-            ?: return null
-        return song.toXiaomiMediaIslandShareParams(shareContent)
-    }
-
-    private fun Player.shouldPublishOplusTranslationAction(): Boolean {
-        val lyricInfoJson = mediaMetadata.extras
-            ?.getString(OPlusLyricHandler.OPLUS_LYRIC_INFO_KEY)
-        return OPlusTranslationActionPolicy.shouldPublish(
-            colorOsLyricEnabled = colorOsLockScreenLyricEnabled,
-            deliveryMode = oplusLyricHandler.colorOsLockScreenLyricMode,
-            lyricInfoJson = lyricInfoJson
-        )
     }
 
     private data class MediaButtonPlaybackModeAction(
