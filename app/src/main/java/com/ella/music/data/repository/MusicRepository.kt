@@ -193,12 +193,6 @@ class MusicRepository(private val context: Context) {
         metadataPathResolver = { song -> song.effectiveLocalPathForMetadata() },
         qualityCacheFile = File(context.filesDir, "audio_quality_cache.json")
     )
-    private val tagWriter = MusicTagWriter(
-        context,
-        audioTagRepository,
-        metadataPathResolver = { song -> song.effectiveLocalPathForMetadata() },
-        clearMetadataCache = { song -> clearMetadataCache(song) }
-    )
     private val libraryCacheStore = MusicLibraryCacheStore(context, settingsManager)
 
     suspend fun scanMusic(
@@ -545,71 +539,11 @@ class MusicRepository(private val context: Context) {
         snapshotManager.saveAll()
     }
 
-    suspend fun writeSongRating(song: Song, rating: Int): Result<Song?> = withContext(Dispatchers.IO) {
-        val safeRating = rating.coerceIn(0, 5)
-        val result = try {
-            tagWriter.writeSongTags(
-                song,
-                AudioTagInfo(rating = safeRating)
-            )
-        } catch (e: SecurityException) {
-            val sender = tagWriter.createWritePermissionIntentSender(song)
-                ?: return@withContext Result.failure(e)
-            return@withContext Result.failure(WritePermissionRequiredException(sender))
-        }
-        tagWriter.writePermissionRequestIfNeeded(result, song)?.let { return@withContext it }
-        result.map {
-            val immediate = updateSongAfterLocalTagWrite(song)
-            snapshotManager.updateRatingSnapshot(immediate, safeRating)
-            val refreshed = refreshSongAfterExternalEdit(immediate) ?: immediate
-            snapshotManager.updateRatingSnapshot(refreshed, safeRating)
-            snapshotManager.saveAll()
-            refreshed
-        }
-    }
+    suspend fun writeSongRating(song: Song, rating: Int): Result<Song?> =
+        Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
 
-    suspend fun writeCategoryTagForBatch(song: Song, values: Map<String, String>): Result<Song> = withContext(Dispatchers.IO) {
-        fun value(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
-            values.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
-        }
-        val builtIns = setOf(
-            "TITLE", "ARTIST", "ALBUM", "ALBUMARTIST", "ALBUM ARTIST", "GENRE", "DATE", "YEAR",
-            "COMPOSER", "ARRANGER", "LYRICIST", "PRODUCER", "LYRICS", "COPYRIGHT", "TCOP", "CPRO",
-            "DISC", "DISCNUMBER", "DISC NUMBER", "TRACK", "TRACKNUMBER", "TRACK NUMBER"
-        )
-        val result = try {
-            tagWriter.writeSongTags(
-                song,
-                AudioTagInfo(
-                    title = value("TITLE"),
-                    artist = value("ARTIST"),
-                    album = value("ALBUM"),
-                    albumArtist = value("ALBUMARTIST", "ALBUM ARTIST"),
-                    genre = value("GENRE"),
-                    year = value("DATE", "YEAR"),
-                    composer = value("COMPOSER"),
-                    arranger = value("ARRANGER"),
-                    lyricist = value("LYRICIST"),
-                    producer = value("PRODUCER"),
-                    copyright = value("COPYRIGHT", "TCOP", "CPRO"),
-                    discNumber = value("DISC", "DISCNUMBER", "DISC NUMBER")?.let { it.toIntOrNull() ?: 0 },
-                    trackNumber = value("TRACK", "TRACKNUMBER", "TRACK NUMBER")?.let { it.toIntOrNull() ?: 0 },
-                    lyrics = value("LYRICS"),
-                    customTags = values
-                        .filterKeys { it.uppercase(java.util.Locale.ROOT) !in builtIns }
-                        .mapValues { listOf(it.value) }
-                )
-            )
-        } catch (error: SecurityException) { Result.failure(error) }
-        tagWriter.writePermissionRequestIfNeeded(result, song)?.exceptionOrNull()?.let {
-            return@withContext Result.failure(it)
-        }
-        result.map {
-            clearMetadataCache(song)
-            scanEditedFile(song)
-            song.withCurrentFileSnapshot().withRepositoryTags().withCurrentFileSnapshot()
-        }
-    }
+    suspend fun writeCategoryTagForBatch(song: Song, values: Map<String, String>): Result<Song> =
+        Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
 
     suspend fun publishCategoryTagEdits(edited: List<Song>) = withContext(Dispatchers.IO) {
         if (edited.isEmpty()) return@withContext
@@ -624,72 +558,16 @@ class MusicRepository(private val context: Context) {
     }
 
     /** One-time backfill for libraries saved before arbitrary tags were cached. */
-    suspend fun hydrateCustomCategoryTags() = withContext(Dispatchers.IO) {
-        val candidates = _songs.value.filter { !it.customTagsLoaded &&
-            (it.path.startsWith("/") || it.path.startsWith("content://") || it.path.startsWith("file://")) }
-        val updates = candidates.map { song ->
-            currentCoroutineContext().ensureActive()
-            song.withRepositoryTags().copy(customTagsLoaded = true)
-        }
-        if (updates.isNotEmpty()) publishCategoryTagEdits(updates)
-    }
+    suspend fun hydrateCustomCategoryTags() = Unit
 
-    suspend fun writeSongCustomTag(song: Song, key: String, value: String): Result<Song?> = withContext(Dispatchers.IO) {
-        val tagKey = key.trim()
-        if (tagKey.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Tag name is blank"))
-        }
-        val result = try {
-            tagWriter.writeSongTags(
-                song,
-                AudioTagInfo(customTags = mapOf(tagKey to listOf(value)))
-            )
-        } catch (e: SecurityException) {
-            val sender = tagWriter.createWritePermissionIntentSender(song)
-                ?: return@withContext Result.failure(e)
-            return@withContext Result.failure(WritePermissionRequiredException(sender))
-        }
-        tagWriter.writePermissionRequestIfNeeded(result, song)?.let { return@withContext it }
-        result.map {
-            val immediate = updateSongAfterLocalTagWrite(song)
-            refreshSongAfterExternalEdit(immediate) ?: immediate
-        }
-    }
+    suspend fun writeSongCustomTag(song: Song, key: String, value: String): Result<Song?> =
+        Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
 
-    suspend fun writeSongMetadata(song: Song, tags: AudioTagInfo): Result<Song?> = withContext(Dispatchers.IO) {
-        val result = try {
-            tagWriter.writeSongTags(song, tags)
-        } catch (e: SecurityException) {
-            val sender = tagWriter.createWritePermissionIntentSender(song)
-                ?: return@withContext Result.failure(e)
-            return@withContext Result.failure(WritePermissionRequiredException(sender))
-        }
-        tagWriter.writePermissionRequestIfNeeded(result, song)?.let { return@withContext it }
-        result.map {
-            val immediate = updateSongAfterLocalTagWrite(song)
-            val refreshed = refreshSongAfterExternalEdit(immediate) ?: immediate
-            tags.rating?.let { rating ->
-                snapshotManager.updateRatingSnapshot(refreshed, rating.coerceIn(0, 5))
-                snapshotManager.saveAll()
-            }
-            refreshed
-        }
-    }
+    suspend fun writeSongMetadata(song: Song, tags: AudioTagInfo): Result<Song?> =
+        Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
 
-    suspend fun writeSongEmbeddedCover(song: Song, cover: AudioCoverInfo?): Result<Song?> = withContext(Dispatchers.IO) {
-        val result = try {
-            tagWriter.writeSongCover(song, cover)
-        } catch (e: SecurityException) {
-            val sender = tagWriter.createWritePermissionIntentSender(song)
-                ?: return@withContext Result.failure(e)
-            return@withContext Result.failure(WritePermissionRequiredException(sender))
-        }
-        tagWriter.writePermissionRequestIfNeeded(result, song)?.let { return@withContext it }
-        result.map {
-            val immediate = updateSongAfterLocalTagWrite(song)
-            refreshSongAfterExternalEdit(immediate) ?: immediate
-        }
-    }
+    suspend fun writeSongEmbeddedCover(song: Song, cover: AudioCoverInfo?): Result<Song?> =
+        Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
 
     /**
      * Puts [original]'s file and library timestamp back after a tag write.
@@ -980,7 +858,6 @@ class MusicRepository(private val context: Context) {
         snapshotManager.clearMetadataCache(song)
         val metadataPrefix = "${song.metadataCachePrefix()}:"
         audioInfoProvider.clearMetadataCache(metadataPrefix)
-        com.ella.music.ui.analytics.invalidateLibraryAnalysisCache(context)
         tagInfoCache.removeKeysMatching { it.startsWith(metadataPrefix) || it.startsWith("${song.id}:") }
         audioTagRepository.clear(song.effectiveLocalPathForMetadataBlocking(settingsManager, httpClient, remoteAudioCacheDir, remoteMetadataHeaderCacheDir))
     }

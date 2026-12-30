@@ -25,43 +25,6 @@ internal fun SongMoreInfoActionSheets(
     aiInterpretTitle: String,
     onWritePermissionRequired: (WritePermissionRequiredException, suspend () -> Unit) -> Unit
 ) {
-    ratingSong?.let { song ->
-        EllaMiuixBottomSheet(
-            show = true,
-            enableNestedScroll = false,
-            title = stringResource(R.string.song_more_rating_title),
-            onDismissRequest = { onRatingSongChange(null) }
-        ) {
-            RatingSheet(
-                currentRating = mainViewModel.getSongRating(song),
-                onRatingSelected = { rating ->
-                    scope.launch {
-                        val result = mainViewModel.writeSongRating(song, rating)
-                        if (result.isSuccess) {
-                            context.toast(R.string.song_more_rating_saved)
-                            onRatingSongChange(null)
-                        } else {
-                            val error = result.exceptionOrNull()
-                            if (error is WritePermissionRequiredException) {
-                                onWritePermissionRequired(error) {
-                                    val retryResult = mainViewModel.writeSongRating(song, rating)
-                                    if (retryResult.isSuccess) {
-                                        context.toast(R.string.song_more_rating_saved)
-                                        onRatingSongChange(null)
-                                    } else {
-                                        context.toast(retryResult.exceptionOrNull()?.localizedMessage
-                                                ?: context.getString(R.string.song_more_rating_failed))
-                                    }
-                                }
-                            } else {
-                                context.toast(error?.localizedMessage ?: context.getString(R.string.song_more_rating_failed))
-                            }
-                        }
-                    }
-                }
-            )
-        }
-    }
 
     infoSong?.let { song ->
         val pickerTitle = androidx.compose.runtime.remember(song.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }

@@ -74,8 +74,6 @@ import com.ella.music.data.SettingsManager.Companion.KEY_SPOTIFY_CLIENT_SECRET
 import com.ella.music.data.SettingsManager.Companion.DEFAULT_ARTIST_BIO_DOWNLOAD
 import com.ella.music.data.SettingsManager.Companion.DEFAULT_ARTIST_IMAGE_DOWNLOAD
 import com.ella.music.data.SettingsManager.Companion.DEFAULT_ARTIST_IMAGE_SOURCES
-import com.ella.music.data.lastfm.DEFAULT_LAST_FM_WIKI_REGION
-import com.ella.music.data.lastfm.normalizeLastFmWikiRegion
 import com.ella.music.data.SettingsManager.Companion.KEY_SHOW_LOCAL_MV_IN_LISTS
 import com.ella.music.data.SettingsManager.Companion.KEY_SHOW_ONLINE_MV_IN_LISTS
 import com.ella.music.data.SettingsManager.Companion.KEY_SHOW_PLAY_NEXT_IN_LISTS
@@ -332,22 +330,21 @@ internal class LibrarySettingsAccessImpl(private val context: Context) : Library
         }
     override val artistBioLastFmLang: Flow<String> =
         context.dataStore.data.map {
-            normalizeLastFmWikiRegion(it[KEY_ARTIST_BIO_LASTFM_LANG] ?: DEFAULT_LAST_FM_WIKI_REGION)
+            it[KEY_ARTIST_BIO_LASTFM_LANG]?.trim().orEmpty().ifBlank { "en" }
         }
     override val artistBioSource: Flow<String> =
         context.dataStore.data.map {
-            com.ella.music.data.lastfm.normalizeArtistBioSource(it[KEY_ARTIST_BIO_SOURCE]).id
+            it[KEY_ARTIST_BIO_SOURCE]?.trim().orEmpty()
         }
     override val artistImageRegion: Flow<String> =
         context.dataStore.data.map {
-            com.ella.music.data.lastfm.normalizeArtistImageLastFmRegion(it[KEY_ARTIST_IMAGE_REGION] ?: DEFAULT_LAST_FM_WIKI_REGION)
+            it[KEY_ARTIST_IMAGE_REGION]?.trim().orEmpty().ifBlank { "en" }
         }
     override val artistSpotifyRegion: Flow<String> = context.dataStore.data.map {
-        com.ella.music.data.lastfm.normalizeSpotifyArtistRegion(it[SettingsManager.KEY_ARTIST_SPOTIFY_REGION]
-            ?: com.ella.music.data.lastfm.spotifyMarketForLastFmRegion(it[KEY_ARTIST_IMAGE_REGION] ?: DEFAULT_LAST_FM_WIKI_REGION))
+        it[SettingsManager.KEY_ARTIST_SPOTIFY_REGION]?.trim().orEmpty().ifBlank { "US" }
     }
     override suspend fun setArtistSpotifyRegion(region: String) {
-        context.dataStore.edit { it[SettingsManager.KEY_ARTIST_SPOTIFY_REGION] = com.ella.music.data.lastfm.normalizeSpotifyArtistRegion(region) }
+        context.dataStore.edit { it[SettingsManager.KEY_ARTIST_SPOTIFY_REGION] = region.trim() }
     }
     override val artistImageDownload: Flow<Int> =
         context.dataStore.data.map {
@@ -595,13 +592,13 @@ internal class LibrarySettingsAccessImpl(private val context: Context) : Library
 
     override suspend fun setArtistBioLastFmLang(lang: String) {
         context.dataStore.edit {
-            it[KEY_ARTIST_BIO_LASTFM_LANG] = normalizeLastFmWikiRegion(lang)
+            it[KEY_ARTIST_BIO_LASTFM_LANG] = lang.trim()
         }
     }
 
     override suspend fun setArtistBioSource(source: String) {
         context.dataStore.edit {
-            it[KEY_ARTIST_BIO_SOURCE] = com.ella.music.data.lastfm.normalizeArtistBioSource(source).id
+            it[KEY_ARTIST_BIO_SOURCE] = source.trim()
         }
     }
 
@@ -613,12 +610,7 @@ internal class LibrarySettingsAccessImpl(private val context: Context) : Library
 
     override suspend fun setArtistImageRegion(region: String) {
         context.dataStore.edit {
-            if (it[SettingsManager.KEY_ARTIST_SPOTIFY_REGION] == null) {
-                it[SettingsManager.KEY_ARTIST_SPOTIFY_REGION] = com.ella.music.data.lastfm.spotifyMarketForLastFmRegion(
-                    it[KEY_ARTIST_IMAGE_REGION] ?: DEFAULT_LAST_FM_WIKI_REGION
-                )
-            }
-            it[KEY_ARTIST_IMAGE_REGION] = com.ella.music.data.lastfm.normalizeArtistImageLastFmRegion(region)
+            it[KEY_ARTIST_IMAGE_REGION] = region.trim()
         }
     }
 

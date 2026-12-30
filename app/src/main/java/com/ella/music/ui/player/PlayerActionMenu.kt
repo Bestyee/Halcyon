@@ -129,11 +129,7 @@ internal fun PlayerActionMenu(
     val navigate = com.ella.music.ui.navigation.LocalAppNavigator.current
     val openPosterWall = { onClose(); navigate(com.ella.music.ui.navigation.Screen.PosterWall.route) }
     val settingsManager = remember(context) { SettingsManager.getInstance(context) }
-    val musicVideoTarget = rememberPlayerMusicVideoTarget(song, knownNeteaseMvId = "")
-    val openMusicVideo: () -> Unit = {
-        onClose()
-        musicVideoTarget.open(context, song)
-    }
+    val openMusicVideo: () -> Unit = { onClose() }
     val savedLayout by settingsManager.playerActionMenuLayout.collectAsState(initial = "")
     val rawShortcuts by settingsManager.playerShortcutItems.collectAsState(initial = SettingsManager.DEFAULT_PLAYER_SHORTCUT_ITEMS)
     val shortcutIds = remember(rawShortcuts) {
@@ -159,10 +155,9 @@ internal fun PlayerActionMenu(
     }
     // Shortcuts that cannot act on this song are dropped from the row, but stay excluded from
     // the vertical list above so they never reappear there either.
-    val visibleShortcutIds = remember(shortcutIds, song, musicVideoTarget.available) {
+    val visibleShortcutIds = remember(shortcutIds, song) {
         shortcutIds.filter { id ->
-            ActionMenuIds.isAvailableFor(id, song) &&
-                (id != ActionMenuIds.VIEW_MV || musicVideoTarget.available)
+            ActionMenuIds.isAvailableFor(id, song) && id != ActionMenuIds.VIEW_MV
         }
     }
     val lyricNonCurrentBlurPercent by settingsManager.lyricNonCurrentBlurPercent.collectAsState(initial = 70)
@@ -245,7 +240,7 @@ internal fun PlayerActionMenu(
                                     ActionMenuIds.LYRIC_OFFSET -> setPage(PlayerActionSheetPage.LyricOffset)
                                     ActionMenuIds.KEEP_SCREEN_ON -> if (showPlayerKeepScreenOnAction) onPlayerKeepScreenOnChange(!playerKeepScreenOn)
                                     ActionMenuIds.DOWNLOAD -> onDownload()
-                                    ActionMenuIds.VIEW_MV -> if (musicVideoTarget.available) openMusicVideo()
+                                    ActionMenuIds.VIEW_MV -> Unit
                                     ActionMenuIds.DELETE -> onDeleteSong()
                                 }
                             }
@@ -406,13 +401,7 @@ internal fun PlayerActionMenu(
                                     icon = icon
                                 )
                             }
-                            ActionMenuIds.VIEW_MV -> if (musicVideoTarget.available) {
-                                PlayerActionMenuItem(
-                                    stringResource(R.string.player_view_music_video),
-                                    openMusicVideo,
-                                    icon = icon
-                                )
-                            }
+                            ActionMenuIds.VIEW_MV -> Unit
                             ActionMenuIds.TIMER -> {
                                 val remaining = rememberSleepTimerRemaining(sleepTimerEndRealtimeMs)
                                 PlayerActionMenuItem(

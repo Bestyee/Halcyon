@@ -22,7 +22,7 @@ import top.yukonga.miuix.kmp.basic.Text
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ClassicSplitLandscapePlayer(
-    song: Song?, embeddedCover: Bitmap?, paletteBitmap: Bitmap?, beautifulLyricsBackground: Boolean, dynamicCoverSource: DynamicCoverSource?,
+    song: Song?, embeddedCover: Bitmap?, paletteBitmap: Bitmap?, beautifulLyricsBackground: Boolean,
     isPlaying: Boolean, currentPosition: Long, palette: PlayerPalette, lyrics: List<LyricLine>, currentLyricIndex: Int,
     showTranslation: Boolean, showPronunciation: Boolean, fontFamily: FontFamily?, translationFontFamily: FontFamily?,
     fontWeight: FontWeight, fontScale: Float, secondaryFontScale: Float, primaryTextSizeSp: Float, secondaryTextSizeSp: Float,
@@ -68,15 +68,8 @@ internal fun ClassicSplitLandscapePlayer(
             drawRect(Brush.horizontalGradient(0f to Color.White, 0.72f to Color.White,
                 0.90f to Color.White.copy(alpha = 0.55f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
         }) {
-            if (dynamicCoverSource != null && !dynamicCoverSource.preferLandscapeBackground) {
-                DynamicCoverVideo(dynamicCoverSource, isPlaying,
-                    onPlaybackError = { onDynamicCoverFailed(dynamicCoverSource.failureKey) },
-                    modifier = Modifier.fillMaxSize(), cornerRadiusDp = 0f, resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
-            } else {
-                AlbumArtView(song, embeddedCover, cornerRadius = 0.dp, contentScale = ContentScale.Crop, loadOriginal = false,
-                    modifier = Modifier.fillMaxSize())
-            }
-
+            AlbumArtView(song, embeddedCover, cornerRadius = 0.dp, contentScale = ContentScale.Crop, loadOriginal = false,
+                modifier = Modifier.fillMaxSize())
         }
         Column(Modifier.weight(0.55f).fillMaxHeight().windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 12.dp, end = 18.dp, top = 4.dp)) {

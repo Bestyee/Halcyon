@@ -292,7 +292,6 @@ androidComponents {
 }
 
 dependencies {
-    implementation(libs.opencc4j)
     implementation(libs.androidx.appcompat)
     // Installs the bundled baseline profile (src/main/baseline-prof.txt) so ART AOT-compiles
     // the startup/library paths at install time instead of JIT-compiling them on first launch.
@@ -321,8 +320,6 @@ dependencies {
     implementation(libs.superlyric.api)
     implementation(libs.reorderable)
     implementation(libs.compose.material.icons.extended)
-    implementation(project(":lyrico-audiotag"))
-    implementation(libs.quickjs.wrapper)
     implementation(project(":ffmpeg-decoder"))
     implementation(libs.oboe)
 
@@ -332,7 +329,6 @@ dependencies {
     implementation(libs.miuix.blur)
     implementation(libs.miuix.material)
     implementation(libs.miuix.preference)
-    implementation(libs.androidx.webkit)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.focus.api)
     implementation(libs.shizuku.api)

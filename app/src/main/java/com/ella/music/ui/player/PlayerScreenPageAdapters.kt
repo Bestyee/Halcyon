@@ -21,7 +21,6 @@ import com.ella.music.data.model.Song
 import com.ella.music.data.model.SongTagInfo
 import com.ella.music.data.model.albumIdentityId
 import com.ella.music.data.repository.MusicRepository
-import com.ella.music.ui.components.TagEditorOptionKind
 import com.ella.music.ui.components.shareLocalSong
 import com.ella.music.ui.components.toast
 import com.ella.music.viewmodel.MainViewModel
@@ -144,9 +143,6 @@ internal fun CoverPageContent(
     onRatingSheetSongChange: (Song?) -> Unit,
     onSongAudioSheetSongChange: (Song?) -> Unit,
     onAiSheetSongChange: (Song?) -> Unit,
-    onTagEditorSongChange: (Song?) -> Unit,
-    onTagEditorKindChange: (TagEditorOptionKind) -> Unit,
-    onLyricMatchSongChange: (Song?) -> Unit,
     onOpenEqualizer: () -> Unit,
     onRequestDeleteSong: (Song) -> Unit,
     onNavigateToAlbum: (Long) -> Unit,
@@ -163,23 +159,6 @@ internal fun CoverPageContent(
     var actionMenuInitialPage by remember { mutableStateOf(PlayerActionSheetPage.Main) }
     val abRepeatState by playerViewModel.abRepeatState.collectAsState()
     val currentQueueIndex by playerViewModel.currentQueueIndex.collectAsState()
-    fun openTagEditor(kind: TagEditorOptionKind) {
-        val current = song
-        when {
-            current == null -> {
-                context.toast(R.string.player_no_song_playing)
-            }
-            current.path.startsWith("http://", ignoreCase = true) ||
-                current.path.startsWith("https://", ignoreCase = true) -> {
-                context.toast(R.string.player_external_editor_not_supported_for_remote)
-            }
-            else -> {
-                onTagEditorKindChange(kind)
-                onTagEditorSongChange(current)
-                onMenuExpandedChange(false)
-            }
-        }
-    }
     PlayerQuickGestureHost(
         playerViewModel = playerViewModel,
         onAddToPlaylist = { song?.let(onPlaylistPickerSongChange) },
@@ -480,24 +459,10 @@ internal fun CoverPageContent(
                 actionMenuInitialPage = PlayerActionSheetPage.Timer
                 onMenuExpandedChange(true)
             },
-            onOpenMetadataEditor = {
-                openTagEditor(TagEditorOptionKind.Metadata)
-            },
-            onEditMetadata = {
-                openTagEditor(TagEditorOptionKind.Metadata)
-            },
-            onLyricTiming = {
-                openTagEditor(TagEditorOptionKind.LyricTiming)
-            },
-            onMatchOnlineLyrics = {
-                val current = song
-                if (current != null) {
-                    onMenuExpandedChange(false)
-                    onLyricMatchSongChange(current)
-                } else {
-                    context.toast(R.string.player_no_song_playing)
-                }
-            },
+            onOpenMetadataEditor = {},
+            onEditMetadata = {},
+            onLyricTiming = {},
+            onMatchOnlineLyrics = {},
             onStopAfterCurrent = {
                 scope.launch { settingsManager.setSleepTimerStopAfterCurrent(it) }
                 if (sleepTimerEndRealtimeMs == null) {
@@ -751,10 +716,6 @@ internal fun DetailPageContent(
     onNavigateToArtist: (String) -> Unit,
     onNavigateToMetadataCategory: (String, String) -> Unit,
     openNetease: (String?) -> Unit,
-    musicVideoEnabled: Boolean,
-    musicVideoCustomFolders: List<String>,
-    dynamicCoverCustomFolders: List<String>,
-    onOpenMusicVideo: (DynamicCoverSource) -> Unit,
     drawBackground: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -792,10 +753,6 @@ internal fun DetailPageContent(
         onProducer = { name -> onNavigateToMetadataCategory("producer", name) },
         onYear = { year -> onNavigateToMetadataCategory("year", year) },
         onGenre = { genre -> onNavigateToMetadataCategory("genre", genre) },
-        musicVideoEnabled = musicVideoEnabled,
-        musicVideoCustomFolders = musicVideoCustomFolders,
-        dynamicCoverCustomFolders = dynamicCoverCustomFolders,
-        onMusicVideo = onOpenMusicVideo,
         modifier = modifier
     )
 }

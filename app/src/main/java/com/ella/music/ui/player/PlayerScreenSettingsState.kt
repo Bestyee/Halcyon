@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import com.ella.music.data.SettingsManager
-import com.ella.music.ui.components.TagEditorOptionIds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -45,8 +44,8 @@ internal data class PlayerScreenSettings(
     val hiResLogoEnabled: Boolean = false,
     val hiResLogoUri: String = "",
     val lyricShareCustomInfo: String = "",
-    val metadataEditorId: String = TagEditorOptionIds.ASK_EACH_TIME,
-    val lyricTimingEditorId: String = TagEditorOptionIds.ASK_EACH_TIME,
+    val metadataEditorId: String = "",
+    val lyricTimingEditorId: String = "",
     val sleepTimerCustomMinutes: Int = 45,
     val sleepTimerStopAfterCurrent: Boolean = false,
     val lyricPageKeepScreenOn: Boolean = false,

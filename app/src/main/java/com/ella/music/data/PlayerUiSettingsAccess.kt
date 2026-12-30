@@ -551,7 +551,7 @@ internal class PlayerUiSettingsAccessImpl(private val context: Context) : Player
                 ?: SettingsManager.DEFAULT_MUSIC_VIDEO_SYNC_ENABLED
         }
     override val videoHoldSpeedPercent: Flow<Int> = context.dataStore.data.map {
-        normalizeVideoHoldSpeedPercent(it[SettingsManager.KEY_VIDEO_HOLD_SPEED_PERCENT] ?: 200)
+        (it[SettingsManager.KEY_VIDEO_HOLD_SPEED_PERCENT] ?: 200).coerceIn(125, 400)
     }
     override val musicVideoCaptureSubtitles: Flow<Boolean> =
         context.dataStore.data.map { it[KEY_MUSIC_VIDEO_CAPTURE_SUBTITLES] ?: false }
@@ -830,7 +830,7 @@ internal class PlayerUiSettingsAccessImpl(private val context: Context) : Player
     }
 
     override suspend fun setVideoHoldSpeedPercent(percent: Int) {
-        context.dataStore.edit { it[SettingsManager.KEY_VIDEO_HOLD_SPEED_PERCENT] = normalizeVideoHoldSpeedPercent(percent) }
+        context.dataStore.edit { it[SettingsManager.KEY_VIDEO_HOLD_SPEED_PERCENT] = percent.coerceIn(125, 400) }
     }
     override suspend fun setMusicVideoCaptureSubtitles(enabled: Boolean) {
         context.dataStore.edit { it[KEY_MUSIC_VIDEO_CAPTURE_SUBTITLES] = enabled }

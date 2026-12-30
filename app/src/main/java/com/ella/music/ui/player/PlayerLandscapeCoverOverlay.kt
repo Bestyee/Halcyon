@@ -63,7 +63,6 @@ import com.ella.music.data.model.LyricLine
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.playlistIdentityKey
 import com.ella.music.data.SettingsManager
-import com.ella.music.MusicVideoOffsetsParser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Text
@@ -76,7 +75,6 @@ internal fun LandscapeCoverPlaybackOverlay(
     embeddedCover: Bitmap?,
     paletteBitmap: Bitmap?,
     annotation: String,
-    dynamicCoverSource: DynamicCoverSource?,
     isPlaying: Boolean,
     currentPosition: Long,
     duration: Long,
@@ -135,17 +133,8 @@ internal fun LandscapeCoverPlaybackOverlay(
     val reserveHiddenSystemBars by settingsManager.systemBarsReserveSpace.collectAsState(
         initial = SettingsManager.DEFAULT_SYSTEM_BARS_RESERVE_SPACE
     )
-    val importedMvOffsets by settingsManager.musicVideoOffsetsJson.collectAsState(initial = "")
-    val musicVideoStretchEnabled by settingsManager.musicVideoStretchEnabled.collectAsState(
-        initial = SettingsManager.DEFAULT_MUSIC_VIDEO_STRETCH_ENABLED
-    )
-    val mvOffsetMs = remember(dynamicCoverSource?.uri, importedMvOffsets) {
-        dynamicCoverSource
-            ?.takeIf { it.role == PlayerVideoRole.MusicVideo }
-            ?.let { MusicVideoOffsetsParser.loadForSource(context, it.uri, importedMvOffsets).forSource(it.uri) }
-            ?: 0L
-    }
-    val lyricPosition = (currentPosition - mvOffsetMs).coerceAtLeast(0L)
+    val mvOffsetMs = 0L
+    val lyricPosition = currentPosition.coerceAtLeast(0L)
     val songKey = remember(song) { song?.playlistIdentityKey() }
     val swipeThresholdPx = with(LocalDensity.current) { 92.dp.toPx() }
     val swipeScope = rememberCoroutineScope()
@@ -218,38 +207,22 @@ internal fun LandscapeCoverPlaybackOverlay(
     ) {
         LandscapeCoverModeBackground(
             palette = palette,
-            dynamicCoverSource = dynamicCoverSource,
             embeddedCover = embeddedCover,
             paletteBitmap = paletteBitmap,
             currentPosition = currentPosition,
             duration = duration,
             isPlaying = isPlaying,
             flowEffectMode = flowEffectMode,
-            // The MV landscape style keeps this focused layout even when no local MV exists.
-            // In that case the background falls back to the animated Apple Music flow (or the
-            // selected Beautiful Lyrics flow) instead of becoming a static flat colour.
-            dynamicFlowEnabled = dynamicCoverSource?.preferLandscapeBackground != true,
+            dynamicFlowEnabled = true,
             visualizerEnabled = visualizerEnabled,
             visualizerOpacity = visualizerOpacity,
             customBackgroundUri = "",
             customBackgroundOpacity = 1f,
             customBackgroundDim = 0.26f,
             beautifulLyricsBackground = beautifulLyricsBackground,
-            // The portrait fullscreen button is asking for the MV itself. A dim scrim only
-            // stays while KTV lyrics are drawn on top of that video.
-            videoDimAlpha = if (dynamicCoverSource?.preferLandscapeBackground == true && !ktvLyricsEnabled) 0f else 0.24f,
+            videoDimAlpha = 0.24f,
             modifier = Modifier.fillMaxSize()
         )
-        if (ktvLyricsEnabled) {
-            MusicVideoKtvLyrics(
-                lyrics = lyrics,
-                position = lyricPosition,
-                videoAspectRatio = dynamicCoverSource?.aspectRatio,
-                fillVideoBounds = musicVideoStretchEnabled,
-                avoidBottomStartContent = hideNeighborCovers,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -299,7 +272,6 @@ internal fun LandscapeCoverPlaybackOverlay(
                         LandscapeCoverStack(
                             currentSong = song,
                             embeddedCover = embeddedCover,
-                            dynamicCoverSource = dynamicCoverSource,
                             isPlaying = isPlaying,
                             playlist = playlist,
                             selectedQueueIndex = selectedQueueIndex,
@@ -374,36 +346,7 @@ internal fun LandscapeCoverPlaybackOverlay(
                     .padding(start = 26.dp, bottom = 22.dp)
             )
         }
-        if (dynamicCoverSource?.preferLandscapeBackground == true) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(top = 12.dp, start = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (showBackButton) {
-                    LandscapeOverlayIconButton(
-                        icon = GlassChevronBackwardIcon,
-                        description = stringResource(R.string.common_back),
-                        selected = false,
-                        onClick = onDismiss
-                    )
-                }
-                if (lyrics.isNotEmpty()) {
-                    LandscapeOverlayIconButton(
-                        icon = EllaIcons.Mic,
-                        description = stringResource(R.string.music_video_ktv),
-                        selected = ktvLyricsEnabled,
-                        onClick = {
-                            ktvLyricsEnabled = !ktvLyricsEnabled
-                            if (ktvLyricsEnabled) hideNeighborCovers = true
-                        }
-                    )
-                }
-            }
-        }
-        if (showBackButton && dynamicCoverSource?.preferLandscapeBackground != true) {
+        if (showBackButton) {
             Box(
                 modifier = Modifier
                 .align(Alignment.TopStart)

@@ -75,13 +75,7 @@ internal class MusicLyricsManager(
         }
 
         val effectivePath = song.effectiveLocalPathForMetadataBlocking(settingsManager, httpClient, remoteAudioCacheDir, remoteMetadataHeaderCacheDir)
-        val orderedSources = orderedLyricSourceIds(sourcePriority, safeMode).let { ids ->
-            if (safeMode == SettingsManager.LYRIC_SOURCE_AUTO &&
-                com.ella.music.data.lyrics.LyricsSidecarStorage.prefersSidecar(context, song)) {
-                // The user saved an external file for this song: show it ahead of embedded tags.
-                ids.sortedBy { if (it == SettingsManager.LYRIC_SOURCE_EXTERNAL_TTML || it == SettingsManager.LYRIC_SOURCE_EXTERNAL_PLAIN) 0 else 1 }
-            } else ids
-        }
+        val orderedSources = orderedLyricSourceIds(sourcePriority, safeMode)
         for (sourceId in orderedSources) {
             loadLyricsBySourceId(song, effectivePath, sourceId, ignoreHeaderTags)?.let { lyrics ->
                 lyricsCache[cacheKey] = lyrics
@@ -208,7 +202,6 @@ internal class MusicLyricsManager(
 
     private suspend fun loadExternalLyricsByFormat(song: Song, effectivePath: String, preferTtml: Boolean, ignoreHeaderTags: Boolean = false): List<LyricLine>? {
         val content = findExternalLyricContentByFormat(effectivePath, preferTtml)
-            ?: com.ella.music.data.lyrics.LyricsSidecarStorage.readViaDocuments(context, effectivePath, preferTtml)
             ?: return null
         val parsed = LrcParser.parse(content, ignoreHeaderTags)
         val lyrics = parsed.lyrics.takeIf { it.isNotEmpty() } ?: return null

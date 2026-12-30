@@ -299,19 +299,13 @@ fun SettingsDetailScreen(
                     )
                     SettingsScanSection(highlightKey = highlightKey)
                 }
-                SettingsDetailMode.Integrations -> {
-                    SettingsLastFmSection(
-                        highlightKey = highlightKey,
-                        onOpenLastFmSettings = onNavigateToLastFmSettings
-                    )
-                }
+                SettingsDetailMode.Integrations -> Unit
                 SettingsDetailMode.Lyrics -> {
                     SettingsLyricsSection(
                         playerViewModel = playerViewModel,
                         highlightKey = highlightKey,
                         onNavigateToLyricPluginSources = onNavigateToLyricPluginSources
                     )
-                    SettingsLyricShareSection(highlightKey = highlightKey)
                 }
             }
 

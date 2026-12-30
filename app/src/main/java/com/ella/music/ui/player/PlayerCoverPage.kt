@@ -448,15 +448,9 @@ internal fun CoverPlayerPage(
                 .take(SettingsManager.MAX_NON_IMMERSIVE_PLAYER_SHORTCUT_ITEMS)
         }
     }
-    // Only probe for an MV when the non-immersive row actually carries the "view MV" shortcut.
-    val quickActionMusicVideo = rememberPlayerMusicVideoTarget(
-        song = song,
-        enabled = ActionMenuIds.VIEW_MV in nonImmersiveShortcutIds
-    )
-    val visibleNonImmersiveShortcutIds = remember(nonImmersiveShortcutIds, song, quickActionMusicVideo.available) {
+    val visibleNonImmersiveShortcutIds = remember(nonImmersiveShortcutIds, song) {
         nonImmersiveShortcutIds.filter { id ->
-            ActionMenuIds.isAvailableFor(id, song) &&
-                (id != ActionMenuIds.VIEW_MV || quickActionMusicVideo.available)
+            ActionMenuIds.isAvailableFor(id, song) && id != ActionMenuIds.VIEW_MV
         }
     }
     val posterNavigator = com.ella.music.ui.navigation.LocalAppNavigator.current
@@ -492,63 +486,13 @@ internal fun CoverPlayerPage(
             ActionMenuIds.LYRIC_OFFSET -> localActionMenuPage = PlayerActionSheetPage.LyricOffset
             ActionMenuIds.KEEP_SCREEN_ON -> if (showPlayerKeepScreenOnAction) onPlayerKeepScreenOnChange(!playerKeepScreenOn)
             ActionMenuIds.DOWNLOAD -> onDownload()
-            ActionMenuIds.VIEW_MV -> quickActionMusicVideo.open(context, song)
+            ActionMenuIds.VIEW_MV -> Unit
             ActionMenuIds.DELETE -> onDeleteSong()
         }
     }
-    val dynamicCoverSongKey = song?.dynamicCoverResolutionKey().orEmpty()
-    val syncMusicVideoPlayPause = {
-        // Pause the silent MV decoder immediately. Waiting for isPlaying to propagate lets a
-        // stale audio callback restart the video after a brief pause (#605).
-        if (musicVideoVisible) {
-            MusicVideoPlaybackBridge.setPlaying(dynamicCoverSongKey, !playWhenReady)
-        }
-        onPlayPause()
-    }
-    // Resolving a dynamic cover scans many candidate files and probes media tracks; doing that in
-    // composition janked every song change (even when no cover exists). Resolve it off the main
-    // thread, only while the player page is shown. Clear the previous source first so a song
-    // switch never keeps rendering the old video's PlayerView while the next source is resolving.
-    val resolvedDynamicCover = rememberPlayerDynamicCoverSource(
-        song, dynamicCoverEnabled, dynamicCoverCustomFolders, dynamicCoverFailedPath
-    )
-    // Resolve MV separately.  Its lookup can be relatively expensive, and must never delay the
-    // regular dynamic-cover lookup or prevent it from reaching the screen.
-    val resolvedMusicVideo by produceState<DynamicCoverSource?>(
-        initialValue = null,
-        musicVideoSyncEnabled,
-        dynamicCoverCustomFolders,
-        musicVideoCustomFolders,
-        dynamicCoverSongKey,
-        dynamicCoverFailedPath
-    ) {
-        val current = song
-        value = if (current == null || !musicVideoSyncEnabled) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                current.musicVideoSource(
-                    context,
-                    customRootPaths = dynamicCoverCustomFolders,
-                    musicVideoCustomFolders = musicVideoCustomFolders
-                )?.takeUnless { it.failureKey == dynamicCoverFailedPath }
-            }
-        }
-    }
-    val displayedDynamicCover = resolvedDynamicCover?.takeIf { it.playbackOwnerKey == dynamicCoverSongKey }
-    // Do not let an async lookup from the previous song feed the current page. This is
-    // especially important for the resident player, where the composable stays alive across
-    // queue changes.
-    val displayedMusicVideo = resolvedMusicVideo?.takeIf { it.playbackOwnerKey == dynamicCoverSongKey }
-    val onMusicVideoInfoLongPress: (() -> Unit)? = if (
-        musicVideoVisible && displayedMusicVideo != null && musicVideoLongPressInfoEnabled
-    ) {
-        { showMusicVideoInfo = true }
-    } else {
-        null
-    }
-    val portraitDynamicCover = (if (musicVideoVisible) displayedMusicVideo else displayedDynamicCover)
-        ?.aspectRatio?.let { it < 0.92f } == true
+    val syncMusicVideoPlayPause = onPlayPause
+    val onMusicVideoInfoLongPress: (() -> Unit)? = null
+    val portraitDynamicCover = false
     val skipCoverSwipeModifier = rememberCoverSwipeModifier(
         swipeEnabled = coverSwipeEnabled,
         onSwipePrevious = onSwipePrevious,
@@ -628,11 +572,9 @@ internal fun CoverPlayerPage(
     } else {
         null
     }
-    val canvasFill = !musicVideoVisible &&
-        (playerPageStyle != SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL || (playerScreenAspectRatio ?: 0f) > 1f) &&
-        displayedDynamicCover?.fillsPlayer(playerScreenAspectRatio) == true
+    val canvasFill = false
     val canvasChrome = rememberSpotifyCanvasChrome(
-        active = canvasFill,
+        active = false,
         paused = menuExpanded || localActionMenuPage != null || queueExpanded ||
             appleMusicShowLyrics || appleMusicShowQueue
     )
@@ -698,29 +640,6 @@ internal fun CoverPlayerPage(
                 modifier = Modifier.fillMaxSize()
             )
         }
-        if (canvasFill) {
-            val source = displayedDynamicCover
-            DynamicCoverVideo(
-                source = source,
-                isPlaying = isPlaying && videoPlaybackActive,
-                onPlaybackError = { onDynamicCoverFailed(source.failureKey) },
-                modifier = Modifier.fillMaxSize(),
-                cornerRadiusDp = 0f,
-                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .spotifyCanvasChromeFade()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.55f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.46f)
-                        )
-                    )
-            )
-        }
 
         @Composable
         fun StyledPlayerArtwork(
@@ -741,81 +660,32 @@ internal fun CoverPlayerPage(
                     }
                     .clip(coverShape)
                     .then(
-                        when {
-                            // In silent MV mode the video owns the long press. Keeping the
-                            // album-cover preview gesture here used to make the suggested MV
-                            // immersive-lyrics shortcut impossible to reach.
-                            musicVideoVisible && displayedMusicVideo != null &&
-                                musicVideoLongPressImmersiveLyricsEnabled -> {
-                                Modifier.combinedClickable(
-                                    onClick = {},
-                                    onLongClick = onOpenMusicVideoLandscape
-                                )
-                            }
-                            coverLongPressPreviewEnabled && resolvedStaticCoverPreviewModel != null -> {
-                                Modifier.combinedClickable(
-                                    onClick = {},
-                                    onLongClick = {
-                                        previewCover = PlayerCoverPreview(
-                                            model = resolvedStaticCoverPreviewModel,
-                                            title = song?.coverPreviewDisplayTitle().orEmpty(),
-                                            saveName = song?.coverPreviewSaveName().orEmpty()
-                                        )
-                                    }
-                                )
-                            }
-                            else -> Modifier
-                        }
+                        if (coverLongPressPreviewEnabled && resolvedStaticCoverPreviewModel != null) {
+                            Modifier.combinedClickable(
+                                onClick = {},
+                                onLongClick = {
+                                    previewCover = PlayerCoverPreview(
+                                        model = resolvedStaticCoverPreviewModel,
+                                        title = song?.coverPreviewDisplayTitle().orEmpty(),
+                                        saveName = song?.coverPreviewSaveName().orEmpty()
+                                    )
+                                }
+                            )
+                        } else Modifier
                     )
                     .then(swipeModifier),
                 contentAlignment = Alignment.Center
             ) {
-                val musicVideoSource = displayedMusicVideo
-                val dynamicCoverSource = displayedDynamicCover
-                val canvasFillsPlayer = !musicVideoVisible && dynamicCoverSource?.fillsPlayer() == true
-                val hasDynamicSource = (musicVideoVisible && musicVideoSource != null) || (!musicVideoVisible && dynamicCoverSource != null)
-                val hideArtworkBehindDynamic = hasDynamicSource
-                if (!hideArtworkBehindDynamic) {
-                    AlbumArtView(
-                        song = song,
-                        embeddedCover = embeddedCover,
-                        coverModel = resolvedStaticCoverPreviewModel,
-                        artworkPainter = stableArtworkPainter,
-                        cornerRadius = cornerRadius,
-                        contentScale = contentScale,
-                        showHiResLogo = false,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                val dynamicResizeMode = if (contentScale == ContentScale.Crop) {
-                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                } else {
-                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }
-                when {
-                    musicVideoVisible && musicVideoSource != null -> {
-                        DynamicCoverVideo(
-                            source = musicVideoSource,
-                            isPlaying = isPlaying && videoPlaybackActive,
-                            syncPositionMs = currentPosition,
-                            syncDurationMs = duration,
-                            onPlaybackError = { onDynamicCoverFailed(musicVideoSource.failureKey) },
-                            modifier = Modifier.fillMaxSize(),
-                            cornerRadiusDp = cornerRadius.value,
-                            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        )
-                    }
-                    !musicVideoVisible && dynamicCoverSource != null && !canvasFillsPlayer -> {
-                        DynamicCoverVideo(
-                            source = dynamicCoverSource,
-                            isPlaying = isPlaying && videoPlaybackActive,
-                            onPlaybackError = { onDynamicCoverFailed(dynamicCoverSource.failureKey) },
-                            modifier = Modifier.fillMaxSize(),
-                            cornerRadiusDp = cornerRadius.value,
-                            resizeMode = dynamicResizeMode
-                        )
-                    }
-                }
+                AlbumArtView(
+                    song = song,
+                    embeddedCover = embeddedCover,
+                    coverModel = resolvedStaticCoverPreviewModel,
+                    artworkPainter = stableArtworkPainter,
+                    cornerRadius = cornerRadius,
+                    contentScale = contentScale,
+                    showHiResLogo = false,
+                    modifier = Modifier.fillMaxSize()
+                )
                 // RawS cover-overlay visualizer, clipped by this artwork's shape.
                 PlayerCoverVisualizerSlot()
                 if (showOverlayBadges && showHiResLogo) {
@@ -825,45 +695,6 @@ internal fun CoverPlayerPage(
                             .align(Alignment.BottomEnd)
                             .padding(10.dp)
                     )
-                }
-                if (showOverlayBadges && musicVideoSource != null) {
-                    if (musicVideoVisible && musicVideoFullscreenButtonEnabled) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 10.dp, end = 60.dp)
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(pagePalette.middle.copy(alpha = 0.62f))
-                                .clickable(onClick = onOpenMusicVideoLandscape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_fullscreen),
-                                contentDescription = stringResource(R.string.player_music_video_landscape),
-                                tint = pagePalette.onBackground.copy(alpha = 0.94f),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp)
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(pagePalette.middle.copy(alpha = 0.62f))
-                            .clickable(onClick = onToggleMusicVideo),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.player_detail_music_video),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = fontFamily,
-                            color = pagePalette.onBackground.copy(alpha = 0.94f)
-                        )
-                    }
                 }
             }
         }
@@ -984,20 +815,8 @@ internal fun CoverPlayerPage(
             coverScale: Float = 1f,
             forceNonImmersive: Boolean = false
         ) {
-            val hasDynamicCover = (musicVideoVisible && displayedMusicVideo != null) ||
-                (!musicVideoVisible && displayedDynamicCover != null)
-            // Keep immersive chrome for dynamic covers too 鈥?previously !hasDynamicCover forced
-            // the card layout and produced a hard horizontal edge on 1:1 video covers.
             val isAppleMusicImmersive = immersiveAlbumCover && !forceNonImmersive
-            val activeDynamicAspect = when {
-                musicVideoVisible -> displayedMusicVideo?.aspectRatio
-                else -> displayedDynamicCover?.aspectRatio
-            }
-            // Tall/portrait matched covers (aspect < ~0.95) use a taller soft-melt column like
-            // coneplayer / Apple Music dynamic covers; square 1:1 stays aspectRatio(1f).
-            val tallDynamicImmersive = hasDynamicCover &&
-                (activeDynamicAspect?.let { it > 0f && it < 0.95f } == true)
-            val useSquareImmersiveSlot = appleMusicImmersiveSquareCover && !tallDynamicImmersive
+            val useSquareImmersiveSlot = appleMusicImmersiveSquareCover
             Column(
                 modifier = modifier,
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -1007,11 +826,8 @@ internal fun CoverPlayerPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
-                                when {
-                                    tallDynamicImmersive -> Modifier.weight(0.92f)
-                                    useSquareImmersiveSlot -> Modifier.aspectRatio(1f)
-                                    else -> Modifier.weight(0.92f)
-                                }
+                                if (useSquareImmersiveSlot) Modifier.aspectRatio(1f)
+                                else Modifier.weight(0.92f)
                             )
                     ) {
                         StyledPlayerArtwork(
@@ -1025,9 +841,7 @@ internal fun CoverPlayerPage(
                                 }
                                 .drawWithContent {
                                     drawContent()
-                                    // Soft bottom melt into the shared flow canvas 鈥?same curve
-                                    // for static and 1:1 / tall dynamic video covers.
-                                    val fadeStart = if (tallDynamicImmersive) 0.62f else 0.70f
+                                    val fadeStart = 0.70f
                                     drawRect(
                                         brush = Brush.verticalGradient(
                                             colorStops = arrayOf(
@@ -1043,11 +857,8 @@ internal fun CoverPlayerPage(
                         )
                     }
                     Spacer(
-                        modifier = when {
-                            tallDynamicImmersive -> Modifier.weight(0.08f)
-                            useSquareImmersiveSlot -> Modifier.weight(1f)
-                            else -> Modifier.weight(0.08f)
-                        }
+                        modifier = if (useSquareImmersiveSlot) Modifier.weight(1f)
+                        else Modifier.weight(0.08f)
                     )
                 } else {
                     if (shouldReserveStatusBar) {
@@ -1685,68 +1496,13 @@ internal fun CoverPlayerPage(
             }
         }
 
-        // Shared MV slot for the themed pages: renders the silent video surface over the
-        // artwork area plus the fullscreen + MV-toggle badges, matching the stock cover.
         @Composable
         fun MusicVideoArtworkOverlay(
             modifier: Modifier = Modifier,
             cornerRadiusDp: Float = 0f,
             fullscreenPadding: PaddingValues = PaddingValues(top = 10.dp, end = 60.dp),
             togglePadding: PaddingValues = PaddingValues(10.dp)
-        ) {
-            val musicVideoSource = displayedMusicVideo ?: return
-            Box(modifier = modifier) {
-                if (musicVideoVisible) {
-                    DynamicCoverVideo(
-                        source = musicVideoSource,
-                        isPlaying = isPlaying && videoPlaybackActive,
-                        syncPositionMs = currentPosition,
-                        syncDurationMs = duration,
-                        onPlaybackError = { onDynamicCoverFailed(musicVideoSource.failureKey) },
-                        modifier = Modifier.fillMaxSize(),
-                        cornerRadiusDp = cornerRadiusDp,
-                        resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    )
-                }
-                if (musicVideoVisible && musicVideoFullscreenButtonEnabled) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(fullscreenPadding)
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(pagePalette.middle.copy(alpha = 0.62f))
-                            .clickable(onClick = onOpenMusicVideoLandscape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_fullscreen),
-                            contentDescription = stringResource(R.string.player_music_video_landscape),
-                            tint = pagePalette.onBackground.copy(alpha = 0.94f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(togglePadding)
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(pagePalette.middle.copy(alpha = 0.62f))
-                        .clickable(onClick = onToggleMusicVideo),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.player_detail_music_video),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = fontFamily,
-                        color = pagePalette.onBackground.copy(alpha = 0.94f)
-                    )
-                }
-            }
-        }
+        ) = Unit
 
         @Composable
         fun VinylTransport(transportPalette: PlayerPalette, modifier: Modifier = Modifier.requiredHeight(76.dp)) {
@@ -3303,7 +3059,6 @@ internal fun CoverPlayerPage(
                 if (drawBackground && !canvasFill) {
                     LandscapeCoverModeBackground(
                         palette = pagePalette,
-                        dynamicCoverSource = displayedDynamicCover,
                         embeddedCover = embeddedCover,
                         paletteBitmap = paletteBitmap,
                         currentPosition = currentPosition,
@@ -3644,7 +3399,6 @@ internal fun CoverPlayerPage(
                 embeddedCover = embeddedCover,
                 paletteBitmap = paletteBitmap,
                 annotation = annotation,
-                dynamicCoverSource = displayedDynamicCover,
                 isPlaying = visualIsPlaying,
                 currentPosition = currentPosition,
                 duration = duration,
@@ -3828,68 +3582,29 @@ internal fun CoverPlayerPage(
                                 }
                             )
                             .then(
-                                when {
-                                    musicVideoVisible && displayedMusicVideo != null &&
-                                        musicVideoLongPressImmersiveLyricsEnabled -> {
-                                        Modifier.combinedClickable(
-                                            onClick = {},
-                                            onLongClick = onOpenMusicVideoLandscape
-                                        )
-                                    }
-                                    coverLongPressPreviewEnabled && resolvedStaticCoverPreviewModel != null -> {
-                                        Modifier.combinedClickable(
-                                            onClick = {},
-                                            onLongClick = {
-                                                previewCover = PlayerCoverPreview(
-                                                    model = resolvedStaticCoverPreviewModel,
-                                                    title = song?.coverPreviewDisplayTitle().orEmpty(),
-                                                    saveName = song?.coverPreviewSaveName().orEmpty()
-                                                )
-                                            }
-                                        )
-                                    }
-                                    else -> Modifier
-                                }
+                                if (coverLongPressPreviewEnabled && resolvedStaticCoverPreviewModel != null) {
+                                    Modifier.combinedClickable(
+                                        onClick = {},
+                                        onLongClick = {
+                                            previewCover = PlayerCoverPreview(
+                                                model = resolvedStaticCoverPreviewModel,
+                                                title = song?.coverPreviewDisplayTitle().orEmpty(),
+                                                saveName = song?.coverPreviewSaveName().orEmpty()
+                                            )
+                                        }
+                                    )
+                                } else Modifier
                             )
                             .then(coverSwipeModifier),
                         contentAlignment = Alignment.Center
                     ) {
-                        // Keep MV silent and on the audio clock while its surface is hidden.
-                        if (musicVideoVisible) displayedMusicVideo?.let { source ->
-                            DynamicCoverVideo(
-                                source = source,
-                                isPlaying = isPlaying && videoPlaybackActive,
-                                syncPositionMs = currentPosition,
-                                syncDurationMs = duration,
-                                onPlaybackError = { onDynamicCoverFailed(source.failureKey) },
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer { alpha = if (musicVideoVisible) 1f else 0.001f },
-                                cornerRadiusDp = 0f,
-                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                            )
-                        }
-                        if (!musicVideoVisible && displayedDynamicCover != null && !displayedDynamicCover.fillsPlayer()) {
-                            DynamicCoverVideo(
-                                source = displayedDynamicCover,
-                                isPlaying = isPlaying && videoPlaybackActive,
-                                onPlaybackError = { onDynamicCoverFailed(displayedDynamicCover.failureKey) },
-                                modifier = Modifier.fillMaxSize(),
-                                cornerRadiusDp = 0f,
-                                resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                            )
-                        }
-                        val hideStaticArtworkBehindDynamic = (musicVideoVisible && displayedMusicVideo != null) ||
-                            (!musicVideoVisible && displayedDynamicCover != null)
-                        if (!hideStaticArtworkBehindDynamic) {
-                            FullBleedCover(
-                                song = song,
-                                embeddedCover = embeddedCover,
-                                coverModel = resolvedStaticCoverPreviewModel,
-                                cornerRadius = immersiveCoverCornerRadius,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                        FullBleedCover(
+                            song = song,
+                            embeddedCover = embeddedCover,
+                            coverModel = resolvedStaticCoverPreviewModel,
+                            cornerRadius = immersiveCoverCornerRadius,
+                            modifier = Modifier.fillMaxSize()
+                        )
                         PlayerCoverVisualizerSlot()
                     }
                     Column(
@@ -4099,17 +3814,7 @@ internal fun CoverPlayerPage(
                         // The configurable radii apply only to the default Halcyon, non-
                         // immersive cover page. Alternate layouts keep their authored shapes.
                         val albumCoverCornerRadius = playerAlbumCoverCornerRadius.dp
-                        val musicVideoCornerRadius = playerMusicVideoCornerRadius.dp
-                        // The parent clip must follow the visible surface as well; otherwise an
-                        // album radius of 0 would silently cap a separately configured MV radius
-                        // (and vice versa) before DynamicCoverVideo gets a chance to clip itself.
-                        val coverShape = RoundedCornerShape(
-                            if (musicVideoVisible && displayedMusicVideo != null) {
-                                musicVideoCornerRadius
-                            } else {
-                                albumCoverCornerRadius
-                            }
-                        )
+                        val coverShape = RoundedCornerShape(albumCoverCornerRadius)
                         Box(
                             modifier = Modifier
                                 .size(nonImmersiveCoverSize)
@@ -4120,131 +3825,32 @@ internal fun CoverPlayerPage(
                                 }
                                 .clip(coverShape)
                                 .then(
-                                    when {
-                                        musicVideoVisible && displayedMusicVideo != null &&
-                                            musicVideoLongPressImmersiveLyricsEnabled -> {
-                                            Modifier.combinedClickable(
-                                                onClick = {},
-                                                onLongClick = onOpenMusicVideoLandscape
-                                            )
-                                        }
-                                        coverLongPressPreviewEnabled && resolvedStaticCoverPreviewModel != null -> {
-                                            Modifier.combinedClickable(
-                                                onClick = {},
-                                                onLongClick = {
-                                                    previewCover = PlayerCoverPreview(
-                                                        model = resolvedStaticCoverPreviewModel,
-                                                        title = song?.coverPreviewDisplayTitle().orEmpty(),
-                                                        saveName = song?.coverPreviewSaveName().orEmpty()
-                                                    )
-                                                }
-                                            )
-                                        }
-                                        else -> Modifier
-                                    }
+                                    if (coverLongPressPreviewEnabled && resolvedStaticCoverPreviewModel != null) {
+                                        Modifier.combinedClickable(
+                                            onClick = {},
+                                            onLongClick = {
+                                                previewCover = PlayerCoverPreview(
+                                                    model = resolvedStaticCoverPreviewModel,
+                                                    title = song?.coverPreviewDisplayTitle().orEmpty(),
+                                                    saveName = song?.coverPreviewSaveName().orEmpty()
+                                                )
+                                            }
+                                        )
+                                    } else Modifier
                                 )
                                 .then(coverSwipeModifier),
                             contentAlignment = Alignment.Center
                         ) {
-                            // Keep MV silent and synchronized behind the current cover.
-                            if (musicVideoVisible) displayedMusicVideo?.let { source ->
-                                DynamicCoverVideo(
-                                    source = source,
-                                    isPlaying = isPlaying && videoPlaybackActive,
-                                    syncPositionMs = currentPosition,
-                                    syncDurationMs = duration,
-                                    onPlaybackError = { onDynamicCoverFailed(source.failureKey) },
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer { alpha = if (musicVideoVisible) 1f else 0.001f },
-                                    cornerRadiusDp = musicVideoCornerRadius.value,
-                                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                )
-                            }
-                            if (!musicVideoVisible && displayedDynamicCover != null && !displayedDynamicCover.fillsPlayer()) {
-                                DynamicCoverVideo(
-                                    source = displayedDynamicCover,
-                                    isPlaying = isPlaying && videoPlaybackActive,
-                                    onPlaybackError = { onDynamicCoverFailed(displayedDynamicCover.failureKey) },
-                                    modifier = Modifier.fillMaxSize(),
-                                    cornerRadiusDp = albumCoverCornerRadius.value,
-                                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                )
-                                if (showHiResLogo) {
-                                    HiResLogoBadge(
-                                        logoUri = hiResLogoUri,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(10.dp)
-                                    )
-                                }
-                            } else if (!musicVideoVisible && displayedDynamicCover?.fillsPlayer() == true) {
-                                if (showHiResLogo) {
-                                    HiResLogoBadge(
-                                        logoUri = hiResLogoUri,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(10.dp)
-                                    )
-                                }
-                            } else if (!musicVideoVisible || displayedMusicVideo == null) {
-                                AlbumArtView(
-                                    song = song,
-                                    embeddedCover = embeddedCover,
-                                    coverModel = resolvedStaticCoverPreviewModel,
-                                    cornerRadius = albumCoverCornerRadius,
-                                    showHiResLogo = showHiResLogo,
-                                    hiResLogoUri = hiResLogoUri,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else if (showHiResLogo) {
-                                HiResLogoBadge(
-                                    logoUri = hiResLogoUri,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(10.dp)
-                                )
-                            }
+                            AlbumArtView(
+                                song = song,
+                                embeddedCover = embeddedCover,
+                                coverModel = resolvedStaticCoverPreviewModel,
+                                cornerRadius = albumCoverCornerRadius,
+                                showHiResLogo = showHiResLogo,
+                                hiResLogoUri = hiResLogoUri,
+                                modifier = Modifier.fillMaxSize()
+                            )
                             PlayerCoverVisualizerSlot()
-                            if (displayedMusicVideo != null) {
-                                if (musicVideoVisible && musicVideoFullscreenButtonEnabled) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(top = 10.dp, end = 60.dp)
-                                            .size(42.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(pagePalette.middle.copy(alpha = 0.62f))
-                                            .clickable(onClick = onOpenMusicVideoLandscape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_fullscreen),
-                                            contentDescription = stringResource(R.string.player_music_video_landscape),
-                                            tint = pagePalette.onBackground.copy(alpha = 0.94f),
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(10.dp)
-                                        .size(42.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                        .background(pagePalette.middle.copy(alpha = 0.62f))
-                                        .clickable(onClick = onToggleMusicVideo),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.player_detail_music_video),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontFamily = fontFamily,
-                                        color = pagePalette.onBackground.copy(alpha = 0.94f)
-                                    )
-                                }
-                            }
                         }
                         val hasMiniLyricBlock = effectiveMiniLyricLine != null ||
                             (lyrics.isEmpty() && !lyricsLoading)
@@ -4502,13 +4108,6 @@ internal fun CoverPlayerPage(
             },
             initialPage = localActionMenuPage ?: actionMenuInitialPage
         )
-        if (showMusicVideoInfo && displayedMusicVideo != null) {
-            MusicVideoInfoDialog(
-                source = displayedMusicVideo,
-                title = song?.title.orEmpty(),
-                onDismiss = { showMusicVideoInfo = false }
-            )
-        }
         previewCover?.let { cover ->
             CoverPreviewDialog(
                 model = cover.model,

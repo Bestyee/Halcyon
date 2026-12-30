@@ -88,9 +88,6 @@ internal fun Song.effectiveLocalPathForMetadataBlocking(
     if (!path.isHttpAudioSource()) return path
     val fullCache = webDavFullCacheFile(remoteAudioCacheDir)
     if (fullCache.exists() && fullCache.length() > 0L) return fullCache.absolutePath
-    val headerCache = webDavHeaderCacheFile(remoteMetadataHeaderCacheDir)
-    if (headerCache.exists() && headerCache.length() > 0L) return headerCache.absolutePath
-    downloadHttpMetadataHeader(this, httpClient, remoteMetadataHeaderCacheDir)?.let { return it.absolutePath }
     if (!allowFullDownload) return path
     return runCatching {
         downloadHttpToFile(path, httpClient, fullCache)?.absolutePath ?: path
@@ -104,12 +101,6 @@ internal fun Song.hasUsableWebDavMetadataCache(
     remoteAudioCacheDir: File,
     remoteMetadataHeaderCacheDir: File
 ): Boolean = false
-
-internal fun downloadHttpMetadataHeader(song: Song, httpClient: OkHttpClient, cacheDir: File): File? {
-    val target = song.webDavHeaderCacheFile(cacheDir)
-    if (target.exists() && target.length() > 0L) return target
-    return downloadHttpToFile(song.path, httpClient, target, maxBytes = 512 * 1024L)
-}
 
 private fun downloadHttpToFile(
     url: String,

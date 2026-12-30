@@ -27,11 +27,8 @@ import com.ella.music.data.SettingsManager
 import com.ella.music.data.remote.RemoteMusicProvider
 import com.ella.music.ui.about.AboutScreen
 import com.ella.music.ui.analytics.AnalyticsScreen
-import com.ella.music.ui.analytics.LibraryAnalysisScreen
 import com.ella.music.ui.analytics.PlaybackHistoryScreen
 import com.ella.music.ui.analytics.RecentPlaybackScreen
-import com.ella.music.ui.album.AlbumDetailLayoutHint
-import com.ella.music.ui.player.hasSearchableDynamicCover
 import com.ella.music.ui.album.AlbumDetailScreen
 import com.ella.music.ui.album.AlbumScreen
 import com.ella.music.ui.artist.ArtistListScreen
@@ -47,19 +44,15 @@ import com.ella.music.ui.playlist.PlaylistScreen
 import com.ella.music.ui.search.LibrarySearchScreen
 import com.ella.music.ui.settings.AudioSettingsScreen
 import com.ella.music.ui.settings.EqualizerScreen
-import com.ella.music.ui.settings.BackupSettingsScreen
 import com.ella.music.ui.settings.BottomNavigationSettingsScreen
 import com.ella.music.ui.settings.PlayerShortcutSettingsScreen
 import com.ella.music.ui.settings.AppearanceSubpageScreen
-import com.ella.music.ui.settings.CoverMediaSettingsScreen
 import com.ella.music.ui.settings.LyricFontScreen
 import com.ella.music.ui.settings.SettingsWizardScreen
 import com.ella.music.ui.settings.SettingsMaintenanceScreen
 import com.ella.music.ui.settings.PerformanceDiagnosticsScreen
 import com.ella.music.ui.settings.appearanceSubpageForHighlight
-import com.ella.music.ui.settings.LyricPluginSourceSettingsScreen
 import com.ella.music.ui.settings.LogScreen
-import com.ella.music.ui.settings.LastFmSettingsScreen
 import com.ella.music.ui.settings.SettingsDetailScreen
 import com.ella.music.ui.settings.SettingsDetailMode
 import com.ella.music.ui.settings.SettingsScreen
@@ -420,11 +413,6 @@ internal fun AppNavigation(
                     onAlbumClick = { albumId, anchorAlbumId, anchorOffset ->
                         backStackEntry.savedStateHandle[AlbumListRestoreAnchorIdKey] = anchorAlbumId
                         backStackEntry.savedStateHandle[AlbumListRestoreAnchorOffsetKey] = anchorOffset
-                        // Sidecar probe only (cheap) — custom-folder matches resolve after enter.
-                        AlbumDetailLayoutHint.rememberForNavigation(
-                            albumId,
-                            mainViewModel.getSongsForAlbum(albumId).any { it.hasSearchableDynamicCover() }
-                        )
                         navController.navigate(Screen.AlbumDetail.createRoute(albumId))
                     },
                     restoreScrollRequest = restoreScrollRequest,
@@ -569,22 +557,6 @@ internal fun AppNavigation(
                     onNavigateToAlbum = { albumId -> navController.navigate(Screen.AlbumDetail.createRoute(albumId)) },
                     onNavigateToGenre = { genre -> navController.navigate(Screen.MetadataCategoryDetail.createRoute("genre", genre)) },
                     onNavigateToRanking = { kind -> navController.navigate(Screen.AnalyticsRanking.createRoute(kind)) }
-                )
-
-            }
-            Screen.LibraryAnalysis.route -> {
-                LibraryAnalysisScreen(
-                    mainViewModel = mainViewModel,
-                    playerViewModel = playerViewModel,
-                    onBack = onMainPageBack,
-                    showBackButton = !isDockItem(SettingsManager.BOTTOM_DOCK_ITEM_LIBRARY_ANALYSIS),
-                    onNavigateToPlayer = onNavigateToPlayer,
-                    onNavigateToAlbum = { albumId ->
-                        navController.navigate(Screen.AlbumDetail.createRoute(albumId))
-                    },
-                    onNavigateToArtist = { artistName ->
-                        navController.navigate(Screen.ArtistDetail.createRoute(artistName))
-                    }
                 )
 
             }
@@ -886,29 +858,6 @@ internal fun AppNavigation(
             }
         }
 
-        navigationPage(
-            route = Screen.BackupSettings.route,
-            arguments = listOf(navArgument("highlight") { defaultValue = "" })
-        ) { backStackEntry ->
-            BackupSettingsScreen(
-                onBack = { navController.popBackStack() },
-                mainViewModel = mainViewModel,
-                highlightKey = backStackEntry.arguments?.getString("highlight").orEmpty()
-            )
-        }
-
-        navigationPage(
-            route = Screen.CoverMediaSettings.route,
-            arguments = listOf(navArgument("highlight") { defaultValue = "" })
-        ) { backStackEntry ->
-            SettingsLevel3Or4Scope(closeSettings) {
-                CoverMediaSettingsScreen(
-                    onBack = { navController.popBackStack() },
-                    highlightKey = backStackEntry.arguments?.getString("highlight").orEmpty()
-                )
-            }
-        }
-
         navigationPage(Screen.SettingsWizard.route) {
             // The wizard can be the NavHost start destination on first launch — popping then
             // would leave an empty stack, so fall back to opening the main pages instead.
@@ -922,7 +871,7 @@ internal fun AppNavigation(
             SettingsWizardScreen(
                 onBack = { leaveWizard() },
                 onOpenScanFolders = { navController.navigate(Screen.ScanSettings.createRoute()) },
-                onOpenCoverMedia = { navController.navigate(Screen.CoverMediaSettings.createRoute()) },
+                onOpenCoverMedia = { },
                 onOpenNavidromeConfig = { navController.navigate(Screen.NavidromeServerSettings.route) },
                 onFinish = { leaveWizard() },
                 mainViewModel = mainViewModel
@@ -1121,15 +1070,9 @@ internal fun AppNavigation(
                 onNavigateToLyricFont = { navController.navigate(Screen.LyricFont.route) },
                 mode = SettingsDetailMode.Integrations,
                 highlightKey = backStackEntry.arguments?.getString("highlight").orEmpty(),
-                onNavigateToLastFmSettings = { navController.navigate(Screen.LastFmSettings.route) },
+                onNavigateToLastFmSettings = {},
                 onCloseSettings = closeSettings
             )
-        }
-
-        navigationPage(Screen.LastFmSettings.route) {
-            SettingsLevel3Or4Scope(closeSettings) {
-                LastFmSettingsScreen(onBack = { navController.popBackStack() })
-            }
         }
 
         navigationPage(
@@ -1139,7 +1082,7 @@ internal fun AppNavigation(
             SettingsDetailScreen(
                 onBack = { navController.popBackStack() },
                 onNavigateToLyricFont = { navController.navigate(Screen.LyricFont.route) },
-                onNavigateToLyricPluginSources = { navController.navigate(Screen.LyricPluginSources.route) },
+                onNavigateToLyricPluginSources = {},
                 playerViewModel = playerViewModel,
                 showOnlyLyrics = true,
                 highlightKey = backStackEntry.arguments?.getString("highlight").orEmpty(),
@@ -1162,14 +1105,6 @@ internal fun AppNavigation(
                     },
                     highlightKey = backStackEntry.arguments?.getString("highlight").orEmpty(),
                     onCloseSettings = closeSettings
-                )
-            }
-        }
-
-        navigationPage(Screen.LyricPluginSources.route) {
-            SettingsLevel3Or4Scope(closeSettings) {
-                LyricPluginSourceSettingsScreen(
-                    onBack = { navController.popBackStack() }
                 )
             }
         }
@@ -1241,39 +1176,6 @@ internal fun AppNavigation(
                 onNavigateToPlayer = onNavigateToPlayer,
                 onNavigateToAlbum = { albumId -> navController.navigate(Screen.AlbumDetail.createRoute(albumId)) },
                 onNavigateToArtist = { artistName -> navController.navigate(Screen.ArtistDetail.createRoute(artistName)) }
-            )
-        }
-
-        navigationPage(Screen.LibraryAnalysis.route) { backStackEntry ->
-            mainDestination(Screen.LibraryAnalysis.route, backStackEntry)
-        }
-
-        navigationPage(
-            route = Screen.LibraryAnalysisBucket.route,
-            arguments = listOf(
-                navArgument("kind") { type = NavType.StringType },
-                navArgument("label") { type = NavType.StringType }
-            )
-        ) { entry ->
-            val kind = entry.arguments?.getString("kind").orEmpty()
-            val label = java.net.URLDecoder.decode(
-                entry.arguments?.getString("label").orEmpty(),
-                "UTF-8"
-            )
-            LibraryAnalysisScreen(
-                mainViewModel = mainViewModel,
-                playerViewModel = playerViewModel,
-                onBack = { navController.popBackStack() },
-                showBackButton = true,
-                onNavigateToPlayer = onNavigateToPlayer,
-                onNavigateToAlbum = { albumId ->
-                    navController.navigate(Screen.AlbumDetail.createRoute(albumId))
-                },
-                onNavigateToArtist = { artistName ->
-                    navController.navigate(Screen.ArtistDetail.createRoute(artistName))
-                },
-                initialQualityBucket = kind == "quality",
-                initialBucketLabel = label
             )
         }
 

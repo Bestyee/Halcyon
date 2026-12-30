@@ -10,9 +10,6 @@ import android.util.Log
 import android.util.LruCache
 import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.isHttpAudioSource
-import com.lonx.audiotag.model.AudioPicture
-import com.lonx.audiotag.rw.AudioTagReader as LyricoReader
-import com.lonx.audiotag.rw.AudioTagWriter as LyricoWriter
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -315,246 +312,15 @@ class AudioTagRepository(
 }
 
 class LyricoAudioTagReaderWriter(context: Context? = null) : AudioTagReader, AudioTagWriter {
-    private val appContext = context?.applicationContext
-    override suspend fun readTags(path: String): AudioTagInfo? = withPfd(path, ParcelFileDescriptor.MODE_READ_ONLY) { pfd ->
-        val data = LyricoReader.read(pfd, readPictures = false)
-        // Frames labelled Latin-1 that actually hold GBK or UTF-8 bytes would otherwise show as
-        // mojibake in the library; repair every text value once, at the single read exit.
-        val raw = data.rawProperties.orEmpty()
-            .mapValues { (_, values) -> values.map { MislabelledTagText.fix(it) ?: it }.toList() }
-        val resolvedComment = data.comment.cleanTagValue()?.let(MislabelledTagText::fix)
-            ?: raw.firstTagValue(
-                "COMMENT",
-                "Comment",
-                "DESCRIPTION",
-                "Description",
-                "DESC",
-                "desc",
-                "COMM",
-                "©cmt",
-                "\u00a9cmt",
-                "\\u00a9cmt"
-            )
-        val resolvedNeteaseKey = raw.bestNeteaseKey(resolvedComment)
-        val resolvedArranger = raw.firstTagValue(
-            "ARRANGER",
-            "ARRANGED BY",
-            "ARRANGEDBY",
-            "ARRANGEMENT",
-            "ARRANGE"
-        )
-        val resolvedProducer = raw.producerTagValue()
-        val resolvedSongwriters = raw.firstTagValue(
-            "SONGWRITERS",
-            "SONGWRITER",
-            "AUTHOR"
-        )
-        val rawTtml = raw.bestTtmlLyrics()
-        val rawStandard = data.lyrics?.cleanTagValue()?.let(MislabelledTagText::fix) ?: raw.bestLyrics()
-        val resolvedTtml = when {
-            !rawTtml.isNullOrBlank() -> rawTtml
-            rawStandard?.looksLikeTtmlLyrics() == true -> rawStandard
-            else -> null
-        }
-        val resolvedLyrics = when {
-            !rawStandard.isNullOrBlank() && !rawStandard.looksLikeTtmlLyrics() -> rawStandard
-            !rawTtml.isNullOrBlank() && rawStandard?.looksLikeTtmlLyrics() == true -> null
-            else -> rawStandard?.takeUnless { it.looksLikeTtmlLyrics() }
-        }
-        AudioTagInfo(
-            title = MislabelledTagText.fix(data.title),
-            artist = MislabelledTagText.fix(data.artist),
-            album = MislabelledTagText.fix(data.album),
-            albumArtist = MislabelledTagText.fix(data.albumArtist),
-            composer = MislabelledTagText.fix(data.composer),
-            arranger = resolvedArranger,
-            lyricist = MislabelledTagText.fix(data.lyricist),
-            genre = MislabelledTagText.fix(data.genre),
-            year = data.date,
-            trackNumber = data.trackNumber?.substringBefore('/')?.toIntOrNull(),
-            discNumber = data.discNumber,
-            comment = resolvedComment,
-            lyrics = resolvedLyrics,
-            ttmlLyrics = resolvedTtml,
-            songwriters = resolvedSongwriters,
-            copyright = MislabelledTagText.fix(data.copyright),
-            language = MislabelledTagText.fix(data.language),
-            producer = resolvedProducer,
-            neteaseKey = resolvedNeteaseKey,
-            rating = data.rating,
-            replayGainTrackGain = data.replayGainTrackGain,
-            replayGainTrackPeak = data.replayGainTrackPeak,
-            replayGainAlbumGain = data.replayGainAlbumGain,
-            replayGainAlbumPeak = data.replayGainAlbumPeak,
-            replayGainReferenceLoudness = data.replayGainReferenceLoudness,
-            customTags = raw,
-            durationMs = data.durationMilliseconds.toLong()
-        )
-    }
-
-    override suspend fun readEmbeddedCover(path: String): AudioCoverInfo? =
-        withPfd(path, ParcelFileDescriptor.MODE_READ_ONLY) { pfd ->
-            val data = LyricoReader.read(pfd, readPictures = true)
-            val picture = data.pictures.firstOrNull { it.pictureType.equals("Front Cover", ignoreCase = true) }
-                ?: data.pictures.firstOrNull()
-            picture?.let { AudioCoverInfo(bytes = it.data, mimeType = it.mimeType) }
-        }
-
-    override suspend fun readEmbeddedLyrics(path: String): String? =
-        readTags(path)?.let { it.ttmlLyrics ?: it.lyrics }?.takeIf { it.isNotBlank() }
-
-    override suspend fun writeTags(path: String, tags: AudioTagInfo): Result<Unit> {
-        return try {
-            val ok = withPfd(path, ParcelFileDescriptor.MODE_READ_WRITE) { pfd ->
-                writeTags(pfd, tags).getOrThrow()
-                true
-            } ?: false
-            check(ok) { "lyrico-audiotag writeTags returned false" }
-            Result.success(Unit)
-        } catch (e: SecurityException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun writeTags(pfd: ParcelFileDescriptor, tags: AudioTagInfo): Result<Unit> {
-        return try {
-            val updates = tags.toWritableMap()
-            if (updates.isEmpty()) return Result.success(Unit)
-            val ok = LyricoWriter.writeTags(pfd, updates, preserveOldTags = true)
-            check(ok) { "lyrico-audiotag writeTags returned false" }
-            Result.success(Unit)
-        } catch (e: SecurityException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun writeEmbeddedCover(path: String, cover: AudioCoverInfo): Result<Unit> = runCatching {
-        withPfd(path, ParcelFileDescriptor.MODE_READ_WRITE) { pfd ->
-            writeEmbeddedCover(pfd, cover).getOrThrow()
-        } ?: error("Unable to open audio file for cover writing")
-    }
-
-    override suspend fun writeEmbeddedCover(pfd: ParcelFileDescriptor, cover: AudioCoverInfo): Result<Unit> = runCatching {
-        val picture = AudioPicture(
-            data = cover.bytes,
-            mimeType = cover.mimeType ?: "image/jpeg",
-            description = "",
-            pictureType = "Front Cover"
-        )
-        val ok = LyricoWriter.writePictures(pfd, listOf(picture))
-        check(ok) { "lyrico-audiotag writeEmbeddedCover returned false" }
-    }
-
-    override suspend fun removeEmbeddedCover(path: String): Result<Unit> = runCatching {
-        withPfd(path, ParcelFileDescriptor.MODE_READ_WRITE) { pfd ->
-            removeEmbeddedCover(pfd).getOrThrow()
-        } ?: error("Unable to open audio file for cover removal")
-    }
-
-    override suspend fun removeEmbeddedCover(pfd: ParcelFileDescriptor): Result<Unit> = runCatching {
-        val ok = LyricoWriter.writePictures(pfd, emptyList())
-        check(ok) { "lyrico-audiotag removeEmbeddedCover returned false" }
-    }
-
-    private suspend fun <T> withPfd(path: String, mode: Int, block: suspend (ParcelFileDescriptor) -> T): T? =
-        withContext(Dispatchers.IO) {
-            if (path.isContentAudioSource()) {
-                val resolver = appContext?.contentResolver ?: return@withContext null
-                val accessMode = if (mode == ParcelFileDescriptor.MODE_READ_ONLY) "r" else "rw"
-                return@withContext resolver.openFileDescriptor(Uri.parse(path), accessMode)?.use { pfd ->
-                    block(pfd)
-                }
-            }
-            val file = File(path)
-            if (!file.exists() || !file.isFile) return@withContext null
-            ParcelFileDescriptor.open(file, mode).use { pfd -> block(pfd) }
-        }
-
-    private fun AudioTagInfo.toWritableMap(): Map<String, String> = buildMap {
-        title?.let { put("TITLE", it) }
-        artist?.let { put("ARTIST", it) }
-        album?.let { put("ALBUM", it) }
-        albumArtist?.let { put("ALBUMARTIST", it) }
-        composer?.let { put("COMPOSER", it) }
-        arranger?.let { put("ARRANGER", it) }
-        lyricist?.let { put("LYRICIST", it) }
-        producer?.let { put("PRODUCER", it) }
-        copyright?.let { put("COPYRIGHT", it) }
-        language?.let { put("LANGUAGE", it) }
-        songwriters?.let {
-            put("SONGWRITERS", it)
-            put("SONGWRITER", it)
-        }
-        genre?.let { put("GENRE", it) }
-        year?.let { put("DATE", it) }
-        trackNumber?.let { put("TRACKNUMBER", it.toString()) }
-        discNumber?.let { put("DISCNUMBER", it.toString()) }
-        comment?.let { put("COMMENT", it) }
-        lyrics?.let { put("LYRICS", it) }
-        ttmlLyrics?.let { put("TTMLLYRIC", it) }
-        rating?.let { put("RATING", it.toStandardTagRatingValue().toString()) }
-        customTags.forEach { (key, values) ->
-            if (key.isNotBlank() && values.isNotEmpty()) put(key, values.joinToString("; "))
-        }
-    }
-}
-
-private fun Int.toStandardTagRatingValue(): Int {
-    val safe = coerceIn(0, 5)
-    return if (safe <= 0) 0 else safe * 20
-}
-
-private fun Map<String, List<String>>.bestTtmlLyrics(): String? =
-    firstTagValue(
-        "TTML LYRICS",
-        "TTML LYRIC",
-        "TTMLLYRICS",
-        "TTMLLYRIC",
-        "TTML"
-    )
-
-private fun Map<String, List<String>>.bestLyrics(): String? =
-    firstTagValue(
-        "SYNCEDLYRICS",
-        "UNSYNCEDLYRICS",
-        "UNSYNCED LYRICS",
-        "LYRICS",
-        "USLT",
-        "SYLT",
-        "©lyr",
-        "\u00a9lyr",
-        "LYRIC",
-        "LYR",
-        // iTunes / M4A extended lyric tags
-        "----:com.apple.iTunes:Lyrics",
-        "ITUNESLYRICS"
-    )
-
-private fun Map<String, List<String>>.bestNeteaseKey(comment: String?): String? {
-    firstTagValue(
-        "163KEY",
-        "163 KEY",
-        "NETEASEKEY",
-        "NETEASE_KEY",
-        "NETEASE_CLOUD_MUSIC_KEY",
-        "CLOUDMUSICKEY",
-        "CLOUDMUSIC_KEY",
-        "MUSIC163KEY",
-        "MUSIC_163_KEY"
-    )?.extractNeteaseKeyCandidate()?.let { return it }
-
-    sequenceOf(
-        comment,
-        firstTagValue("COMMENT", "DESCRIPTION", "DESC", "COMM", "©cmt", "\u00a9cmt", "\\u00a9cmt")
-    ).forEach { value ->
-        value?.extractNeteaseKeyCandidate()?.let { return it }
-    }
-
-    return null
+    override suspend fun readTags(path: String): AudioTagInfo? = null
+    override suspend fun readEmbeddedCover(path: String): AudioCoverInfo? = null
+    override suspend fun readEmbeddedLyrics(path: String): String? = null
+    override suspend fun writeTags(path: String, tags: AudioTagInfo): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
+    override suspend fun writeEmbeddedCover(path: String, cover: AudioCoverInfo): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
+    override suspend fun removeEmbeddedCover(path: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
 }
 
 internal fun Map<String, List<String>>.producerTagValue(): String? = firstTagValue(
@@ -577,7 +343,6 @@ internal fun Map<String, List<String>>.songInfoCustomRows(): List<Pair<String, S
         .sortedBy { it.first.uppercase() }
 
 private fun String.isSongInfoDedicatedTag(): Boolean {
-    if (com.lonx.audiotag.model.AudioTagKeys.isReserved(this)) return true
     val normalized = uppercase().filter { it.isLetterOrDigit() }
     if (normalized in SONG_INFO_DEDICATED_TAGS) return true
     return contains("TTML", ignoreCase = true) ||
@@ -589,6 +354,9 @@ private fun String.isSongInfoDedicatedTag(): Boolean {
 }
 
 private val SONG_INFO_DEDICATED_TAGS = setOf(
+    "TITLE", "ARTIST", "ALBUM", "ALBUMARTIST", "COMPOSER", "LYRICIST",
+    "GENRE", "DATE", "YEAR", "TRACK", "TRACKNUMBER", "DISC", "DISCNUMBER",
+    "COMMENT", "LYRICS", "RATING",
     "ARRANGER", "ARRANGEDBY", "ARRANGEMENT", "ARRANGE",
     "PRODUCER", "PRODUCEDBY", "TIPL", "IPLS",
     "LANGUAGE", "TLAN",

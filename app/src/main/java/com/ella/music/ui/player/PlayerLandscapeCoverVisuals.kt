@@ -55,7 +55,6 @@ import kotlin.math.abs
 @Composable
 internal fun LandscapeCoverModeBackground(
     palette: PlayerPalette,
-    dynamicCoverSource: DynamicCoverSource? = null,
     embeddedCover: Bitmap? = null,
     paletteBitmap: Bitmap? = null,
     currentPosition: Long,
@@ -72,39 +71,11 @@ internal fun LandscapeCoverModeBackground(
     videoDimAlpha: Float = 0.24f,
     modifier: Modifier = Modifier
 ) {
-    val musicVideoSource = dynamicCoverSource?.takeIf { it.preferLandscapeBackground }
     // Same retention as SharedPlayerPageBackground: a null cover mid-swap must not collapse the
     // flow surface, or every track change restarts it on a blank frame.
     val retainedFlowCover = rememberRetainedFlowCover(embeddedCover ?: paletteBitmap)
-    Box(modifier = modifier.background(if (musicVideoSource != null) Color.Black else palette.middle)) {
-        if (musicVideoSource != null) {
-            val context = LocalContext.current
-            val stretchEnabled by SettingsManager.getInstance(context).musicVideoStretchEnabled
-                .collectAsState(initial = SettingsManager.DEFAULT_MUSIC_VIDEO_STRETCH_ENABLED)
-            DynamicCoverVideo(
-                source = musicVideoSource,
-                isPlaying = isPlaying,
-                syncPositionMs = currentPosition,
-                syncDurationMs = duration,
-                onPlaybackError = {},
-                modifier = Modifier.fillMaxSize(),
-                cornerRadiusDp = 0f,
-                // FIT keeps the authored frame. PlayerView resize modes are ignored by SurfaceView
-                // in Compose, so DynamicCoverVideo applies this as a real layout constraint.
-                resizeMode = if (stretchEnabled) {
-                    AspectRatioFrameLayout.RESIZE_MODE_FILL
-                } else {
-                    AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }
-            )
-            if (videoDimAlpha > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = videoDimAlpha))
-                )
-            }
-        } else if (customBackgroundUri.isNotBlank()) {
+    Box(modifier = modifier.background(palette.middle)) {
+        if (customBackgroundUri.isNotBlank()) {
             PlayerCustomBackground(
                 uri = customBackgroundUri,
                 imageAlpha = customBackgroundOpacity,
@@ -141,7 +112,6 @@ internal fun LandscapeCoverModeBackground(
 internal fun LandscapeCoverStack(
     currentSong: Song?,
     embeddedCover: Bitmap?,
-    dynamicCoverSource: DynamicCoverSource?,
     isPlaying: Boolean,
     playlist: List<Song>,
     selectedQueueIndex: Int = -1,
@@ -232,14 +202,7 @@ internal fun LandscapeCoverStack(
                     cornerRadius = 14.dp, alpha = 0.28f)
                 Box(Modifier.matchParentSize().playerMorphArtwork(enabled = isCenter).clip(RoundedCornerShape(14.dp))
                     .background(Color.White.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
-                    val video = dynamicCoverSource?.takeUnless { it.preferLandscapeBackground }
-                    if (isCenter && isCurrent && video != null) {
-                        DynamicCoverVideo(video, isPlaying,
-                            onPlaybackError = { onDynamicCoverFailed(video.failureKey) },
-                            modifier = Modifier.fillMaxSize(), cornerRadiusDp = 14f)
-                    } else {
-                        LandscapeStackCoverImage(itemSong, embeddedCover.takeIf { isCurrent }, Modifier.fillMaxSize())
-                    }
+                    LandscapeStackCoverImage(itemSong, embeddedCover.takeIf { isCurrent }, Modifier.fillMaxSize())
                     if (!isCenter) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))
                     if (isCenter && isCurrent && centerOverlay != null) centerOverlay()
                 }

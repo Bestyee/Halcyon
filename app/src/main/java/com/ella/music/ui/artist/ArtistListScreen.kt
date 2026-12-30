@@ -844,10 +844,6 @@ fun ArtistListScreen(
                     context.toast(if (ok) context.getString(R.string.playlist_shortcut_requested, artist.name) else context.getString(R.string.playlist_shortcut_unsupported))
                     artistMenuTarget = null
                 },
-                com.ella.music.ui.components.LibraryEntityActions.searchImage {
-                    com.ella.music.ArtistImageSearchActivity.open(context, artist.name)
-                    artistMenuTarget = null
-                },
                 com.ella.music.ui.components.LibraryEntityAction(
                     title = stringResource(R.string.category_batch_edit),
                     icon = com.ella.music.ui.components.ActionMenuCommonIcons.edit,

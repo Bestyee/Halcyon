@@ -77,11 +77,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class MainActivity : ComponentActivity() {
-    override fun onResume() {
-        super.onResume()
-        com.ella.music.data.ArtistCoverRepository.getInstance(this).clearCache()
-    }
-
     private val startupMainViewModel: MainViewModel by viewModels()
     private val startupPlayerViewModel: PlayerViewModel by viewModels()
 

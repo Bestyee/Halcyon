@@ -46,7 +46,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ella.music.MusicVideoLauncher
 import com.ella.music.R
 import com.ella.music.data.DOLBY_MARK
 import com.ella.music.data.SettingsManager
@@ -125,9 +124,6 @@ fun SongItem(
     val audioInfo by produceState<AudioInfo?>(initialValue = null, song.id, loadAudioInfo) {
         value = withContext(Dispatchers.IO) { loadAudioInfo?.invoke(song) }
     }
-    val videoActions = rememberSongListVideoActions(song, loadSongTagInfo, enabled = !selectionMode)
-    val localMusicVideoSource = videoActions.localSource
-    val onlineMusicVideoUrl = videoActions.onlineUrl
     val qualityTag = audioInfo?.let { audioQualitySummary(it).listTag }
     val rating by produceState<Int>(initialValue = 0, song.id, song.dateModified, ratingRevision, loadSongRating) {
         value = withContext(Dispatchers.IO) { loadSongRating?.invoke(song) ?: 0 }
@@ -367,36 +363,6 @@ fun SongItem(
         }
 
         if (!compactMultiRow) Spacer(modifier = Modifier.width(8.dp))
-
-        if (!selectionMode) {
-            localMusicVideoSource?.let { source ->
-                MusicVideoListAction(
-                    label = stringResource(R.string.library_search_filter_mv),
-                    contentDescription = localMusicVideoDescription,
-                    color = MiuixTheme.colorScheme.primary,
-                    onClick = { MusicVideoLauncher.open(context, song, source) }
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-            onlineMusicVideoUrl?.takeUnless { localMusicVideoSource != null }?.let { url ->
-                MusicVideoListAction(
-                    label = stringResource(R.string.online_mv),
-                    contentDescription = onlineMusicVideoDescription,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    onClick = { MusicVideoLauncher.openOnline(context, song, url) }
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            if (onMusicVideo != null) {
-                MusicVideoListAction(
-                    label = stringResource(R.string.online_mv),
-                    contentDescription = onlineMusicVideoDescription,
-                    color = MiuixTheme.colorScheme.primary,
-                    onClick = onMusicVideo
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-        }
 
         if (!compactMultiRow) Text(
             text = song.durationText,

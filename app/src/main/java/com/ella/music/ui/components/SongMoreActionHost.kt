@@ -96,16 +96,10 @@ fun SongMoreActionHost(
     val lyricTimingTitle = stringResource(R.string.song_more_lyric_timing)
     val aiInterpretTitle = stringResource(R.string.song_more_ai_title)
     val playlists by mainViewModel.playlists.collectAsState(initial = emptyList())
-    val metadataEditorId by mainViewModel.settingsManager.metadataEditorId.collectAsState(initial = TagEditorOptionIds.ASK_EACH_TIME)
-    val lyricTimingEditorId by mainViewModel.settingsManager.lyricTimingEditorId.collectAsState(initial = TagEditorOptionIds.ASK_EACH_TIME)
     val scope = rememberCoroutineScope()
     var playlistSong by remember { mutableStateOf<Song?>(null) }
     var createPlaylistSong by remember { mutableStateOf<Song?>(null) }
     var spectrumSong by remember { mutableStateOf<Song?>(null) }
-    var tagEditorSong by remember { mutableStateOf<Song?>(null) }
-    var tagEditorKind by remember { mutableStateOf(TagEditorOptionKind.Metadata) }
-    var metadataEditorSong by remember { mutableStateOf<Song?>(null) }
-    var lyricTimingEditorSong by remember { mutableStateOf<Song?>(null) }
     var audioToolsSong by remember { mutableStateOf<Song?>(null) }
     var ratingSong by remember { mutableStateOf<Song?>(null) }
     var songAudioSong by remember { mutableStateOf<Song?>(null) }
@@ -291,26 +285,9 @@ fun SongMoreActionHost(
                     }
                     closeAction()
                 },
-                onEditTag = if (showLocalFileActions) {
-                    {
-                        tagEditorKind = TagEditorOptionKind.Metadata
-                        tagEditorSong = song
-                        closeAction()
-                    }
-                } else null,
-                onLyricTiming = if (showLocalFileActions) {
-                    {
-                        tagEditorKind = TagEditorOptionKind.LyricTiming
-                        tagEditorSong = song
-                        closeAction()
-                    }
-                } else null,
-                onAudioTools = if (showLocalFileActions) {
-                    {
-                        audioToolsSong = song
-                        closeAction()
-                    }
-                } else null,
+                onEditTag = null,
+                onLyricTiming = null,
+                onAudioTools = null,
                 onRemoveFromPlaylist = onSongRemovedFromPlaylist?.let {
                     {
                         closeAction()
@@ -436,30 +413,6 @@ fun SongMoreActionHost(
         createPlaylistSong = createPlaylistSong,
         onCreatePlaylistSongChange = { createPlaylistSong = it },
         addToPlaylistTitle = addToPlaylistTitle
-    )
-
-    SongMoreTagActionSheets(
-        context = context,
-        scope = scope,
-        mainViewModel = mainViewModel,
-        playerViewModel = playerViewModel,
-        tagEditorSong = tagEditorSong,
-        onTagEditorSongChange = { tagEditorSong = it },
-        tagEditorKind = tagEditorKind,
-        metadataEditorId = metadataEditorId,
-        lyricTimingEditorId = lyricTimingEditorId,
-        editTagTitle = editTagTitle,
-        lyricTimingTitle = lyricTimingTitle,
-        metadataEditorSong = metadataEditorSong,
-        onMetadataEditorSongChange = { metadataEditorSong = it },
-        lyricTimingEditorSong = lyricTimingEditorSong,
-        onLyricTimingEditorSongChange = { lyricTimingEditorSong = it },
-        onWritePermissionRequired = { error, retry ->
-            pendingWriteRetry = retry
-            writePermissionLauncher.launch(
-                IntentSenderRequest.Builder(error.intentSender).build()
-            )
-        }
     )
 
     SongMoreInfoActionSheets(

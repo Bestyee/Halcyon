@@ -122,13 +122,9 @@ import com.ella.music.ui.components.SongSelectionActionRow
 import com.ella.music.ui.components.ShuffleAllSummaryButton
 
 import com.ella.music.ui.components.SortDropdownMenu
-import com.ella.music.ui.components.TagEditorOptionKind
-import com.ella.music.ui.components.ExternalAudioToolCatalog
-import com.ella.music.ui.components.buildTagEditorOptions
 import com.ella.music.ui.components.createPlaylistOrShowDuplicateToast
 import com.ella.music.ui.components.ellaPageBackground
 import com.ella.music.ui.components.isAppWallpaperVisible
-import com.ella.music.ui.components.launchTagEditorOption
 import com.ella.music.ui.components.rememberLibrarySelectionState
 import com.ella.music.ui.components.rememberSearchListState
 import com.ella.music.ui.components.rememberSettledActiveListState
@@ -1190,40 +1186,6 @@ internal fun LibraryScreen(
                 selection.finishSelectionMode()
             }
         )
-
-        tagEditorSong?.let { song ->
-            val rawCustomApps by settingsManager.externalAudioToolCustomApps.collectAsState(initial = "")
-            val customApps = remember(rawCustomApps) { decodeExternalAudioToolCustomApps(rawCustomApps) }
-            val rawConfig by settingsManager.metadataEditorId.collectAsState(initial = "")
-            val defaultOrder = remember(customApps) { ExternalAudioToolCatalog.metadataDefaultOrder(customApps) }
-            val toolConfig = remember(rawConfig, defaultOrder) {
-                ExternalAudioToolConfig.parse(rawConfig, defaultOrder, com.ella.music.data.ExternalAudioToolLaunchMode.CurrentTask)
-            }
-            val options = remember(song, customApps, toolConfig, defaultOrder) {
-                ExternalAudioToolCatalog.orderedVisibleTagOptions(
-                    buildTagEditorOptions(context, song, customApps),
-                    TagEditorOptionKind.Metadata,
-                    rawConfig,
-                    customApps
-                )
-            }
-            EllaMiuixBottomSheet(
-                show = true,
-                enableNestedScroll = false,
-                title = stringResource(R.string.song_more_edit_tags_title),
-                onDismissRequest = { tagEditorSong = null }
-            ) {
-                SongTagEditorMenu(
-                    song = song,
-                    options = options,
-                    onDismiss = { tagEditorSong = null },
-                    onOptionClick = { option ->
-                        launchTagEditorOption(context, option, toolConfig.launchMode)
-                        tagEditorSong = null
-                    }
-                )
-            }
-        }
 
         songInfoSheetSong?.let { song ->
             val pickerTitle = remember(song.id) { mutableStateOf<String?>(null) }

@@ -154,9 +154,12 @@ class ArtistDescriptionStore internal constructor(
         internal fun artistNfoFile(artistName: String, songs: List<Song>): File? =
             commonArtistFolder(artistName, songs)?.let { File(it, "artist.nfo") }
 
+        private fun normalizeArtistFolderKey(name: String): String =
+            name.trim().lowercase(java.util.Locale.ROOT)
+
         internal fun commonArtistFolder(artistName: String, songs: List<Song>): File? {
             if (songs.isEmpty()) return null
-            val artistKey = normalizeArtistCoverKey(artistName).takeIf { it.isNotBlank() } ?: return null
+            val artistKey = normalizeArtistFolderKey(artistName).takeIf { it.isNotBlank() } ?: return null
             val parents = songs.map { song ->
                 val file = song.path
                     .takeIf { it.isNotBlank() && !it.contains("://") }
@@ -174,7 +177,7 @@ class ArtistDescriptionStore internal constructor(
             return generateSequence(start) { it.parentFile }
                 .firstOrNull { folder ->
                     folder.parentFile != null &&
-                        normalizeArtistCoverKey(folder.name) == artistKey
+                        normalizeArtistFolderKey(folder.name) == artistKey
                 }
         }
 

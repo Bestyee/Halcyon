@@ -73,7 +73,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ella.music.ui.player.readMusicVideoPreviewFrame
 import androidx.compose.ui.graphics.asImageBitmap
 import com.ella.music.R
 import com.ella.music.data.PlaybackHistoryEntry
@@ -770,13 +769,7 @@ fun RecentPlaybackScreen(
                                         if (selectionMode) {
                                             selection.toggleSelection(row.key)
                                         } else {
-                                            if (row.kind == RecentPlaybackTab.Mv) {
-                                                row.song?.let { song ->
-                                                    val uri = android.net.Uri.parse(row.mediaUri.ifBlank { song.path })
-                                                    com.ella.music.MusicVideoLauncher.open(context, song,
-                                                        com.ella.music.ui.player.DynamicCoverSource(uri, uri.toString()))
-                                                }
-                                            } else recentPlaybackRowRoute(row)?.let(onNavigateToRoute)
+                                            recentPlaybackRowRoute(row)?.let(onNavigateToRoute)
                                         }
                                     },
                                     onLongClick = {
@@ -849,28 +842,7 @@ fun RecentPlaybackScreen(
     )
 
     entityMenuRow?.let { menuRow ->
-        if (menuRow.kind == RecentPlaybackTab.Mv) {
-            menuRow.song?.let { videoSong ->
-                EllaMiuixBottomSheet(
-                    show = true,
-                    title = stringResource(R.string.player_more_actions),
-                    onDismissRequest = { entityMenuRow = null }
-                ) {
-                    com.ella.music.ui.components.MusicVideoActionMenu(
-                        song = videoSong,
-                        onNavigateToArtist = onNavigateToArtist,
-                        onShare = { com.ella.music.MusicVideoLauncher.share(context, android.net.Uri.parse(menuRow.mediaUri), videoSong.title) },
-                        onInfo = { mvInfoSong = videoSong },
-                        onDelete = { pendingDeleteVideo = menuRow },
-                        onDismiss = { entityMenuRow = null },
-                        onArtistPickerRequested = { artists ->
-                            entityMenuRow = null
-                            musicVideoArtistChoices = artists
-                        }
-                    )
-                }
-            }
-        } else {
+        run {
             val resolvedSongs = remember(menuRow, playlists, folderPlaylists, songs) {
                 resolveRecentRowSongs(menuRow, mainViewModel, playlists, folderPlaylists, songs)
             }
@@ -890,9 +862,7 @@ fun RecentPlaybackScreen(
                     playerViewModel = playerViewModel,
                     onDismiss = { entityMenuRow = null },
                     onShare = {
-                        if (menuRow.kind == RecentPlaybackTab.Mv && menuRow.mediaUri.isNotBlank()) {
-                            com.ella.music.MusicVideoLauncher.share(context, android.net.Uri.parse(menuRow.mediaUri), menuRow.title)
-                        } else if (resolvedSongs.isNotEmpty()) shareLocalSongs(context, resolvedSongs)
+                        if (resolvedSongs.isNotEmpty()) shareLocalSongs(context, resolvedSongs)
                         entityMenuRow = null
                     },
                     onAddToPlaylist = {
@@ -1098,9 +1068,6 @@ fun RecentPlaybackScreen(
         }
     }
 
-    mvInfoSong?.let { infoSong ->
-        RecentMusicVideoInfo(infoSong, onDismiss = { mvInfoSong = null })
-    }
     pendingDeleteVideo?.let { row ->
         ConfirmDangerDialog(
             show = true, title = stringResource(R.string.song_more_delete_permanently),
@@ -1498,30 +1465,10 @@ private fun RecentPlaybackRowCard(
             Spacer(modifier = Modifier.width(8.dp))
         }
         if (row.kind == RecentPlaybackTab.Mv) {
-            val context = LocalContext.current
-            val mvUri = remember(row.mediaUri) { android.net.Uri.parse(row.mediaUri) }
-            val onlineMvId = mvUri.lastPathSegment.takeIf { mvUri.scheme == "halcyon-netease-mv" }
-            val onlineCover: String? = null
-            val preview by produceState<android.graphics.Bitmap?>(null, row.mediaUri) {
-                value = if (onlineMvId != null) null
-                else withContext(Dispatchers.IO) { context.readMusicVideoPreviewFrame(mvUri) }
-            }
             Box(
                 Modifier.width(120.dp).height(68.dp).clip(RoundedCornerShape(10.dp))
                     .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-            ) {
-                if (onlineCover != null) {
-                    coil3.compose.AsyncImage(
-                        model = onlineCover,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                    )
-                } else preview?.takeUnless { it.isRecycled }?.let { bitmap ->
-                    androidx.compose.foundation.Image(bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxSize(),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                }
-            }
+            )
         } else {
         AnalyticsSongCover(
             song = row.song,

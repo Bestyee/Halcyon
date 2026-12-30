@@ -10,8 +10,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ella.music.data.AppLogStore
 import com.ella.music.data.CategoryResumeStore
-import com.ella.music.data.lastfm.LastFmHistoryStore
-import com.ella.music.data.lastfm.ListeningHistorySource
 import com.ella.music.data.PlaylistStore
 import com.ella.music.data.PlaybackStatsStore
 import com.ella.music.data.SettingsManager
@@ -122,7 +120,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val playlistStore = PlaylistStore.getInstance(application)
     private val openSubsonicCollectionsStore = OpenSubsonicCollectionsStore.getInstance(application)
     private val playbackStatsStore = PlaybackStatsStore.getInstance(application)
-    private val lastFmHistoryStore = LastFmHistoryStore.getInstance(application)
     private val navidromeService = NavidromeService(application)
     private val playbackStatsTracker = PlayerPlaybackStatsTracker(
         playbackStatsStore = playbackStatsStore,
@@ -137,14 +134,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 if (config?.isConfigured == true && song.onlineId.isNotBlank()) {
                     runCatching { navidromeService.scrobble(config, song.onlineId) }
                         .onFailure { AppLogStore.warn(application, "SubsonicScrobble", "Failed to scrobble ${song.title}", it) }
-                }
-            }
-        },
-        onLastFmScrobbleEligible = { song, startedAt ->
-            viewModelScope.launch(Dispatchers.IO) {
-                val source = ListeningHistorySource.fromPreference(settingsManager.listeningHistorySource.first())
-                if (source.usesLastFm) {
-                    lastFmHistoryStore.enqueueScrobble(song, startedAt)
                 }
             }
         }
@@ -1034,12 +1023,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 val songSource = activeSong.playbackSourceKey
                 _playbackSourceKey.value = songSource
                 com.ella.music.data.PlaybackSourceNavigation.updateSource(songSource)
-                viewModelScope.launch(Dispatchers.IO) {
-                    val source = ListeningHistorySource.fromPreference(settingsManager.listeningHistorySource.first())
-                    if (source.usesLastFm) {
-                        lastFmHistoryStore.updateNowPlaying(activeSong)
-                    }
-                }
                 val loadedKey = activeSong.lyricIdentityKey()
                 if (_lyricsSongKey.value != loadedKey) {
                     // Keep the backing list for a possible transient controller emission, but

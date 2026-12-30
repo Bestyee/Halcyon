@@ -47,5 +47,5 @@ internal fun artistBiographyMatchCandidates(name: String, source: String,
     val original = name.trim()
     rules.filter { it.enabled && it.search.equals(original, ignoreCase = true) &&
         (it.sources.isEmpty() || source in it.sources) }.forEach { add(it.alias.trim()) }
-    addAll(artistBiographyScriptCandidates(original))
+    if (original.isNotBlank()) add(original)
 }.filter(String::isNotBlank).distinct()

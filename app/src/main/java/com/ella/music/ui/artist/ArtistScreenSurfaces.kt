@@ -11,7 +11,6 @@ import com.ella.music.ui.components.AddToPlaylistSheet
 import com.ella.music.ui.components.ConfirmDangerDialog
 import com.ella.music.ui.components.EllaMiuixBottomSheet
 import com.ella.music.ui.components.createPlaylistOrShowDuplicateToast
-import com.ella.music.ui.components.launchTagEditorOption
 import com.ella.music.ui.components.toast
 import com.ella.music.viewmodel.MainViewModel
 
@@ -147,24 +146,6 @@ internal fun ArtistScreenSurfaces(
             onFinishSelectionMode()
         }
     )
-
-    tagEditorSong?.let { song ->
-        EllaMiuixBottomSheet(
-            show = true,
-            enableNestedScroll = false,
-            title = stringResource(R.string.song_more_edit_tags_title),
-            onDismissRequest = { onTagEditorSongChange(null) }
-        ) {
-            ArtistTagEditorMenu(
-                song = song,
-                onDismiss = { onTagEditorSongChange(null) },
-                onOptionClick = { option, launchMode ->
-                    launchTagEditorOption(context, option, launchMode)
-                    onTagEditorSongChange(null)
-                }
-            )
-        }
-    }
 
     songInfoSheetSong?.let { song ->
         val pickerTitle = androidx.compose.runtime.remember(song.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }

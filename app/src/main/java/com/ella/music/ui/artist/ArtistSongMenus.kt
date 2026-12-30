@@ -36,10 +36,6 @@ import com.ella.music.ui.components.EllaMiuixSheetHandle
 import top.yukonga.miuix.kmp.basic.TextField
 import com.ella.music.ui.components.SongInfoSheet
 import com.ella.music.ui.components.SongMenuItem
-import com.ella.music.ui.components.TagEditorOptionKind
-import com.ella.music.ui.components.ExternalAudioToolCatalog
-import com.ella.music.ui.components.buildTagEditorOptions
-import com.ella.music.ui.components.openSongWithMediaInfo
 import com.ella.music.viewmodel.MainViewModel
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -78,53 +74,6 @@ internal fun ArtistCreatePlaylistSheet(
 }
 
 @Composable
-internal fun ArtistTagEditorMenu(
-    song: Song,
-    onDismiss: () -> Unit,
-    onOptionClick: (com.ella.music.ui.components.TagEditorOption, com.ella.music.data.ExternalAudioToolLaunchMode) -> Unit
-) {
-    val context = LocalContext.current
-    val settings = remember(context) { SettingsManager.getInstance(context) }
-    val rawCustomApps by settings.externalAudioToolCustomApps.collectAsState(initial = "")
-    val customApps = remember(rawCustomApps) { decodeExternalAudioToolCustomApps(rawCustomApps) }
-    val rawConfig by settings.metadataEditorId.collectAsState(initial = "")
-    val defaultOrder = remember(customApps) { ExternalAudioToolCatalog.metadataDefaultOrder(customApps) }
-    val toolConfig = remember(rawConfig, defaultOrder) {
-        ExternalAudioToolConfig.parse(rawConfig, defaultOrder, com.ella.music.data.ExternalAudioToolLaunchMode.CurrentTask)
-    }
-    val options = remember(song, customApps, toolConfig, defaultOrder) {
-        ExternalAudioToolCatalog.orderedVisibleTagOptions(
-            buildTagEditorOptions(context, song, customApps),
-            TagEditorOptionKind.Metadata,
-            rawConfig,
-            customApps
-        )
-    }
-    ArtistSheetColumn {
-        ArtistSheetHandle()
-        Text(
-            text = stringResource(R.string.song_more_edit_tags_title),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-        )
-        ExplicitSongTitle(
-            title = song.title,
-            fontSize = 13.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
-        options.forEach { option ->
-            ArtistMenuItem(option.label, onClick = { onOptionClick(option, toolConfig.launchMode) })
-        }
-        ArtistMenuItem(stringResource(R.string.common_cancel), onDismiss)
-    }
-}
-
-@Composable
 internal fun ArtistSongInfoMenu(
     song: Song,
     mainViewModel: MainViewModel,
@@ -132,17 +81,12 @@ internal fun ArtistSongInfoMenu(
     onAiInterpret: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     SongInfoSheet(
         mainViewModel = mainViewModel,
         onPickerTitleChange = onPickerTitleChange,
         song = song,
         audioInfoLoader = mainViewModel::getAudioInfo,
         tagInfoLoader = mainViewModel::getSongTagInfo,
-        onOpenMediaInfo = {
-            onDismiss()
-            openSongWithMediaInfo(context, song)
-        },
         onDismiss = onDismiss,
         onUpdateModifiedTime = { mainViewModel.updateSongModifiedTime(song, it) }
     )

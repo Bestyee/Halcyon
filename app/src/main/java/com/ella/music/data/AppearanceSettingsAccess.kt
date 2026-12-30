@@ -382,7 +382,7 @@ internal class AppearanceSettingsAccessImpl(private val context: Context) : Appe
     override val albumCaseEffect: Flow<Boolean> =
         context.dataStore.data.map { it[KEY_ALBUM_CASE_EFFECT] ?: true }
     override val artistCoverDownloadFolderUri: Flow<String> =
-        context.dataStore.data.map { it[KEY_ARTIST_COVER_DOWNLOAD_FOLDER_URI] ?: ARTIST_IMAGE_INTERNAL_STORAGE }
+        context.dataStore.data.map { it[KEY_ARTIST_COVER_DOWNLOAD_FOLDER_URI].orEmpty() }
     // 当某位艺术家有多张封面图时：true=多图轮播，false=随机取一张。
     override val artistCoverCarousel: Flow<Boolean> =
         context.dataStore.data.map { it[KEY_ARTIST_COVER_CAROUSEL] ?: true }

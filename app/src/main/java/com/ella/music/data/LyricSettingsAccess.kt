@@ -87,7 +87,6 @@ import com.ella.music.data.SettingsManager.Companion.KEY_LYRIC_MATCH_SAVE_DESTIN
 import com.ella.music.data.SettingsManager.Companion.LYRIC_MATCH_SAVE_EMBEDDED
 import com.ella.music.data.SettingsManager.Companion.LYRIC_MATCH_SAVE_SIDECAR_TTML
 import com.ella.music.data.SettingsManager.Companion.KEY_PLAYER_LYRIC_TEXT_ALIGN
-import com.ella.music.plugin.source.LyricoPluginManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONObject
@@ -253,11 +252,7 @@ internal class LyricSettingsAccessImpl(private val context: Context) : LyricSett
             normalizeLyricSourcePriority(it[KEY_LYRIC_SOURCE_PRIORITY] ?: DEFAULT_LYRIC_SOURCE_PRIORITY)
         }
     override val lyricoPluginEnabledIds: Flow<Set<String>> =
-        context.dataStore.data.map { preferences ->
-            preferences[KEY_LYRICO_PLUGIN_ENABLED_IDS]
-                ?.let(LyricoPluginManager::normalizeEnabledIds)
-                ?: LyricoPluginManager.DEFAULT_ENABLED_SOURCE_IDS
-        }
+        context.dataStore.data.map { emptySet() }
     override val lyricMatchSaveDestination: Flow<Int> =
         context.dataStore.data.map {
             (it[KEY_LYRIC_MATCH_SAVE_DESTINATION] ?: LYRIC_MATCH_SAVE_EMBEDDED)
@@ -491,16 +486,7 @@ internal class LyricSettingsAccessImpl(private val context: Context) : LyricSett
         context.dataStore.edit { it[KEY_LYRIC_SOURCE_PRIORITY] = normalizeLyricSourcePriority(priority) }
     }
 
-    override suspend fun setLyricoPluginEnabled(id: String, enabled: Boolean) {
-        val pluginId = id.trim()
-        if (pluginId.isBlank()) return
-        context.dataStore.edit { prefs ->
-            val current = (prefs[KEY_LYRICO_PLUGIN_ENABLED_IDS]?.let(LyricoPluginManager::normalizeEnabledIds)
-                ?: LyricoPluginManager.DEFAULT_ENABLED_SOURCE_IDS).toMutableSet()
-            if (enabled) current += pluginId else current -= pluginId
-            prefs[KEY_LYRICO_PLUGIN_ENABLED_IDS] = current.joinToString(",")
-        }
-    }
+    override suspend fun setLyricoPluginEnabled(id: String, enabled: Boolean) = Unit
 
     override suspend fun setLyricOffsetOverride(songKey: String, offsetMs: Long) {
         val key = songKey.trim()

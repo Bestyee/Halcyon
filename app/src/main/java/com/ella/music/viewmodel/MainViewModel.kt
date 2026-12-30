@@ -18,11 +18,6 @@ import com.ella.music.data.PlaybackHistoryEntry
 import com.ella.music.data.PlaybackHistorySource
 import com.ella.music.data.PlaybackStatsStore
 import com.ella.music.data.SongPlaybackStats
-import com.ella.music.data.lastfm.LastFmHistoryStore
-import com.ella.music.data.lastfm.ListeningHistorySource
-import com.ella.music.data.ArtistCoverRepository
-import com.ella.music.data.ArtistCoverAsset
-import com.ella.music.data.ArtistImageRepository
 import com.ella.music.data.matchesArtistName
 import com.ella.music.data.model.Album
 import com.ella.music.data.model.AudioInfo
@@ -39,7 +34,6 @@ import com.ella.music.data.remote.RemoteMusicProvider
 import com.ella.music.data.remote.isSubsonicLike
 import com.ella.music.data.repository.CoverUsage
 import com.ella.music.data.repository.MusicRepository
-import com.ella.music.ui.analytics.prewarmLibraryAnalysisCache
 import com.ella.music.ui.components.clearArtworkModelMemoryCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -64,11 +58,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val repository = MusicRepository.getInstance(application)
     val settingsManager = SettingsManager.getInstance(application)
-    private val artistCoverRepository = ArtistCoverRepository.getInstance(application)
     private val playlistStore = PlaylistStore.getInstance(application)
     private val openSubsonicCollectionsStore = OpenSubsonicCollectionsStore.getInstance(application)
     private val playbackStatsStore = PlaybackStatsStore.getInstance(application)
-    private val lastFmHistoryStore = LastFmHistoryStore.getInstance(application)
 
     val songs: StateFlow<List<Song>> = repository.songs
 
@@ -86,68 +78,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val scanProgress: StateFlow<Int> = repository.scanProgress
     val scanSummaryEvents = repository.scanSummaryEvents
     val playbackStats: StateFlow<List<SongPlaybackStats>> = playbackStatsStore.stats
-    val listeningHistorySource: StateFlow<ListeningHistorySource> = settingsManager.listeningHistorySource
-        .map(ListeningHistorySource::fromPreference)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ListeningHistorySource.Local)
-    private val lastFmDailyListenMs: StateFlow<Map<String, Long>> = combine(
-        lastFmHistoryStore.history,
-        songs,
-        playbackStatsStore.history,
-        playbackStatsStore.hiddenRemoteHistoryEntryIds
-    ) { history, librarySongs, localHistory, hiddenRemoteEntryIds ->
-        estimateLastFmDailyListenMs(
-            history = history.filterNot { "lastfm:${it.cacheKey}" in hiddenRemoteEntryIds },
-            librarySongs = librarySongs,
-            existingHistory = localHistory
-        )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val neteaseHistorySongs: StateFlow<List<Song>> = MutableStateFlow(emptyList())
 
     fun refreshNeteaseHistory(force: Boolean = false) {}
 
     /** Immediate sessions used by the home-page "recently played" list. */
-    val recentPlaybackHistory: StateFlow<List<PlaybackHistoryEntry>> = combine(
-        playbackStatsStore.recentHistory,
-        lastFmHistoryStore.history,
-        listeningHistorySource,
-        playbackStatsStore.hiddenRemoteHistoryEntryIds
-    ) { local, lastFm, source, hiddenRemoteEntryIds ->
-        val remote = lastFm.map { it.toPlaybackHistoryEntry() }
-            .filterNot { it.entryId in hiddenRemoteEntryIds }
-        when (source) {
-            ListeningHistorySource.Local -> local
-            ListeningHistorySource.LastFm -> remote
-            ListeningHistorySource.Combined -> mergePlaybackHistorySources(local, remote)
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val recentPlaybackHistory: StateFlow<List<PlaybackHistoryEntry>> = playbackStatsStore.recentHistory
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Qualified history: local sessions appear only after the configured #419 threshold. */
-    val playbackHistory: StateFlow<List<PlaybackHistoryEntry>> = combine(
-        playbackStatsStore.history,
-        lastFmHistoryStore.history,
-        listeningHistorySource,
-        playbackStatsStore.hiddenRemoteHistoryEntryIds
-    ) { local, lastFm, source, hiddenRemoteEntryIds ->
-        val qualifiedLocal = local.filter(PlaybackHistoryEntry::playCounted)
-        val remote = lastFm.map { it.toPlaybackHistoryEntry() }
-            .filterNot { it.entryId in hiddenRemoteEntryIds }
-        when (source) {
-            ListeningHistorySource.Local -> qualifiedLocal
-            ListeningHistorySource.LastFm -> remote
-            ListeningHistorySource.Combined -> mergePlaybackHistorySources(qualifiedLocal, remote)
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val dailyListenMs: StateFlow<Map<String, Long>> = combine(
-        playbackStatsStore.dailyListenMs,
-        lastFmDailyListenMs,
-        listeningHistorySource
-    ) { local, lastFm, source ->
-        when (source) {
-            ListeningHistorySource.Local -> local
-            ListeningHistorySource.LastFm -> lastFm
-            ListeningHistorySource.Combined -> mergeDailyListenMs(local, lastFm)
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val playbackHistory: StateFlow<List<PlaybackHistoryEntry>> = playbackStatsStore.history
+        .map { local -> local.filter(PlaybackHistoryEntry::playCounted) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val dailyListenMs: StateFlow<Map<String, Long>> = playbackStatsStore.dailyListenMs
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     suspend fun removePlaybackHistoryEntry(entry: PlaybackHistoryEntry) {
         if (entry.source == PlaybackHistorySource.LOCAL) {
@@ -352,9 +296,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             repository.emitScanSummary(summary)
             preloadLibrarySearchSnapshot()
-            withContext(Dispatchers.IO) {
-                prewarmLibraryAnalysisCache(getApplication(), songs.value, this@MainViewModel)
-            }
         }
     }
 
@@ -479,9 +420,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         repository.emitScanSummary(completedSummary)
         preloadLibrarySearchSnapshot()
-        withContext(Dispatchers.IO) {
-            prewarmLibraryAnalysisCache(getApplication(), songs.value, this@MainViewModel)
-        }
     }
 
     fun loadCachedLibrary() {
@@ -622,18 +560,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return repository.getSongTagInfo(song)
     }
 
-    fun getArtistCoverUri(artistName: String, folderLocation: String): Uri? {
-        return artistCoverRepository.getArtistCoverUri(artistName, folderLocation)
-    }
-
-    fun getArtistCoverAsset(artistName: String, folderLocation: String): ArtistCoverAsset? {
-        return artistCoverRepository.getArtistCoverAsset(artistName, folderLocation)
-    }
-
-    fun getArtistCoverAssets(artistName: String, folderLocation: String): List<ArtistCoverAsset> {
-        return artistCoverRepository.getArtistCoverAssets(artistName, folderLocation)
-    }
-
     suspend fun getFiveStarSongs(): List<Song> = withContext(Dispatchers.IO) {
         songs.value.filter { repository.getSongRating(it) >= 5 }
     }
@@ -702,9 +628,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val remoteAudioCacheProgress = RemoteAudioCache.progress
 
-    suspend fun clearDownloadedArtistImageCache() {
-        ArtistImageRepository.clearDownloadedCache(getApplication())
-    }
+    suspend fun clearDownloadedArtistImageCache() = Unit
 
     suspend fun resolveSongForPlayback(song: Song): Song =
         repository.resolveSongForPlayback(song)

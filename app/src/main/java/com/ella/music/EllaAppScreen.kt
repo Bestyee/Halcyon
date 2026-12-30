@@ -102,7 +102,6 @@ import com.ella.music.ui.components.LocalTopBarBlurStyle
 import com.ella.music.ui.components.SafeCoverImage
 import com.ella.music.ui.components.ellaPageCanvasColor
 import top.yukonga.miuix.kmp.material.isRenderEffectSupported
-import com.ella.music.ui.components.TagEditorEditTracker
 import com.ella.music.ui.components.supportsNowPlayingFlowBackground
 import com.ella.music.ui.components.updateEllaDynamicShortcuts
 import com.ella.music.ui.components.toast
@@ -631,11 +630,6 @@ fun EllaApp(
             if (event == Lifecycle.Event.ON_RESUME) {
                 com.ella.music.ui.components.clearArtworkModelMemoryCache()
                 playerViewModel.ensurePlayerConnected()
-                TagEditorEditTracker.consume()?.let { editedSong ->
-                    mainViewModel.refreshSongAfterExternalEdit(editedSong) { updatedSong ->
-                        playerViewModel.refreshCurrentSongAfterExternalEdit(updatedSong)
-                    }
-                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

@@ -9,7 +9,6 @@ import com.ella.music.data.exception.WritePermissionRequiredException
 import com.ella.music.data.model.Song
 import com.ella.music.ui.components.ConfirmDangerDialog
 import com.ella.music.ui.components.EllaMiuixBottomSheet
-import com.ella.music.ui.components.RatingSheet
 import com.ella.music.ui.components.SongAudioSheet
 import com.ella.music.ui.components.toast
 import com.ella.music.viewmodel.MainViewModel
@@ -39,44 +38,6 @@ internal fun PlayerLibraryActionSheets(
             SongAudioSheet(
                 song = currentSong,
                 onDismiss = { onSongAudioSheetSongChange(null) }
-            )
-        }
-    }
-
-    ratingSheetSong?.let { currentSong ->
-        EllaMiuixBottomSheet(
-            show = true,
-            enableNestedScroll = false,
-            title = stringResource(R.string.song_more_rating_title),
-            onDismissRequest = { onRatingSheetSongChange(null) }
-        ) {
-            RatingSheet(
-                currentRating = mainViewModel.getSongRating(currentSong),
-                onRatingSelected = { rating ->
-                    // The save button commits the staged star selection before closing the sheet.
-                    onRatingSheetSongChange(null)
-                    scope.launch {
-                        val result = mainViewModel.writeSongRating(currentSong, rating)
-                        if (result.isSuccess) {
-                            context.toast(R.string.song_more_rating_saved)
-                        } else {
-                            val error = result.exceptionOrNull()
-                            if (error is WritePermissionRequiredException) {
-                                onWritePermissionRequired(error) {
-                                    val retryResult = mainViewModel.writeSongRating(currentSong, rating)
-                                    if (retryResult.isSuccess) {
-                                        context.toast(R.string.song_more_rating_saved)
-                                    } else {
-                                        context.toast(retryResult.exceptionOrNull()?.localizedMessage
-                                                ?: context.getString(R.string.song_more_rating_failed))
-                                    }
-                                }
-                            } else {
-                                context.toast(error?.localizedMessage ?: context.getString(R.string.song_more_rating_failed))
-                            }
-                        }
-                    }
-                }
             )
         }
     }

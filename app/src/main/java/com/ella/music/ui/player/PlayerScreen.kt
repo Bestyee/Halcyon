@@ -55,20 +55,9 @@ import com.ella.music.data.model.LyricLine
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.playlistIdentityKey
 import com.ella.music.player.PlaybackAudioSession
-import com.ella.music.ui.components.LyricVideoProgress
-import com.ella.music.ui.components.LyricVideoShareProgressOverlay
-import com.ella.music.ui.components.LyricVideoEffect
-import com.ella.music.ui.components.LyricVideoEffectDialog
-import com.ella.music.ui.components.LyricVideoCompletedSheet
-import com.ella.music.ui.components.generateLyricVideo
-import com.ella.music.ui.components.copySelectedLyricText
-import com.ella.music.ui.components.LyricShareOptions
-import com.ella.music.ui.components.saveLyricCardToPictures
-import com.ella.music.ui.components.shareLyricCard
 import com.ella.music.ui.components.toast
 import com.ella.music.viewmodel.MainViewModel
 import com.ella.music.viewmodel.PlayerViewModel
-import com.ella.music.ui.settings.rememberMusicVideoSyncPermissionLauncher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -229,23 +218,10 @@ fun PlayerScreen(
         ?.takeIf { it.hasMiniLyric() }
         ?: lyrics.firstOrNull { it.hasMiniLyric() }
     val uiState = rememberPlayerScreenUiState()
-    val musicVideoPermissionLauncher = rememberMusicVideoSyncPermissionLauncher(settingsManager)
     val landscapeState = rememberPlayerLandscapeUiState()
     var landscapeOverlayFromNaturalLandscape by remember { mutableStateOf(false) }
-    val musicVideoLandscapePermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            uiState.musicVideoVisible = true
-            uiState.musicVideoOwnerKey = currentSong?.dynamicCoverResolutionKey()
-            landscapeState.expanded = true
-        }
-    }
     val song = currentSong
-    val musicVideoSongKey = song?.dynamicCoverResolutionKey().orEmpty()
-    val musicVideoVisibleForCurrentSong = song != null &&
-        uiState.musicVideoVisible &&
-        uiState.musicVideoOwnerKey == musicVideoSongKey
+    val musicVideoVisibleForCurrentSong = false
     var playerViewport by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val isLandscape = playerViewport.width > playerViewport.height ||
         configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -421,123 +397,6 @@ fun PlayerScreen(
     val tagInfo = songPresentation.tagInfo
     val songAnnotation = songPresentation.annotation
     val displayAnnotation = if (playerSettings.showSongAnnotation) songAnnotation else ""
-    val lyricVideoShareEnabled = remember(song?.path, song?.mimeType, audioInfo?.format, audioInfo?.sampleRate, audioInfo?.bitDepth) {
-        !isLyricVideoShareUnsupported(song, audioInfo)
-    }
-    var lyricShareRequest by remember { mutableStateOf<LyricShareRequest?>(null) }
-    fun openLyricSharePicker(line: LyricLine) {
-        lyricShareRequest = LyricShareRequest(
-            song = song,
-            lyrics = lyrics.toList(),
-            initialLine = line,
-            cover = embeddedCover ?: paletteBitmap,
-            backgroundColors = listOf(palette.top, palette.middle, palette.bottom),
-            contentColor = palette.onBackground,
-            annotation = songAnnotation,
-            customInfo = lyricShareCustomInfo,
-            exportFolderUri = lyricShareExportFolderUri,
-            shareTypeface = lyricShareTypeface
-        )
-    }
-    fun shareSelectedLyrics(lines: List<LyricLine>, options: LyricShareOptions) {
-        val request = lyricShareRequest ?: return
-        shareLyricCard(
-            context = context,
-            song = request.song,
-            lines = lines,
-            cover = request.cover,
-            backgroundColors = request.backgroundColors.map { it.toArgb() },
-            annotation = request.annotation,
-            customInfo = request.customInfo,
-            shareTypeface = request.shareTypeface,
-            includeOriginal = options.includeOriginal,
-            includeTranslation = options.includeTranslation,
-            includePronunciation = options.includePronunciation,
-            appendEllipsis = options.appendEllipsis,
-            style = options.style
-        )
-        lyricShareRequest = null
-    }
-    fun copySelectedLyrics(lines: List<LyricLine>, options: LyricShareOptions) {
-        val text = copySelectedLyricText(lines, options)
-        val clipboard = context.getSystemService(ClipboardManager::class.java)
-        clipboard?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.lyric_share_copy), text))
-        context.toast(R.string.lyric_share_copied)
-    }
-    fun saveSelectedLyrics(lines: List<LyricLine>, options: LyricShareOptions) {
-        val request = lyricShareRequest ?: return
-        if (saveLyricCardToPictures(
-                context = context,
-                song = request.song,
-                lines = lines,
-                cover = request.cover,
-                backgroundColors = request.backgroundColors.map { it.toArgb() },
-                annotation = request.annotation,
-                customInfo = request.customInfo,
-                exportFolderUri = request.exportFolderUri,
-                shareTypeface = request.shareTypeface,
-                options = options
-            )
-        ) {
-            context.toast(R.string.lyric_share_saved)
-        }
-    }
-    var videoShareProgress by remember { mutableStateOf<LyricVideoProgress?>(null) }
-    var videoShareGenerating by remember { mutableStateOf(false) }
-    var videoShareJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var showLyricVideoEffectDialog by remember { mutableStateOf(false) }
-    var selectedLyricVideoEffect by remember { mutableStateOf(LyricVideoEffect.Particle) }
-    var pendingVideoLines by remember { mutableStateOf<List<LyricLine>?>(null) }
-    var pendingVideoOptions by remember { mutableStateOf<LyricShareOptions?>(null) }
-    var pendingVideoRequest by remember { mutableStateOf<LyricShareRequest?>(null) }
-    var completedVideoUri by remember { mutableStateOf<Uri?>(null) }
-    var completedVideoSong by remember { mutableStateOf<Song?>(null) }
-    var completedVideoExportFolderUri by remember { mutableStateOf("") }
-
-    fun startGeneratingLyricVideo(effect: LyricVideoEffect) {
-        val request = pendingVideoRequest ?: return
-        val lines = pendingVideoLines ?: return
-        val options = pendingVideoOptions ?: return
-        videoShareGenerating = true
-        videoShareProgress = LyricVideoProgress(0, 1)
-        videoShareJob = scope.launch {
-            val uri = generateLyricVideo(
-                context = context,
-                song = request.song,
-                lines = lines,
-                cover = request.cover,
-                includeOriginal = options.includeOriginal,
-                includeTranslation = options.includeTranslation,
-                includePronunciation = options.includePronunciation,
-                typeface = request.shareTypeface,
-                effect = effect,
-                onProgress = { progress -> videoShareProgress = progress }
-            )
-            videoShareGenerating = false
-            videoShareProgress = null
-            videoShareJob = null
-            if (uri != null) {
-                withContext(Dispatchers.Main) {
-                    completedVideoUri = uri
-                    completedVideoSong = request.song
-                    completedVideoExportFolderUri = request.exportFolderUri
-                }
-            } else {
-                withContext(Dispatchers.Main) {
-                    context.toast(R.string.lyric_video_share_failed)
-                }
-            }
-        }
-    }
-
-    fun shareSelectedLyricsVideo(lines: List<LyricLine>, options: LyricShareOptions) {
-        val request = lyricShareRequest ?: return
-        lyricShareRequest = null
-        pendingVideoLines = lines
-        pendingVideoOptions = options
-        pendingVideoRequest = request
-        showLyricVideoEffectDialog = true
-    }
 
     fun navigateToArtistOrChoose(artistText: String) {
         val artists = if (song != null && artistText == song.artist) {
@@ -572,20 +431,6 @@ fun PlayerScreen(
     PlayerPagerEntryEffects(openToken, immersiveAlbumCover, playerPagerState, entryPage) {
         entryAligned = true
     }
-    // Only clear remembered cover/MV positions when the track identity actually changes.
-    // Remounting PlayerScreen (lyrics page / AM playlist leave→return) must NOT wipe
-    // DynamicCoverPlaybackMemory, or the video restarts from 0.
-    var previousDynamicCoverKey by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(song?.dynamicCoverResolutionKey()) {
-        val key = song?.dynamicCoverResolutionKey()
-        uiState.musicVideoVisible = false
-        uiState.musicVideoOwnerKey = null
-        val prev = previousDynamicCoverKey
-        if (prev != null && prev != key) {
-            DynamicCoverPlaybackMemory.clearAll()
-        }
-        previousDynamicCoverKey = key
-    }
     PlayerPagerSyncEffects(
         immersiveAlbumCover = immersiveAlbumCover,
         showLyrics = showLyrics,
@@ -604,47 +449,7 @@ fun PlayerScreen(
             playerViewModel.setShowLyrics(false)
             onBack()
         },
-        overlayContent = {
-            PlayerLyricShareHost(
-                request = lyricShareRequest,
-                onDismiss = { lyricShareRequest = null },
-                onShare = ::shareSelectedLyrics,
-                onCopy = ::copySelectedLyrics,
-                onSaveImage = ::saveSelectedLyrics,
-                onVideoShare = if (lyricVideoShareEnabled) ::shareSelectedLyricsVideo else null
-            )
-            LyricVideoShareProgressOverlay(
-                visible = videoShareGenerating,
-                progress = videoShareProgress,
-                onCancel = {
-                    videoShareJob?.cancel()
-                    videoShareJob = null
-                    videoShareGenerating = false
-                    videoShareProgress = null
-                }
-            )
-            LyricVideoEffectDialog(
-                show = showLyricVideoEffectDialog,
-                currentEffect = selectedLyricVideoEffect,
-                onDismiss = {
-                    showLyricVideoEffectDialog = false
-                    pendingVideoLines = null
-                    pendingVideoOptions = null
-                    pendingVideoRequest = null
-                },
-                onSelectEffect = { effect ->
-                    selectedLyricVideoEffect = effect
-                    startGeneratingLyricVideo(effect)
-                }
-            )
-            LyricVideoCompletedSheet(
-                show = completedVideoUri != null,
-                videoUri = completedVideoUri,
-                song = completedVideoSong,
-                destinationTreeUri = completedVideoExportFolderUri,
-                onDismiss = { completedVideoUri = null }
-            )
-        }
+        overlayContent = {}
     ) { dismissingPlayer ->
         Box(
             modifier = Modifier
@@ -740,33 +545,10 @@ fun PlayerScreen(
                         musicVideoSyncEnabled = musicVideoSyncEnabled,
                         // The landscape host owns its MV decoder while expanded. Keeping the
                         // portrait surface composed underneath created a second video pipeline.
-                        musicVideoVisible = musicVideoVisibleForCurrentSong && !landscapeState.expanded,
+                        musicVideoVisible = false,
                         videoPlaybackActive = videoPlaybackActive,
-                        onMusicVideoVisibleChange = { visible ->
-                            if (!musicVideoSyncEnabled) {
-                                uiState.musicVideoVisible = false
-                                uiState.musicVideoOwnerKey = null
-                            } else if (visible && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                context.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
-                                musicVideoPermissionLauncher.launch(Manifest.permission.READ_MEDIA_VIDEO)
-                            } else {
-                                uiState.musicVideoVisible = visible
-                                uiState.musicVideoOwnerKey = if (visible) musicVideoSongKey else null
-                            }
-                        },
-                        onOpenMusicVideoLandscape = {
-                            if (musicVideoSyncEnabled) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                    context.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    musicVideoLandscapePermissionLauncher.launch(Manifest.permission.READ_MEDIA_VIDEO)
-                                } else {
-                                    uiState.musicVideoVisible = true
-                                    uiState.musicVideoOwnerKey = musicVideoSongKey
-                                    landscapeState.expanded = true
-                                }
-                            }
-                        },
+                        onMusicVideoVisibleChange = {},
+                        onOpenMusicVideoLandscape = {},
                         immersiveAlbumCover = immersiveAlbumCover,
                         coverContentColor = coverContentColor,
                         playerBackgroundEnabled = playerBackgroundEnabled,
@@ -860,15 +642,8 @@ fun PlayerScreen(
                             if (it) {
                                 landscapeOverlayFromNaturalLandscape =
                                     configuration.screenWidthDp > configuration.screenHeightDp
-                                val useMusicVideo =
-                                    playerLandscapeStyle ==
-                                        SettingsManager.PLAYER_LANDSCAPE_STYLE_MUSIC_VIDEO
-                                uiState.musicVideoVisible = useMusicVideo && musicVideoSyncEnabled
-                                uiState.musicVideoOwnerKey = if (useMusicVideo && musicVideoSyncEnabled) {
-                                    musicVideoSongKey
-                                } else {
-                                    null
-                                }
+                                uiState.musicVideoVisible = false
+                                uiState.musicVideoOwnerKey = null
                             }
                             landscapeState.expanded = it
                         },
@@ -877,23 +652,12 @@ fun PlayerScreen(
                         onRatingSheetSongChange = { uiState.ratingSheetSong = it },
                         onSongAudioSheetSongChange = { uiState.songAudioSheetSong = it },
                         onAiSheetSongChange = { uiState.aiSheetSong = it },
-                        onTagEditorSongChange = { uiState.tagEditorSong = it },
-                        onTagEditorKindChange = { uiState.tagEditorKind = it },
-                        onLyricMatchSongChange = { uiState.lyricMatchSong = it },
                         onOpenEqualizer = onNavigateToEqualizer,
                         onRequestDeleteSong = ::requestDeleteSong,
                         onNavigateToAlbum = onNavigateToAlbum,
                         onNavigateToArtist = onNavigateToArtist,
-                        openLyricSharePicker = if (lyricShareLongPressEnabled) {
-                            ::openLyricSharePicker
-                        } else {
-                            { }
-                        },
-                        onLyricShare = {
-                            currentLyricLine?.let(::openLyricSharePicker)
-                                ?: lyrics.firstOrNull()?.let(::openLyricSharePicker)
-                                ?: context.toast(R.string.player_no_song_playing)
-                        },
+                        openLyricSharePicker = {},
+                        onLyricShare = {},
                         navigateToArtistOrChoose = ::navigateToArtistOrChoose,
                         onShowLyrics = onShowLyrics,
                         onSwipePrevious = { playerViewModel.skipToPreviousTrack() },
@@ -945,11 +709,7 @@ fun PlayerScreen(
                         playerViewModel = playerViewModel,
                         settingsManager = settingsManager,
                         scope = scope,
-                        openLyricSharePicker = if (lyricShareLongPressEnabled) {
-                            ::openLyricSharePicker
-                        } else {
-                            { }
-                        },
+                        openLyricSharePicker = {},
                         navigateToArtistOrChoose = ::navigateToArtistOrChoose,
                         onNavigateToAlbum = onNavigateToAlbum,
                         onDismissLyrics = onDismissLyrics,
@@ -986,17 +746,6 @@ fun PlayerScreen(
                         onNavigateToArtist = onNavigateToArtist,
                         onNavigateToMetadataCategory = onNavigateToMetadataCategory,
                         openNetease = ::openNetease,
-                        // Detail-page MVs are an independent, audible player. The sync switch
-                        // only controls the silent MV surface on the main playback page.
-                        musicVideoEnabled = dynamicCoverEnabled,
-                        musicVideoCustomFolders = musicVideoCustomFolders,
-                        dynamicCoverCustomFolders = dynamicCoverCustomFolders,
-                        onOpenMusicVideo = { source ->
-                            uiState.musicVideoVisible = false
-                            uiState.musicVideoOwnerKey = null
-                            playerViewModel.pauseForMusicVideo()
-                            com.ella.music.MusicVideoLauncher.open(context, song, source)
-                        },
                         drawBackground = false,
                         modifier = pageModifier
                     )
@@ -1064,11 +813,7 @@ fun PlayerScreen(
                 onToggleQueue = { uiState.queueExpanded = !uiState.queueExpanded },
                 onDismissQueue = { uiState.queueExpanded = false },
                 onLyricLineClick = { line -> playerViewModel.seekTo(line.timeMs) },
-                onLyricLineLongClick = if (lyricShareLongPressEnabled) {
-                    ::openLyricSharePicker
-                } else {
-                    { }
-                },
+                onLyricLineLongClick = {},
                 onSeekProgress = { progress ->
                     playerViewModel.seekToProgress(progress, duration)
                 },
@@ -1133,8 +878,6 @@ fun PlayerScreen(
                 onNavigateToArtist = onNavigateToArtist,
                 songInfoExpanded = uiState.songInfoExpanded,
                 onSongInfoExpandedChange = { uiState.songInfoExpanded = it },
-                dynamicCoverSheetSong = uiState.dynamicCoverSheetSong,
-                onDynamicCoverSheetSongChange = { uiState.dynamicCoverSheetSong = it },
                 ratingSheetSong = uiState.ratingSheetSong,
                 onRatingSheetSongChange = { uiState.ratingSheetSong = it },
                 songAudioSheetSong = uiState.songAudioSheetSong,
@@ -1143,18 +886,6 @@ fun PlayerScreen(
                 onAiSheetSongChange = { uiState.aiSheetSong = it },
                 deleteConfirmSong = uiState.deleteConfirmSong,
                 onDeleteConfirmSongChange = { uiState.deleteConfirmSong = it },
-                lyricMatchSong = uiState.lyricMatchSong,
-                onLyricMatchSongChange = { uiState.lyricMatchSong = it },
-                tagEditorSong = uiState.tagEditorSong,
-                onTagEditorSongChange = { uiState.tagEditorSong = it },
-                tagEditorKind = uiState.tagEditorKind,
-                onTagEditorKindChange = { uiState.tagEditorKind = it },
-                metadataEditorId = metadataEditorId,
-                lyricTimingEditorId = lyricTimingEditorId,
-                metadataEditorSong = uiState.metadataEditorSong,
-                onMetadataEditorSongChange = { uiState.metadataEditorSong = it },
-                lyricTimingEditorSong = uiState.lyricTimingEditorSong,
-                onLyricTimingEditorSongChange = { uiState.lyricTimingEditorSong = it },
                 onWritePermissionRequired = { error, retry ->
                     uiState.pendingWriteRetry = retry
                     deletePermissionLauncher.launch(
@@ -1172,48 +903,4 @@ fun PlayerScreen(
             )
         }
     }
-}
-
-private fun isLyricVideoShareUnsupported(
-    song: Song?,
-    audioInfo: AudioInfo?
-): Boolean {
-    if (isLikelyLosslessM4aLyricVideoSource(song, audioInfo)) return true
-
-    // Master / Hi-Res 24-bit 192kHz+ audio — transcode pipeline produces pitch-shifted output
-    // due to PCM buffer size miscalculation at very high sample rates.
-    // Disable video sharing for these until the encoder is fixed.
-    val sampleRate = audioInfo?.sampleRate ?: 0
-    val bitDepth = audioInfo?.bitDepth ?: 0
-    if (sampleRate >= 192_000 && bitDepth >= 24) return true
-
-    return false
-}
-
-private fun isLikelyLosslessM4aLyricVideoSource(
-    song: Song?,
-    audioInfo: AudioInfo?
-): Boolean {
-    if (normalizedAudioFormat(audioInfo?.format.orEmpty()) == "ALAC") return true
-
-    val mimeType = song?.mimeType.orEmpty().lowercase()
-    if ("alac" in mimeType) return true
-
-    val path = song?.path.orEmpty().lowercase()
-    if (path.endsWith(".alac")) return true
-
-    val isM4aContainer = path.endsWith(".m4a") ||
-        path.endsWith(".mp4") ||
-        "audio/mp4" in mimeType ||
-        "audio/x-m4a" in mimeType ||
-        "mp4a" in mimeType
-    if (!isM4aContainer) return false
-
-    val sampleRate = audioInfo?.sampleRate ?: 0
-    val bitRate = audioInfo?.bitRate ?: 0
-    val bitDepth = audioInfo?.let(::normalizedBitDepth) ?: 0
-    return sampleRate >= 44_100 && (
-        bitDepth >= 24 ||
-            (bitDepth >= 16 && bitRate >= 450_000)
-        )
 }

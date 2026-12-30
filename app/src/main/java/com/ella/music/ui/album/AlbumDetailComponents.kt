@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.R
-import com.ella.music.MusicVideoLauncher
 import com.ella.music.data.audioQualitySummary
 import com.ella.music.data.LibraryNormalizer
 import com.ella.music.data.model.Album
@@ -66,12 +65,8 @@ import com.ella.music.data.model.albumIdentityId
 import com.ella.music.data.model.formatPlaybackDuration
 import com.ella.music.ui.components.AudioQualityListBadge
 import com.ella.music.ui.components.DefaultAlbumCover
-import com.ella.music.ui.player.DynamicCoverSource
-import com.ella.music.ui.player.DynamicCoverVideo
 import com.ella.music.ui.components.ExplicitSongTitle
 import com.ella.music.ui.components.PlayNextQuickButton
-import com.ella.music.ui.components.MusicVideoListAction
-import com.ella.music.ui.components.rememberSongListVideoActions
 import com.ella.music.ui.components.RatingStarIcon
 import com.ella.music.ui.components.SafeCoverImage
 import com.ella.music.ui.components.SelectionCheck
@@ -440,7 +435,6 @@ private fun AlbumTrackRow(
     val qualityTag = audioInfo?.let { audioQualitySummary(it).listTag }
     val context = LocalContext.current
     val sourceView = LocalView.current
-    val videoActions = rememberSongListVideoActions(song, loadSongTagInfo, enabled = !selectionMode)
 
     Row(
         modifier = Modifier
@@ -515,26 +509,6 @@ private fun AlbumTrackRow(
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
-        if (!selectionMode) {
-            videoActions.localSource?.let { source ->
-                MusicVideoListAction(
-                    label = stringResource(R.string.library_search_filter_mv),
-                    contentDescription = stringResource(R.string.local_mv),
-                    color = MiuixTheme.colorScheme.primary,
-                    onClick = { MusicVideoLauncher.open(context, song, source) }
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-            videoActions.onlineUrl?.takeUnless { videoActions.localSource != null }?.let { url ->
-                MusicVideoListAction(
-                    label = stringResource(R.string.online_mv),
-                    contentDescription = stringResource(R.string.online_mv),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    onClick = { MusicVideoLauncher.openOnline(context, song, url) }
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
-        }
         Text(
             text = song.duration.formatPlaybackDuration(),
             fontSize = 13.sp,
@@ -584,7 +558,6 @@ internal fun AlbumHeader(
     onReleaseYearClick: () -> Unit = {},
     immersivePlayButtonColor: Color? = null,
     immersiveDynamicCover: Boolean = false,
-    dynamicCoverSource: DynamicCoverSource? = null,
     compactCoverBoundsChanged: ((Float, Float) -> Unit)? = null,
     compactTitleBottomChanged: ((Float) -> Unit)? = null,
     compactUsesListTopInset: Boolean = false,
@@ -592,8 +565,6 @@ internal fun AlbumHeader(
     immersiveTitleBottomChanged: ((Float) -> Unit)? = null,
     immersiveTitleAlpha: Float = 1f
 ) {
-    // Immersive only when caller says so AND (resolved video source OR confirmed sidecar hint).
-    // Never treat name-index match alone as immersive — that painted full-bleed static art.
     if (immersiveDynamicCover) {
         ImmersiveAlbumHeader(
             album = album,
@@ -607,7 +578,6 @@ internal fun AlbumHeader(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
             onAddToPlaylist = onAddToPlaylist,
-            dynamicCoverSource = dynamicCoverSource,
             playButtonColor = immersivePlayButtonColor,
             headerBoundsChanged = immersiveHeaderBoundsChanged,
             titleBottomChanged = immersiveTitleBottomChanged,
@@ -821,23 +791,15 @@ private fun ImmersiveAlbumHeader(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    dynamicCoverSource: DynamicCoverSource?,
     playButtonColor: Color?
 ) {
-    // Match ArtistHeader: full-bleed cover (static or matched dynamic video) with a soft
-    // gradient melt into the page — only used when the album has a dynamic/matched cover.
     val albumArtist = album?.albumArtist?.takeIf(LibraryNormalizer::isUsableArtistText)
     val albumTitle = album?.name
         ?.takeUnless(LibraryNormalizer::isGeneratedUnknownAlbumPlaceholder)
         ?: stringResource(R.string.player_unknown_album)
     val headerTextColor = Color.White
     val headerSubTextColor = Color.White.copy(alpha = 0.78f)
-    val coverFadeStart = if (dynamicCoverSource?.aspectRatio?.let { it in 0.01f..0.95f } == true) {
-        0.62f
-    } else {
-        0.70f
-    }
-    var videoFailed by remember(dynamicCoverSource?.failureKey) { mutableStateOf(false) }
+    val coverFadeStart = 0.70f
 
     Box(
         modifier = Modifier
@@ -877,16 +839,7 @@ private fun ImmersiveAlbumHeader(
                     onLongClick = onCoverClick
                 )
         ) {
-            if (dynamicCoverSource != null && !videoFailed) {
-                DynamicCoverVideo(
-                    source = dynamicCoverSource,
-                    isPlaying = true,
-                    onPlaybackError = { videoFailed = true },
-                    modifier = Modifier.fillMaxSize(),
-                    cornerRadiusDp = 0f,
-                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                )
-            } else if (albumCoverModel != null) {
+            if (albumCoverModel != null) {
                 SafeCoverImage(
                     model = albumCoverModel,
                     contentDescription = null,

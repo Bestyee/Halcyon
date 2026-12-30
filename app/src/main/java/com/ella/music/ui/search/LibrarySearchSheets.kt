@@ -111,12 +111,6 @@ internal fun LibrarySearchAuxiliarySurfaces(
                     context.toast(if (ok) context.getString(R.string.playlist_shortcut_requested, target.title) else context.getString(R.string.playlist_shortcut_unsupported))
                     onActionTargetChange(null)
                 },
-                imageSearchName?.let { name ->
-                    LibraryEntityActions.searchImage {
-                        com.ella.music.ArtistImageSearchActivity.open(context, name)
-                        onActionTargetChange(null)
-                    }
-                },
                 if (batchSpecs.isNotEmpty()) {
                     LibraryEntityAction(
                         title = stringResource(R.string.category_batch_edit),

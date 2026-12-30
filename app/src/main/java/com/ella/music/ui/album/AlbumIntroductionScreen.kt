@@ -97,19 +97,6 @@ internal fun AlbumIntroductionScreen(
     LaunchedEffect(contentKey, librarySource) {
         record = withContext(Dispatchers.IO) { store.load(album, songs) }
         draft = record?.text.orEmpty()
-        // NetEase library: show NetEase's own album introduction directly; nothing is written to
-        // the song folder or the local description store unless the user saves an edit.
-        if (librarySource == com.ella.music.data.SettingsManager.LIBRARY_SOURCE_NETEASE && record?.text.isNullOrBlank()) {
-            fetching = true
-            val online = runCatching {
-                com.ella.music.data.ChineseMusicMetadata.album(com.ella.music.data.AlbumInfoSource.Netease, album, songs, neteaseAlbumUrl)
-            }.getOrNull()
-            fetching = false
-            if (!online.isNullOrBlank()) {
-                record = com.ella.music.data.AlbumDescriptionRecord(text = online)
-                draft = online
-            }
-        }
     }
 
     fun leavePage() {
@@ -121,63 +108,6 @@ internal fun AlbumIntroductionScreen(
         }
     }
     BackHandler(onBack = ::leavePage)
-
-    fun fetchSelectedDescription(source: com.ella.music.data.AlbumInfoSource) {
-        if (fetching || saving) return
-        fetching = true
-        scope.launch {
-            val desc = runCatching {
-                com.ella.music.data.ChineseMusicMetadata.album(source, album, songs, neteaseAlbumUrl)
-            }.getOrNull()
-            if (desc.isNullOrBlank()) {
-                fetching = false
-                context.toast(R.string.album_introduction_fetch_not_found)
-                return@launch
-            }
-            val saveResult = runCatching {
-                withContext(Dispatchers.IO) {
-                    store.save(album, songs, desc)
-                }
-            }
-            fetching = false
-            saveResult.onSuccess {
-                record = withContext(Dispatchers.IO) { store.load(album, songs) }
-                draft = record?.text.orEmpty()
-                context.toast(R.string.album_introduction_fetch_success)
-            }.onFailure {
-                context.toast(R.string.album_introduction_save_failed)
-            }
-        }
-    }
-
-    com.ella.music.ui.components.EllaMiuixBottomSheet(
-        show = showFetchSources,
-        title = stringResource(R.string.album_introduction_choose_source),
-        onDismissRequest = { showFetchSources = false }
-    ) {
-        com.ella.music.ui.components.EllaMiuixSheetColumn(showHandle = false) {
-            com.ella.music.data.AlbumInfoSource.entries.forEach { source ->
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable(enabled = !fetching) {
-                            showFetchSources = false
-                            fetchSelectedDescription(source)
-                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    val icon = when (source) {
-                        com.ella.music.data.AlbumInfoSource.QQ -> R.drawable.ic_provider_qq
-                        com.ella.music.data.AlbumInfoSource.Kugou -> R.drawable.ic_provider_kugou
-                        com.ella.music.data.AlbumInfoSource.Kuwo -> R.drawable.ic_provider_kuwo
-                        com.ella.music.data.AlbumInfoSource.Netease -> R.drawable.ic_provider_netease
-                    }
-                    com.ella.music.ui.components.MusicProviderIcon(icon, null)
-                    Text(stringResource(source.labelRes))
-                }
-            }
-        }
-    }
 
     Column(
         modifier = Modifier

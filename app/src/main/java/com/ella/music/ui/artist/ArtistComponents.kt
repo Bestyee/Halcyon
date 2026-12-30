@@ -67,25 +67,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.R
-import com.ella.music.data.ArtistCoverAsset
-import com.ella.music.data.ArtistCoverKind
 import com.ella.music.data.ArtistDescriptionSaveResult
 import com.ella.music.data.ArtistDescriptionStore
 import com.ella.music.data.SettingsManager
-import com.ella.music.data.lastfm.DEFAULT_LAST_FM_WIKI_REGION
-import com.ella.music.data.lastfm.ARTIST_BIO_LANGUAGES
-import com.ella.music.data.lastfm.ArtistBioMenuSource
-import com.ella.music.data.lastfm.artistBioSourcesForLanguage
-import com.ella.music.data.lastfm.normalizeArtistBioSource
 import com.ella.music.ui.components.EllaMiuixBottomSheet
-import com.ella.music.data.lastfm.ArtistWikiSource
-import com.ella.music.data.lastfm.LastFmArtistWiki
-import com.ella.music.data.lastfm.LastFmVerificationRequiredException
-import com.ella.music.data.lastfm.LastFmSecureStore
-import com.ella.music.data.lastfm.artistBioDownloadAllowed
-import com.ella.music.data.lastfm.fetchLastFmArtistWiki
-import com.ella.music.data.lastfm.isWifiConnected
-import com.ella.music.data.lastfm.normalizeLastFmWikiRegion
 import com.ella.music.data.model.Album
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.formatPlaybackDuration
@@ -98,8 +83,6 @@ import com.ella.music.ui.components.SafeCoverImage
 import com.ella.music.ui.components.ellaPageBackground
 import com.ella.music.ui.components.rememberSongArtworkState
 import com.ella.music.ui.components.toast
-import com.ella.music.ui.player.DynamicCoverSource
-import com.ella.music.ui.player.DynamicCoverVideo
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -109,8 +92,7 @@ internal enum class ArtistTab(@param:StringRes val labelRes: Int) {
     Songs(R.string.artist_tab_songs),
     ParticipatedAlbums(R.string.artist_tab_participated_albums),
     ReleaseAlbums(R.string.artist_tab_release_albums),
-    Biography(R.string.artist_tab_biography),
-    MusicVideos(R.string.artist_tab_music_videos)
+    Biography(R.string.artist_tab_biography)
 }
 
 @Composable
@@ -180,349 +162,15 @@ internal fun ArtistBiographyPanel(
     onOpenLastFmSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val settingsManager = remember(context) { SettingsManager.getInstance(context) }
-    val descriptionStore = remember(context) { ArtistDescriptionStore.getInstance(context) }
-    val lastFmApiKey by LastFmSecureStore.getInstance(context).credentials.collectAsState()
-    val regionCode by settingsManager.artistBioLastFmLang.collectAsState(initial = DEFAULT_LAST_FM_WIKI_REGION)
-    val bioSourceId by settingsManager.artistBioSource.collectAsState(initial = ArtistBioMenuSource.Wikipedia.id)
-    val biographyRules by settingsManager.artistBiographyMatchRules.collectAsState(initial = emptyList())
-    val selectedRegion = normalizeLastFmWikiRegion(regionCode)
-    val selectedLanguage = ARTIST_BIO_LANGUAGES.firstOrNull { it.code == selectedRegion }
-        ?: ARTIST_BIO_LANGUAGES.first()
-    val librarySource by settingsManager.librarySource.collectAsState(initial = "")
-    val neteaseMode = librarySource == SettingsManager.LIBRARY_SOURCE_NETEASE
-    val selectedSource = run {
-        val source = normalizeArtistBioSource(bioSourceId)
-        val available = artistBioSourcesForLanguage(selectedLanguage.code)
-        when {
-            neteaseMode -> ArtistBioMenuSource.Netease
-            source in available -> source
-            else -> available.first()
-        }
-    }
-    var languageSheetVisible by remember { mutableStateOf(false) }
-    // NetEase mode is already streaming from NetEase, so its biography is fetched like the songs are.
-    val allowed = remember(downloadMode, neteaseMode) {
-        neteaseMode || artistBioDownloadAllowed(downloadMode, isWifiConnected(context))
-    }
-    var wiki by remember(artistName, selectedRegion, selectedSource) { mutableStateOf<LastFmArtistWiki?>(null) }
-    var loading by remember(artistName, selectedRegion, selectedSource) { mutableStateOf(allowed) }
-    var failed by remember(artistName, selectedRegion, selectedSource) { mutableStateOf(false) }
-    var errorMessage by remember(artistName, selectedRegion, selectedSource) { mutableStateOf<String?>(null) }
-    var challengeUrl by remember(artistName, selectedRegion, selectedSource) { mutableStateOf<String?>(null) }
-    var showVerificationSheet by remember { mutableStateOf(false) }
-    var retryTrigger by remember { mutableIntStateOf(0) }
-    var saving by remember(artistName, selectedRegion, selectedSource) { mutableStateOf(false) }
-    LaunchedEffect(artistName, allowed, selectedRegion, selectedSource, lastFmApiKey.apiKey, retryTrigger, biographyRules) {
-        if (!allowed) {
-            loading = false
-            failed = false
-            errorMessage = null
-            challengeUrl = null
-            wiki = null
-            return@LaunchedEffect
-        }
-        loading = true
-        failed = false
-        errorMessage = null
-        challengeUrl = null
-        val result = runCatching {
-            fetchLastFmArtistWiki(
-                artistName = artistName,
-                regionCode = selectedRegion,
-                apiKey = lastFmApiKey.apiKey,
-                preferredSource = selectedSource,
-                matchRules = biographyRules
-            )
-        }
-        result.onSuccess {
-            wiki = it
-            if (it.text.isBlank()) {
-                failed = true
-                errorMessage = context.getString(R.string.artist_biography_empty)
-            }
-        }.onFailure { error ->
-            failed = true
-            if (error is LastFmVerificationRequiredException) {
-                challengeUrl = error.url
-            }
-            errorMessage = error.message?.takeIf { it.isNotBlank() }
-                ?: error.localizedMessage?.takeIf { it.isNotBlank() }
-                ?: error.toString()
-        }
-        loading = false
-    }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .clickable { languageSheetVisible = true }
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.artist_biography_language),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(selectedLanguage.countryNameRes),
-                    fontSize = 13.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-            }
-        }
-        EllaMiuixBottomSheet(
-            show = languageSheetVisible,
-            title = stringResource(R.string.artist_biography_language),
-            onDismissRequest = { languageSheetVisible = false }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                ARTIST_BIO_LANGUAGES.forEach { language ->
-                    val sources = artistBioSourcesForLanguage(language.code)
-                    val languageSelected = language.code == selectedLanguage.code
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .then(
-                                if (languageSelected) {
-                                    Modifier.border(
-                                        width = 1.5.dp,
-                                        color = MiuixTheme.colorScheme.primary,
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .clickable {
-                                val nextSource = if (selectedSource in sources) selectedSource else sources.first()
-                                languageSheetVisible = false
-                                scope.launch {
-                                    settingsManager.setArtistBioLastFmLang(language.code)
-                                    settingsManager.setArtistBioSource(nextSource.id)
-                                }
-                            }
-                            .padding(horizontal = 10.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            text = stringResource(language.countryNameRes),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.width(132.dp)
-                        )
-                        Row(modifier = Modifier.weight(1f).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            sources.forEach { source ->
-                                val sourceSelected = languageSelected && source == selectedSource
-                                val sourceDescription = stringResource(
-                                    when (source) {
-                                        ArtistBioMenuSource.Wikipedia ->
-                                            R.string.artist_biography_source_wikipedia
-                                        ArtistBioMenuSource.LastFm ->
-                                            R.string.artist_image_source_lastfm
-                                        ArtistBioMenuSource.QQ -> R.string.artist_image_source_qq
-                                        ArtistBioMenuSource.Kugou -> R.string.artist_image_source_kugou
-                                        ArtistBioMenuSource.Kuwo -> R.string.artist_image_source_kuwo
-                                        ArtistBioMenuSource.Netease ->
-                                            R.string.artist_image_source_netease
-                                    }
-                                )
-                                val outline = if (sourceSelected) {
-                                    MiuixTheme.colorScheme.primary
-                                } else {
-                                    MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.45f)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-                                        .border(1.5.dp, outline, RoundedCornerShape(999.dp))
-                                        .semantics { contentDescription = sourceDescription }
-                                        .clickable {
-                                            languageSheetVisible = false
-                                            scope.launch {
-                                                settingsManager.setArtistBioLastFmLang(language.code)
-                                                settingsManager.setArtistBioSource(source.id)
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    com.ella.music.ui.components.MusicProviderIcon(source.iconRes, sourceDescription)
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        when {
-            !allowed -> Text(
-                text = stringResource(R.string.artist_biography_unavailable),
-                fontSize = 14.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
-            loading -> EllaCenteredLoadingIndicator()
-            failed -> {
-                val errText = errorMessage.orEmpty().ifBlank { stringResource(R.string.artist_biography_failed) }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f))
-                        .combinedClickable(
-                            onClick = {},
-                            onLongClick = {
-                                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("Biography Error", errText))
-                                context.toast(R.string.artist_biography_error_copied)
-                            }
-                        )
-                        .padding(14.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.artist_biography_failed),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.error
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = errText,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        color = MiuixTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.artist_biography_error_hint),
-                        fontSize = 11.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
-                    if (selectedSource == ArtistBioMenuSource.LastFm) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = stringResource(R.string.lastfm_biography_api_hint),
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        )
-                        Button(onClick = onOpenLastFmSettings, modifier = Modifier.fillMaxWidth()) {
-                            Text(text = stringResource(R.string.lastfm_biography_api_settings))
-                        }
-                    }
-                    if (challengeUrl != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Button(
-                            onClick = { showVerificationSheet = true },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(text = stringResource(R.string.lastfm_verification_button))
-                        }
-                    }
-                }
-            }
-            wiki?.text.isNullOrBlank() -> Text(
-                text = stringResource(R.string.artist_biography_empty),
-                fontSize = 14.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
-            else -> {
-                com.ella.music.ui.components.SystemSelectableText(
-                    text = wiki?.text.orEmpty(),
-                    color = MiuixTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(
-                        when (wiki?.source) {
-                            ArtistWikiSource.QQ -> R.string.artist_biography_read_more_qq
-                            ArtistWikiSource.Kugou -> R.string.artist_biography_read_more_kugou
-                            ArtistWikiSource.Kuwo -> R.string.artist_biography_read_more_kuwo
-                            ArtistWikiSource.Netease -> R.string.artist_biography_read_more_netease
-                            ArtistWikiSource.WikipediaSelected,
-                            ArtistWikiSource.WikipediaEnglish -> R.string.artist_biography_read_more_wikipedia
-                            else -> R.string.artist_biography_read_more
-                        }
-                    ),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.primary,
-                    modifier = Modifier.clickable {
-                        openUrl(context, wiki?.artistUrl.orEmpty())
-                    }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.artist_biography_save_to_introduction),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (saving) {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    } else {
-                        MiuixTheme.colorScheme.primary
-                    },
-                    modifier = Modifier.clickable(enabled = !saving && wiki?.text.orEmpty().isNotBlank()) {
-                        val biography = wiki?.text.orEmpty().trim()
-                        if (biography.isBlank()) return@clickable
-                        saving = true
-                        scope.launch {
-                            val result = runCatching {
-                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    descriptionStore.save(artistName, songs, biography)
-                                }
-                            }
-                            saving = false
-                            result.onSuccess { saveResult ->
-                                val message = when (saveResult) {
-                                    ArtistDescriptionSaveResult.SAVED_TO_NFO ->
-                                        R.string.artist_introduction_saved_nfo
-                                    ArtistDescriptionSaveResult.SAVED_LOCALLY ->
-                                        R.string.artist_introduction_saved_local
-                                    ArtistDescriptionSaveResult.CLEARED ->
-                                        R.string.artist_introduction_cleared
-                                }
-                                context.toast(message)
-                            }.onFailure {
-                                context.toast(R.string.artist_introduction_save_failed)
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    }
-    if (showVerificationSheet && challengeUrl != null) {
-        LastFmVerificationSheet(
-            url = challengeUrl!!,
-            onDismissRequest = { showVerificationSheet = false },
-            onOpenApiSettings = {
-                showVerificationSheet = false
-                onOpenLastFmSettings()
-            },
-            onVerified = {
-                showVerificationSheet = false
-                retryTrigger++
-            }
+        Text(
+            text = stringResource(R.string.artist_biography_unavailable),
+            fontSize = 14.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
         )
     }
 }
@@ -556,9 +204,6 @@ internal fun ArtistHeader(
     artistName: String,
     wordmarkModel: Any? = null,
     fallbackCoverModel: Any?,
-    customCoverAssets: List<ArtistCoverAsset>,
-    dynamicCoverEnabled: Boolean,
-    carousel: Boolean,
     songCount: Int,
     albumCount: Int,
     onPlayAll: () -> Unit,
@@ -572,35 +217,6 @@ internal fun ArtistHeader(
     val headerTextColor = Color.White
     val headerSubTextColor = Color.White.copy(alpha = 0.78f)
     val pageBackground = ellaPageBackground()
-    val videoAsset = remember(customCoverAssets) {
-        customCoverAssets.firstOrNull { it.kind == ArtistCoverKind.Video }
-    }
-    val dynamicCoverSource = remember(videoAsset, dynamicCoverEnabled) {
-        if (!dynamicCoverEnabled) null
-        else videoAsset?.let { asset ->
-            DynamicCoverSource(
-                uri = asset.uri,
-                failureKey = "artist-video:${asset.uri}"
-            )
-        }
-    }
-    val imageUris = remember(customCoverAssets) {
-        customCoverAssets.filter { it.kind == ArtistCoverKind.Image }.map { it.uri }
-    }
-    var videoFailed by remember(dynamicCoverSource?.failureKey) { mutableStateOf(false) }
-    var visibleCoverModel by remember(videoAsset, customCoverAssets, fallbackCoverModel, dynamicCoverEnabled) {
-        mutableStateOf<Any?>(
-            (videoAsset?.uri.takeIf { dynamicCoverEnabled })
-                ?: customCoverAssets.firstOrNull { it.kind == ArtistCoverKind.Image }?.uri
-                ?: fallbackCoverModel
-        )
-    }
-    LaunchedEffect(videoFailed) {
-        if (videoFailed && visibleCoverModel == videoAsset?.uri) {
-            visibleCoverModel = customCoverAssets.firstOrNull { it.kind == ArtistCoverKind.Image }?.uri
-                ?: fallbackCoverModel
-        }
-    }
     val coverInteractionModifier = if (onPreviewCover == null) {
         Modifier.fillMaxSize()
     } else {
@@ -608,13 +224,11 @@ internal fun ArtistHeader(
             .fillMaxSize()
             .combinedClickable(
                 onClick = {},
-                onLongClick = { onPreviewCover(visibleCoverModel) }
+                onLongClick = { onPreviewCover(fallbackCoverModel) }
             )
     }
-    val useDynamicVideo = dynamicCoverSource != null && !videoFailed
-    // Apple Music / coneplayer: taller hero + earlier soft melt for dynamic video covers.
-    val headerHeight = if (useDynamicVideo) 560.dp else 468.dp
-    val meltFadeStart = if (useDynamicVideo) 0.62f else 0.70f
+    val headerHeight = 468.dp
+    val meltFadeStart = 0.70f
     val softMeltModifier = Modifier
         .fillMaxSize()
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -646,23 +260,7 @@ internal fun ArtistHeader(
             )
     ) {
         Box(modifier = coverInteractionModifier) {
-            if (useDynamicVideo) {
-                DynamicCoverVideo(
-                    source = dynamicCoverSource,
-                    isPlaying = true,
-                    onPlaybackError = { videoFailed = true },
-                    modifier = softMeltModifier,
-                    cornerRadiusDp = 0f,
-                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                )
-            } else if (imageUris.isNotEmpty()) {
-                ArtistHeaderImageCover(
-                    imageUris = imageUris,
-                    carousel = carousel,
-                    onVisibleUriChange = { visibleCoverModel = it },
-                    modifier = softMeltModifier
-                )
-            } else if (fallbackCoverModel != null) {
+            if (fallbackCoverModel != null) {
                 SafeCoverImage(
                     model = fallbackCoverModel,
                     contentDescription = null,

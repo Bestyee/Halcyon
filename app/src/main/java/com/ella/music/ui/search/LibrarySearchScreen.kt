@@ -47,9 +47,6 @@ import com.ella.music.ui.components.rememberLibrarySelectionState
 import com.ella.music.ui.components.rememberSongDeleteRequester
 import com.ella.music.ui.components.toast
 import com.ella.music.ui.navigation.Screen
-import com.ella.music.ui.player.buildDynamicCoverNameIndex
-import com.ella.music.ui.player.hasSearchableLocalMusicVideo
-import com.ella.music.ui.player.matchesDynamicCoverIndex
 import com.ella.music.viewmodel.MainViewModel
 import com.ella.music.viewmodel.PlayerViewModel
 import kotlinx.coroutines.Dispatchers
@@ -219,7 +216,6 @@ fun LibrarySearchScreen(
         contentIndexPending = true
         val flags = linkedMapOf<String, LibrarySearchContentFlags>()
         withContext(Dispatchers.IO) {
-            val dynamicCoverTokens = buildDynamicCoverNameIndex(context, dynamicCoverCustomFolders)
             songSearchSource.forEach { song ->
                 val tagInfo = mainViewModel.repository.getCachedSongTagInfo(song)
                     ?: mainViewModel.getSongTagInfo(song)
@@ -227,12 +223,9 @@ fun LibrarySearchScreen(
                 flags[key] = LibrarySearchContentFlags(
                     hasLyrics = song.onlineLyrics.isNotBlank() || tagInfo.hasLyricMetadata(),
                     hasTtmlLyrics = tagInfo.hasTtmlLyricMetadata(),
-                    hasLocalMusicVideo = song.hasSearchableLocalMusicVideo(
-                        context = context,
-                        musicVideoCustomFolders = musicVideoCustomFolders
-                    ),
+                    hasLocalMusicVideo = false,
                     hasOnlineMusicVideo = false,
-                    hasDynamicCover = song.matchesDynamicCoverIndex(dynamicCoverTokens)
+                    hasDynamicCover = false
                 )
                 if (flags.size == 1 || flags.size % 24 == 0) {
                     val snapshot = flags.toMap()

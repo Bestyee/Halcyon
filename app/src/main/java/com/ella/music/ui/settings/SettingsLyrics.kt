@@ -93,15 +93,6 @@ internal fun SettingsLyricsSection(
             highlightKey == "lyric_touch_feedback"
     ) {
         Column {
-            // search-anchor:start
-            SettingsSearchAnchor(R.string.settings_lyric_plugin_sources) {
-            ArrowPreference(
-                title = stringResource(R.string.settings_lyric_plugin_sources),
-                summary = stringResource(R.string.settings_lyric_plugin_sources_summary),
-                onClick = onNavigateToLyricPluginSources
-            )
-            } // search-anchor:end
-
             SettingsFocusAnchor(active = highlightKey == "lyric_basic") {
                 SettingsPlayerLyricAlignmentPreference()
             }

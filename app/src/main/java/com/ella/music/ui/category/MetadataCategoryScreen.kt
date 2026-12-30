@@ -646,12 +646,6 @@ fun MetadataCategoryScreen(
                     context.toast(if (ok) context.getString(R.string.playlist_shortcut_requested, item.name) else context.getString(R.string.playlist_shortcut_unsupported))
                     categoryMenuItem = null
                 },
-                * (if (type in ARTIST_IMAGE_CATEGORY_TYPES) listOf(
-                    com.ella.music.ui.components.LibraryEntityActions.searchImage {
-                        com.ella.music.ArtistImageSearchActivity.open(context, item.name)
-                        categoryMenuItem = null
-                    }
-                ) else emptyList()).toTypedArray(),
                 * if (batchFieldSpecs(type).isNotEmpty()) listOf(
                     com.ella.music.ui.components.LibraryEntityAction(
                         title = stringResource(R.string.category_batch_edit),

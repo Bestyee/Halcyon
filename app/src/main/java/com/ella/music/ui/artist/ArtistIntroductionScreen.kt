@@ -49,14 +49,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.collectAsState
-import com.ella.music.data.lastfm.ArtistBioMenuSource
-import com.ella.music.data.lastfm.LastFmVerificationRequiredException
-import com.ella.music.data.lastfm.fetchLastFmArtistWiki
-import com.ella.music.data.lastfm.LastFmSecureStore
-import com.ella.music.ui.components.EllaMiuixBottomSheet
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.TextField
 import com.ella.music.ui.components.SafeCoverImage
 import com.ella.music.ui.components.ellaPageBackground
@@ -99,12 +91,6 @@ internal fun ArtistIntroductionScreen(
     var editing by remember(contentKey) { mutableStateOf(false) }
     var draft by remember(contentKey) { mutableStateOf("") }
     var saving by remember(contentKey) { mutableStateOf(false) }
-    val lastFmCredentials by LastFmSecureStore.getInstance(context).credentials.collectAsState()
-    var showFetchSheet by remember { mutableStateOf(false) }
-    var fetching by remember { mutableStateOf(false) }
-    var pendingFetchOption by remember { mutableStateOf<ArtistBioSourceOption?>(null) }
-    var challengeUrl by remember { mutableStateOf<String?>(null) }
-    var showVerificationSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(contentKey) {
         record = withContext(Dispatchers.IO) { store.load(artistName, songs) }
@@ -153,18 +139,6 @@ internal fun ArtistIntroductionScreen(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.artist_introduction_fetch_action),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .clickable(enabled = !fetching) {
-                        showFetchSheet = true
-                    }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (fetching) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.primary
             )
             if (!editing) {
                 Spacer(modifier = Modifier.width(4.dp))
@@ -304,204 +278,6 @@ internal fun ArtistIntroductionScreen(
             }
         }
     }
-
-    fun executeFetch(option: ArtistBioSourceOption) {
-        if (fetching) return
-        fetching = true
-        context.toast(R.string.artist_introduction_fetch_loading)
-        scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    fetchLastFmArtistWiki(
-                        artistName = artistName,
-                        regionCode = option.regionCode,
-                        apiKey = lastFmCredentials.apiKey,
-                        preferredSource = option.source,
-                        matchRules = biographyRules
-                    )
-                }
-            }
-            fetching = false
-            result.onSuccess { wiki ->
-                val bioText = wiki.text.trim()
-                if (bioText.isNotBlank()) {
-                    if (editing) {
-                        draft = bioText
-                        context.toast(R.string.artist_introduction_fetch_applied)
-                    } else {
-                        withContext(Dispatchers.IO) {
-                            store.save(artistName, songs, bioText)
-                        }
-                        record = withContext(Dispatchers.IO) {
-                            store.load(artistName, songs)
-                        }
-                        draft = record?.text.orEmpty()
-                        context.toast(R.string.artist_introduction_fetch_saved)
-                    }
-                } else {
-                    context.toast(R.string.artist_introduction_fetch_empty)
-                }
-            }.onFailure { error ->
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                android.util.Log.w("ArtistBiography", "Fetch failed; artist=$artistName; source=${option.source.id}; language=${option.regionCode}", error)
-                if (error is LastFmVerificationRequiredException) {
-                    pendingFetchOption = option
-                    challengeUrl = error.url
-                    showVerificationSheet = true
-                } else {
-                    val errorMsg = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
-                    context.toast("${context.getString(R.string.artist_introduction_fetch_failed)}: $errorMsg", Toast.LENGTH_LONG)
-                }
-            }
-        }
-    }
-
-    if (showFetchSheet) {
-        val fetchOptions = remember {
-            listOf(
-                ArtistBioSourceOption(R.string.artist_image_source_qq, R.string.artist_biography_lang_zh_cn, ArtistBioMenuSource.QQ, "zh"),
-                ArtistBioSourceOption(R.string.artist_image_source_kugou, R.string.artist_biography_lang_zh_cn, ArtistBioMenuSource.Kugou, "zh"),
-                ArtistBioSourceOption(R.string.artist_image_source_kuwo, R.string.artist_biography_lang_zh_cn, ArtistBioMenuSource.Kuwo, "zh"),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_image_source_netease,
-                    langRes = R.string.artist_biography_lang_zh_cn,
-                    source = ArtistBioMenuSource.Netease,
-                    regionCode = "zh"
-                ),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_biography_source_wikipedia,
-                    langRes = R.string.artist_biography_lang_zh_cn,
-                    source = ArtistBioMenuSource.Wikipedia,
-                    regionCode = "zh"
-                ),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_biography_source_wikipedia,
-                    langRes = R.string.artist_biography_lang_zh_tw,
-                    source = ArtistBioMenuSource.Wikipedia,
-                    regionCode = "zh-tw"
-                ),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_biography_source_wikipedia,
-                    langRes = R.string.artist_biography_lang_zh_hk,
-                    source = ArtistBioMenuSource.Wikipedia,
-                    regionCode = "zh-hk"
-                ),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_biography_source_wikipedia,
-                    langRes = R.string.artist_biography_lang_en,
-                    source = ArtistBioMenuSource.Wikipedia,
-                    regionCode = "en"
-                ),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_biography_source_wikipedia,
-                    langRes = R.string.artist_biography_lang_ja,
-                    source = ArtistBioMenuSource.Wikipedia,
-                    regionCode = "ja"
-                ),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_biography_source_wikipedia,
-                    langRes = R.string.artist_biography_lang_ko,
-                    source = ArtistBioMenuSource.Wikipedia,
-                    regionCode = "ko"
-                ),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_image_source_lastfm,
-                    langRes = R.string.artist_biography_lang_en,
-                    source = ArtistBioMenuSource.LastFm,
-                    regionCode = "en"
-                ),
-                ArtistBioSourceOption(
-                    titleRes = R.string.artist_image_source_lastfm,
-                    langRes = R.string.artist_biography_lang_zh_cn,
-                    source = ArtistBioMenuSource.LastFm,
-                    regionCode = "zh"
-                )
-            )
-        }
-        EllaMiuixBottomSheet(
-            show = true,
-            title = stringResource(R.string.artist_introduction_fetch_sheet_title),
-            onDismissRequest = { showFetchSheet = false }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                fetchOptions.forEach { option ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        colors = CardDefaults.defaultColors(
-                            color = ellaOverlayCardColor()
-                        )
-                    ) {
-                        androidx.compose.foundation.layout.Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            com.ella.music.ui.components.MusicProviderIcon(option.source.iconRes, null)
-                        BasicComponent(
-                            title = stringResource(option.titleRes),
-                            summary = stringResource(option.langRes),
-                            onClick = {
-                                showFetchSheet = false
-                                executeFetch(option)
-                            }
-                        )
-                        }
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.lastfm_biography_api_hint),
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                )
-                Button(
-                    onClick = {
-                        showFetchSheet = false
-                        onOpenLastFmSettings()
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                ) {
-                    Text(text = stringResource(R.string.lastfm_biography_api_settings))
-                }
-            }
-        }
-    }
-
-    if (showVerificationSheet && challengeUrl != null) {
-        LastFmVerificationSheet(
-            url = challengeUrl!!,
-            onOpenApiSettings = {
-                showVerificationSheet = false
-                pendingFetchOption = null
-                onOpenLastFmSettings()
-            },
-            onDismissRequest = {
-                showVerificationSheet = false
-                pendingFetchOption = null
-            },
-            onVerified = {
-                showVerificationSheet = false
-                val pending = pendingFetchOption
-                pendingFetchOption = null
-                if (pending != null) {
-                    executeFetch(pending)
-                }
-            }
-        )
-    }
 }
-
-private data class ArtistBioSourceOption(
-    val titleRes: Int,
-    val langRes: Int,
-    val source: ArtistBioMenuSource,
-    val regionCode: String
-)
 
 private val ArtistIntroductionBottomDockClearance = 132.dp
