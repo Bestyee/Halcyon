@@ -1,5 +1,7 @@
 # Unreleased
 
+- 新增仓库内置高保真 Web 交互原型（`prototype/`）：在零编译环境下 1:1 预览首页、暮光黑胶双语播放页、全屏歌词、专辑/歌单一键下载、已下载列表（含仅删本地确认弹窗）与设置页，支持亮暗色与中英双语实时切换，作为后续界面美化的先行设计稿。
+- Added an in-repo high-fidelity Web interactive prototype (`prototype/`): previews Home, Twilight Vinyl bilingual player, full lyrics, one-click album/playlist downloads, Downloads management (with local-only delete dialog), and Settings with live light/dark and zh/en toggles as a zero-compile UI design precursor.
 - 新增离线「已下载」管理与一键下载体验：首页新增「已下载」入口（查看本地离线歌曲、占用空间、顺序/随机离线播放，支持单曲/多选/全部删除本地离线文件且不影响 Navidrome 服务器）；专辑详情页与歌单详情页新增一键「下载专辑 / 下载歌单」与实时进度/取消控制；统一将相关文案由「缓存」调整为「下载」。
 - Added offline Downloads management and one-click batch downloads: added a "Downloads" entry on Home (browse offline songs, total size, play/shuffle offline, and remove single/selected/all local files without touching the Navidrome server); added one-click "Download album" and "Download playlist" controls with live progress and cancel support; unified user-facing copy from "Cache" to "Download".
 - 优化「暮光黑胶」播放页双语歌词与细节打磨：同时间戳中英文双语歌词合并为当前一句共同高亮，上下分别展示相邻歌词；修复含空格全角冒号（如 `作词 ：`）的歌词额外信息过滤；清理歌词/扫描/向导中的残留旧文案，隐藏无用的本地歌词来源优先级，默认底栏精简为「首页 / 音乐库 / 歌单 / 搜索」四项。
