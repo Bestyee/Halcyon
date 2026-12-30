@@ -210,144 +210,17 @@ internal fun SettingsLibrarySourceSection(
     SettingsCardGroup(highlight = highlightKey == "library_source") {
         Column {
             SettingsFocusAnchor(active = highlightKey == "library_source") {
-                if (librarySource.isNotBlank() /* search-reveal */ || SettingsSearchFocus.reveals(R.string.settings_library_source)) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.settings_library_source) {
-                    EllaSpinnerPreference(
-                        title = stringResource(R.string.settings_library_source),
-                        summary = stringResource(R.string.settings_library_source_summary),
-                        items = librarySourceEntries,
-                        selectedIndex = selectedLibrarySourceIndex,
-                        onSelectedIndexChange = { index ->
-                            librarySourceOptions.getOrNull(index)?.first?.let { source ->
-                                if (source == SettingsManager.LIBRARY_SOURCE_NETEASE &&
-                                    !com.ella.music.data.netease.NeteaseAccountStore.getInstance(context).account.value.loggedIn) {
-                                    showNeteaseAccount = true
-                                }
-                                if (mainViewModel != null) {
-                                    mainViewModel.setLibrarySource(source)
-                                } else {
-                                    scope.launch { settingsManager.setLibrarySource(source) }
-                                }
-                            }
-                        }
-                    )
-                    } // search-anchor:end
-
-                }
-            }
-            when (librarySource.ifBlank { SettingsManager.LIBRARY_SOURCE_LOCAL }) {
-                SettingsManager.LIBRARY_SOURCE_LOCAL -> SettingsSearchAnchor(R.string.settings_scan_folders) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.settings_scan_folders) {
+                SettingsSearchAnchor(R.string.remote_server_manage_title) {
                     ArrowPreference(
-                        title = stringResource(R.string.settings_scan_folders),
-                        summary = stringResource(R.string.settings_scan_folders_summary),
-                        onClick = { onOpenScanFolders?.invoke() }
-                    )
-                    } // search-anchor:end
-                }
-                SettingsManager.LIBRARY_SOURCE_NETEASE -> SettingsSearchAnchor(R.string.netease_title) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.netease_title) {
-                    ArrowPreference(
-                        title = stringResource(R.string.netease_title),
-                        summary = stringResource(R.string.netease_summary),
-                        onClick = { showNeteaseAccount = true }
-                    )
-                    } // search-anchor:end
-                }
-                SettingsManager.LIBRARY_SOURCE_NAVIDROME -> SettingsSearchAnchor(R.string.remote_server_manage_title) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.remote_server_manage_title) {
-                    ArrowPreference(
-                        title = stringResource(R.string.remote_server_manage_title, stringResource(R.string.remote_source_navidrome)),
+                        title = stringResource(
+                            R.string.remote_server_manage_title,
+                            stringResource(R.string.remote_source_navidrome)
+                        ),
                         summary = stringResource(R.string.remote_server_manage_navidrome_summary),
                         onClick = { onOpenNavidromeConfig?.invoke() }
                     )
-                    } // search-anchor:end
-                }
-                SettingsManager.LIBRARY_SOURCE_OPENSUBSONIC -> SettingsSearchAnchor(R.string.remote_server_manage_title) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.remote_server_manage_title) {
-                    ArrowPreference(
-                        title = stringResource(R.string.remote_server_manage_title, stringResource(R.string.remote_source_opensubsonic)),
-                        summary = stringResource(R.string.remote_server_manage_opensubsonic_summary),
-                        onClick = { onOpenOpenSubsonicConfig?.invoke() }
-                    )
-                    } // search-anchor:end
-                }
-                SettingsManager.LIBRARY_SOURCE_EMBY -> SettingsSearchAnchor(R.string.remote_server_manage_title) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.remote_server_manage_title) {
-                    ArrowPreference(
-                        title = stringResource(R.string.remote_server_manage_title, stringResource(R.string.remote_source_emby)),
-                        summary = stringResource(R.string.remote_server_manage_emby_summary),
-                        onClick = { onOpenEmbyConfig?.invoke() }
-                    )
-                    } // search-anchor:end
-                }
-                SettingsManager.LIBRARY_SOURCE_WEBDAV -> SettingsSearchAnchor(R.string.webdav_settings) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.webdav_settings) {
-                    ArrowPreference(
-                        title = stringResource(R.string.webdav_settings),
-                        summary = stringResource(R.string.file_library_summary),
-                        onClick = { onOpenWebDavConfig?.invoke() }
-                    )
-                    } // search-anchor:end
-                }
-                SettingsManager.LIBRARY_SOURCE_SMB -> SettingsSearchAnchor(R.string.smb_settings) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.smb_settings) {
-                    ArrowPreference(
-                        title = stringResource(R.string.smb_settings),
-                        summary = stringResource(R.string.file_library_summary),
-                        onClick = { onOpenSmbConfig?.invoke() }
-                    )
-                    } // search-anchor:end
-                }
-                SettingsManager.LIBRARY_SOURCE_FTP -> SettingsSearchAnchor(R.string.ftp_library_title) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.ftp_library_title) {
-                    ArrowPreference(
-                        title = stringResource(R.string.ftp_library_title),
-                        summary = stringResource(R.string.file_library_summary),
-                        onClick = { onOpenTransferConfig?.invoke(SettingsManager.LIBRARY_SOURCE_FTP) }
-                    )
-                    } // search-anchor:end
-                }
-                SettingsManager.LIBRARY_SOURCE_SFTP -> SettingsSearchAnchor(R.string.sftp_library_title) {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.sftp_library_title) {
-                    ArrowPreference(
-                        title = stringResource(R.string.sftp_library_title),
-                        summary = stringResource(R.string.file_library_summary),
-                        onClick = { onOpenTransferConfig?.invoke(SettingsManager.LIBRARY_SOURCE_SFTP) }
-                    )
-                    } // search-anchor:end
-                }
-                else -> {
-                    if (com.ella.music.data.sourceplugin.isSourcePluginKey(librarySource)) {
-                        val plugin = installedSourcePlugins.firstOrNull {
-                            it.id == com.ella.music.data.sourceplugin.sourcePluginKeyOf(librarySource)
-                        }
-                        ArrowPreference(
-                            title = plugin?.name ?: stringResource(R.string.source_plugin_settings_title),
-                            summary = stringResource(R.string.source_plugin_account_summary, plugin?.author.orEmpty()),
-                            onClick = { plugin?.let { pluginAccountTarget = it } }
-                        )
-                    }
                 }
             }
-            // search-anchor:start
-            SettingsSearchAnchor(R.string.source_plugin_manage_entry) {
-            ArrowPreference(
-                title = stringResource(R.string.source_plugin_manage_entry),
-                summary = stringResource(R.string.source_plugin_settings_summary),
-                onClick = { onOpenSourcePlugins?.invoke() }
-            )
-            } // search-anchor:end
         }
     }
 }
@@ -851,66 +724,6 @@ internal fun SettingsScanSection(
             )
             } // search-anchor:end
 
-            SettingsFocusAnchor(active = highlightKey == "auto_scan_local_playlists") {
-                // search-anchor:start
-                SettingsSearchAnchor(R.string.settings_auto_scan_local_playlists) {
-                SwitchPreference(
-                    title = stringResource(R.string.settings_auto_scan_local_playlists),
-                    summary = stringResource(R.string.settings_auto_scan_local_playlists_summary),
-                    checked = autoScanLocalPlaylists,
-                    onCheckedChange = { enabled ->
-                        if (enabled) {
-                            confirmAutoPlaylistScan = true
-                        } else {
-                            scope.launch { settingsManager.setAutoScanLocalPlaylists(false) }
-                        }
-                    }
-                )
-                } // search-anchor:end
-
-            }
-            SettingsFocusAnchor(active = highlightKey == "min_duration_filter") {
-                // search-anchor:start
-                SettingsSearchAnchor(R.string.settings_min_duration_filter) {
-                SettingsIntSliderPreference(
-                    title = stringResource(R.string.settings_min_duration_filter),
-                    summary = stringResource(R.string.settings_min_duration_filter_summary, minDurationSec),
-                    value = minDurationSec,
-                    valueRange = 0..60,
-                    valueText = stringResource(R.string.settings_seconds_value, minDurationSec.coerceIn(0, 60)),
-                    onValueChange = { sec -> scope.launch { settingsManager.setMinDurationSec(sec) } }
-                )
-                } // search-anchor:end
-
-            }
-            SettingsFocusAnchor(active = highlightKey == "filter_video_files") {
-                // search-anchor:start
-                SettingsSearchAnchor(R.string.settings_filter_video_files) {
-                SwitchPreference(
-                    title = stringResource(R.string.settings_filter_video_files),
-                    summary = stringResource(R.string.settings_filter_video_files_summary),
-                    checked = filterVideoFiles,
-                    onCheckedChange = { scope.launch { settingsManager.setFilterVideoFiles(it) } }
-                )
-                } // search-anchor:end
-
-            }
-
-            SettingsFocusAnchor(active = highlightKey == "folder_name_as_album_when_missing") {
-                // search-anchor:start
-                SettingsSearchAnchor(R.string.settings_folder_name_as_album_when_missing) {
-                SwitchPreference(
-                    title = stringResource(R.string.settings_folder_name_as_album_when_missing),
-                    summary = stringResource(R.string.settings_folder_name_as_album_when_missing_summary),
-                    checked = folderNameAsAlbumWhenMissing,
-                    onCheckedChange = { scope.launch {
-                        settingsManager.setFolderNameAsAlbumWhenMissing(it)
-                        MusicRepository.getInstance(context).rematerializeFolderAlbumFallbacks()
-                    } }
-                )
-                } // search-anchor:end
-
-            }
             SettingsFocusAnchor(active = highlightKey == "tag_ignore_case") {
                 // search-anchor:start
                 SettingsSearchAnchor(R.string.settings_tag_ignore_case) {

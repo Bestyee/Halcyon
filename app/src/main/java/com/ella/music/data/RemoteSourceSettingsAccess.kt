@@ -314,7 +314,7 @@ internal class RemoteSourceSettingsAccessImpl(private val context: Context) : Re
             ?: RemoteMusicSourceConfig(provider = RemoteMusicProvider.Emby, baseUrl = "")
     }
     override val librarySource: Flow<String> = context.dataStore.data.map {
-        it[KEY_LIBRARY_SOURCE] ?: LIBRARY_SOURCE_LOCAL
+        SettingsManager.LIBRARY_SOURCE_NAVIDROME
     }
     override val openAiApiKey: Flow<String> = context.dataStore.data.map { it[KEY_OPENAI_API_KEY] ?: "" }
     override val openAiBaseUrl: Flow<String> =

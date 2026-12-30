@@ -591,15 +591,7 @@ fun EllaApp(
     val isTabletDevice = LocalConfiguration.current.smallestScreenWidthDp >= 600
     val showBottomBar = currentRoute.isBottomDockRoute()
     val windowSize = LocalWindowInfo.current.containerSize
-    val homeSearchPreference by settingsManager.homeSearchTarget.collectAsState(initial = "local")
-    val searchLibrarySource by settingsManager.librarySource.collectAsState(initial = SettingsManager.LIBRARY_SOURCE_LOCAL)
-    val homeSearchRoute = when (com.ella.music.data.resolveHomeSearchTarget(searchLibrarySource, homeSearchPreference)) {
-        "netease" -> Screen.NeteaseSearch.route
-        "sourceplugin" -> Screen.SourcePluginSearch.route
-        "lx" -> Screen.LxOnline.route
-        "musicfree" -> Screen.MusicFreeOnline.route
-        else -> Screen.LibrarySearch.createRoute(localOnly = true)
-    }
+    val homeSearchRoute = Screen.LibrarySearch.createRoute(localOnly = true)
     // The rail's search destination can resolve to an online-source page (lx_online etc.), which
     // is not a dock route; keep the rail mounted there or the rail's own search icon unmounts it.
     val onConfiguredSearchRoute = currentRoute != null && currentRoute.matchesRoute(homeSearchRoute)
@@ -651,72 +643,8 @@ fun EllaApp(
         }
     }
 
-    LaunchedEffect(
-        libraryCacheLoaded,
-        allFilesAccessPromptHandled,
-        setupWizardCompleted,
-        showLocalPlaylistScanPrompt
-    ) {
-        if (!libraryCacheLoaded || !setupWizardCompleted) return@LaunchedEffect
-        if (allFilesAccessPromptHandled || AllFilesAccess.isGranted(context)) return@LaunchedEffect
-        if (showLocalPlaylistScanPrompt) return@LaunchedEffect
-        showAllFilesAccessPrompt = true
-    }
-
-    LaunchedEffect(
-        libraryCacheLoaded,
-        setupWizardCompleted,
-        localPlaylistScanPromptHandled,
-        autoScanLocalPlaylists,
-        librarySongs
-    ) {
-        if (!libraryCacheLoaded || !setupWizardCompleted || librarySongs.isEmpty()) return@LaunchedEffect
-        if (!localPlaylistScanPromptHandled) {
-            showLocalPlaylistScanPrompt = true
-            return@LaunchedEffect
-        }
-        if (autoScanLocalPlaylists && !localPlaylistAutoScanHandled) {
-            localPlaylistAutoScanHandled = true
-            mainViewModel.scanLocalPlaylistFiles()
-        }
-    }
-
-    LaunchedEffect(
-        libraryCacheLoaded,
-        setupWizardCompleted,
-        librarySongs,
-        showAlbumArtists,
-        parseFeaturedArtists,
-        artistWordmarkDownload,
-        nameSplitRevision
-    ) {
-        if (!libraryCacheLoaded || !setupWizardCompleted || librarySongs.isEmpty()) return@LaunchedEffect
-        val mode = artistWordmarkDownload ?: return@LaunchedEffect
-        val networkAllowed = when (mode) {
-            SettingsManager.ARTIST_WORDMARK_DOWNLOAD_ALWAYS -> true
-            SettingsManager.ARTIST_WORDMARK_DOWNLOAD_WIFI -> com.ella.music.data.lastfm.isWifiConnected(context)
-            else -> false
-        }
-        if (!networkAllowed) {
-            com.ella.music.data.AppleMusicArtistWordmarkRepository.cancelPrecache()
-            return@LaunchedEffect
-        }
-        val artistNames = kotlinx.coroutines.withContext(Dispatchers.Default) {
-            linkedSetOf<String>().also { names ->
-                librarySongs.forEach { song ->
-                    com.ella.music.data.artistNamesForSong(song, parseFeaturedArtists).forEach(names::add)
-                    if (showAlbumArtists) {
-                        com.ella.music.data.splitArtistNames(song.albumArtist).forEach(names::add)
-                    }
-                }
-            }
-        }
-        com.ella.music.data.AppleMusicArtistWordmarkRepository.ensurePrecache(
-            context = context.applicationContext,
-            artistNames = artistNames,
-            allowNetwork = true
-        )
-    }
+    // Navidrome-only player: skip local all-files access prompts, local playlist scans,
+    // and online artist wordmark scraping.
 
     DisposableEffect(lifecycleOwner, mainViewModel, playerViewModel) {
         val observer = LifecycleEventObserver { _, event ->

@@ -249,29 +249,7 @@ fun HomeScreen(
                 enableProgressiveBlur = true,
                 titleStartPadding = 20.dp,
                 titleEndPadding = 128.dp,
-                onTitleLongClick = {
-                    showLibrarySourceMenu = true
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.ContextClick)
-                },
                 onDoubleTapTitle = { scope.launch { dashboardScrollState.animateScrollTo(0) } },
-                titleOverlay = {
-                    HomeLibrarySourceMenu(
-                        show = showLibrarySourceMenu,
-                        options = librarySourceOptions,
-                        selectedSource = librarySource.ifBlank { SettingsManager.LIBRARY_SOURCE_LOCAL },
-                        onDismiss = { showLibrarySourceMenu = false },
-                        onSelect = { source ->
-                            showLibrarySourceMenu = false
-                            if (source == librarySource) return@HomeLibrarySourceMenu
-                            if (source == SettingsManager.LIBRARY_SOURCE_NETEASE &&
-                                !com.ella.music.data.netease.NeteaseAccountStore.getInstance(context).account.value.loggedIn
-                            ) {
-                                showNeteaseAccount = true
-                            }
-                            mainViewModel.setLibrarySource(source)
-                        }
-                    )
-                },
                 actions = {
                     val hiddenActions = remember(homeHiddenTopBarActions) {
                         homeHiddenTopBarActions.csvIdSet()
@@ -310,13 +288,6 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = com.ella.music.ui.components.AnalyticsTrendIcon,
                                     contentDescription = stringResource(R.string.analytics_title),
-                                    tint = MiuixTheme.colorScheme.onSurface
-                                )
-                            }
-                            "ai" -> IconButton(onClick = onNavigateToAiChat) {
-                                Icon(
-                                    imageVector = EllaIcons.Community,
-                                    contentDescription = stringResource(R.string.ai_chat_title),
                                     tint = MiuixTheme.colorScheme.onSurface
                                 )
                             }
@@ -391,30 +362,25 @@ fun HomeScreen(
                 homeSectionOrder.csvIds(SettingsManager.DEFAULT_HOME_SECTION_ORDER)
             }
             val hiddenTiles = remember(homeHiddenLibraryTiles) { homeHiddenLibraryTiles.csvIdSet() }
-            val tileOrder = remember(homeLibraryTileOrder, customCategories) {
+            val tileOrder = remember(homeLibraryTileOrder) {
+                val allowed = setOf("artist", "album", "recent_playback", "playlist", "genre", "year")
                 val defaults = SettingsManager.DEFAULT_HOME_LIBRARY_TILE_ORDER.csvIds(
                     SettingsManager.DEFAULT_HOME_LIBRARY_TILE_ORDER
                 )
-                val configured = (homeLibraryTileOrder.csvIds(
+                val configured = homeLibraryTileOrder.csvIds(
                     SettingsManager.DEFAULT_HOME_LIBRARY_TILE_ORDER
-                ) + customCategories.map { it.type }).distinct()
-                val withRecent = if ("recent_playback" in configured) {
-                    configured
+                ).filter { it in allowed }
+                val base = configured.ifEmpty { defaults }
+                if ("recent_playback" in base) {
+                    base
                 } else {
                     val recentPlaybackIndex = defaults.indexOf("recent_playback")
-                    val insertAt = configured.indexOfFirst { id ->
+                    val insertAt = base.indexOfFirst { id ->
                         val defaultIndex = defaults.indexOf(id)
                         defaultIndex >= 0 && defaultIndex > recentPlaybackIndex
-                    }.takeIf { it >= 0 } ?: configured.size
-                    configured.toMutableList().apply { add(insertAt, "recent_playback") }
+                    }.takeIf { it >= 0 } ?: base.size
+                    base.toMutableList().apply { add(insertAt, "recent_playback") }
                 }
-                if ("poster_wall" in withRecent) withRecent else withRecent.toMutableList().apply {
-                    add((indexOf("recent_playback") + 1).coerceIn(0, size), "poster_wall")
-                }
-            }
-            val hiddenOnlineTiles = remember(homeHiddenOnlineTiles) { homeHiddenOnlineTiles.csvIdSet() }
-            val onlineTileOrder = remember(homeOnlineTileOrder) {
-                homeOnlineTileOrder.csvIds(SettingsManager.DEFAULT_HOME_ONLINE_TILE_ORDER)
             }
             val libraryTiles = remember(
                 context,
@@ -422,26 +388,12 @@ fun HomeScreen(
                 hiddenTiles,
                 artistCount,
                 albums.size,
-                folderCount,
-                folderPlaylists.size,
                 playlists.size,
                 genreCount,
                 yearCount,
-                composerCount,
-                arrangerCount,
-                lyricistCount,
-                producerCount,
-                playbackHistory.size,
-                customCategories,
-                customCategoryCounts
+                playbackHistory.size
             ) {
                 val all = mapOf(
-                    "poster_wall" to HomeTileSpec(
-                        "poster_wall", context.getString(R.string.poster_wall_title),
-                        context.getString(R.string.poster_wall_summary),
-                        Screen.PosterWall.route, onNavigateToPosterWall,
-                        icon = com.ella.music.ui.poster.PosterWallIcon
-                    ),
                     "artist" to HomeTileSpec(
                         "artist", context.getString(R.string.category_artist),
                         context.getString(R.string.home_count_artists, artistCount),
@@ -459,25 +411,6 @@ fun HomeScreen(
                         context.getString(R.string.song_count, playbackHistory.size),
                         Screen.RecentPlayback.route, onNavigateToRecentPlayback,
                         icon = EllaIcons.Play
-                    ),
-                    "folder" to HomeTileSpec(
-                        "folder", context.getString(R.string.category_folder),
-                        context.getString(R.string.home_count_folders, folderCount),
-                        Screen.MetadataCategory.createRoute("folder"),
-                        { onNavigateToMetadataCategory("folder") },
-                        icon = EllaIcons.FolderOutline
-                    ),
-                    "folder_tree" to HomeTileSpec(
-                        "folder_tree", context.getString(R.string.category_folder_tree),
-                        context.getString(R.string.home_browse_nested_folders),
-                        Screen.Folder.createRoute(), onNavigateToFolder,
-                        icon = EllaIcons.FolderOutline
-                    ),
-                    "folder_playlist" to HomeTileSpec(
-                        "folder_playlist", context.getString(R.string.folder_playlist_title),
-                        context.getString(R.string.home_count_folder_playlists, folderPlaylists.size),
-                        Screen.FolderPlaylists.route, onNavigateToFolderPlaylists,
-                        icon = EllaIcons.Playlist
                     ),
                     "playlist" to HomeTileSpec(
                         "playlist", context.getString(R.string.category_playlist),
@@ -497,47 +430,11 @@ fun HomeScreen(
                         context.getString(R.string.home_count_folders, yearCount),
                         Screen.MetadataCategory.createRoute("year"),
                         { onNavigateToMetadataCategory("year") }
-                    ),
-                    "composer" to HomeTileSpec(
-                        "composer", context.getString(R.string.category_composer),
-                        context.getString(R.string.home_count_artists, composerCount),
-                        Screen.MetadataCategory.createRoute("composer"),
-                        { onNavigateToMetadataCategory("composer") }
-                    ),
-                    "arranger" to HomeTileSpec(
-                        "arranger", context.getString(R.string.category_arranger),
-                        context.getString(R.string.home_count_artists, arrangerCount),
-                        Screen.MetadataCategory.createRoute("arranger"),
-                        { onNavigateToMetadataCategory("arranger") }
-                    ),
-                    "lyricist" to HomeTileSpec(
-                        "lyricist", context.getString(R.string.category_lyricist),
-                        context.getString(R.string.home_count_artists, lyricistCount),
-                        Screen.MetadataCategory.createRoute("lyricist"),
-                        { onNavigateToMetadataCategory("lyricist") }
-                    ),
-                    "producer" to HomeTileSpec(
-                        "producer", context.getString(R.string.category_producer),
-                        context.getString(R.string.home_count_artists, producerCount),
-                        Screen.MetadataCategory.createRoute("producer"),
-                        { onNavigateToMetadataCategory("producer") }
                     )
                 )
-                val customTiles = customCategories.associate { category ->
-                    category.type to HomeTileSpec(category.type, category.name,
-                        context.getString(R.string.category_count_general, customCategoryCounts[category.type] ?: 0),
-                        Screen.MetadataCategory.createRoute(category.type),
-                        { onNavigateToMetadataCategory(category.type) }, icon = EllaIcons.Music)
-                }
-                tileOrder.mapNotNull { all[it] ?: customTiles[it] }
+                tileOrder.mapNotNull { all[it] }.filterNot { it.id in hiddenTiles }
             }
-            val onlineTiles = remember(context, onlineTileOrder, hiddenOnlineTiles) {
-                val all = mapOf(
-                    "musicfree" to HomeTileSpec("musicfree", "MusicFree", context.getString(R.string.home_import_api_source), Screen.MusicFreeOnline.route, onNavigateToMusicFreeOnline),
-                    "lx" to HomeTileSpec("lx", "LX Music", context.getString(R.string.home_import_api_source), Screen.LxOnline.route, onNavigateToLxOnline)
-                )
-                onlineTileOrder.mapNotNull { all[it] }.filterNot { it.id in hiddenOnlineTiles }
-            }
+            val onlineTiles = emptyList<HomeTileSpec>()
 
             sectionOrder.filterNot { it in hiddenSections }.forEach { section ->
                 when (section) {

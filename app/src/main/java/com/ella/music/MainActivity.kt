@@ -299,10 +299,9 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(Unit) {
-                // No permission dialogs ahead of the setup wizard — its authorization
-                // toggles own the first-run grants. Requests resume after completion.
+                // Navidrome-only player does not require local audio storage permissions.
                 if (settingsManager.setupWizardCompleted.first()) {
-                    checkAndRequestPermissions()
+                    requestLocalNetworkPermissionIfNeeded()
                 }
             }
 

@@ -67,6 +67,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun SettingsScreen(
     onNavigateToAbout: () -> Unit,
+    onNavigateToNavidromeSettings: () -> Unit = {},
     onNavigateToSearchPage: (String) -> Unit = {},
     onNavigateToSearchAppearancePage: (String) -> Unit = {},
     onNavigateToAppearanceSettings: () -> Unit,
@@ -330,6 +331,14 @@ fun SettingsScreen(
                 SettingsCardGroup {
                     Column {
                         ArrowPreference(
+                            title = stringResource(
+                                R.string.remote_server_manage_title,
+                                stringResource(R.string.remote_source_navidrome)
+                            ),
+                            summary = stringResource(R.string.remote_server_manage_navidrome_summary),
+                            onClick = onNavigateToNavidromeSettings
+                        )
+                        ArrowPreference(
                             title = stringResource(R.string.settings_audio),
                             summary = stringResource(R.string.settings_audio_summary),
                             onClick = onNavigateToAudioSettings
@@ -339,40 +348,6 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_library_scan_summary),
                             onClick = onNavigateToLibrarySettings
                         )
-                        ArrowPreference(
-                            title = stringResource(R.string.settings_cover_media),
-                            summary = stringResource(R.string.settings_cover_media_summary),
-                            onClick = onNavigateToCoverMediaSettings
-                        )
-                    }
-                }
-
-                SmallTitle(text = stringResource(R.string.settings_services), insideMargin = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, top = 16.dp, bottom = 8.dp))
-
-                SettingsCardGroup {
-                    Column {
-                        ArrowPreference(
-                            title = stringResource(R.string.settings_integrations),
-                            summary = stringResource(R.string.settings_integrations_summary),
-                            onClick = onNavigateToIntegrationSettings
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.settings_backup),
-                            summary = stringResource(R.string.settings_backup_summary),
-                            onClick = onNavigateToBackupSettings
-                        )
-                    }
-                }
-
-                SettingsCardGroup {
-                    Column {
-                        ArrowPreference(
-                            title = stringResource(R.string.settings_experimental),
-                            summary = stringResource(R.string.settings_experimental_summary),
-                            onClick = onNavigateToExperimental
-                        )
-                        ArrowPreference(title = stringResource(R.string.settings_other),
-                            summary = stringResource(R.string.video_tools_summary), onClick = onNavigateToOther)
                     }
                 }
 

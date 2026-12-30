@@ -610,7 +610,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // normalized song fields. Deeper tag fields are enriched in a second pass.
             repository.preloadLibrarySearchSnapshot(currentSongs)
             repository.preloadSongRatings(currentSongs)
-            if (settingsManager.fullTagSearchEnabled.first()) {
+            val hasLocalSongs = currentSongs.any { !it.path.startsWith("http://", true) && !it.path.startsWith("https://", true) }
+            if (hasLocalSongs && settingsManager.fullTagSearchEnabled.first()) {
                 repository.preloadSongTagInfos(currentSongs)
                 repository.preloadLibrarySearchSnapshot(currentSongs, refreshExisting = true)
             }

@@ -104,6 +104,7 @@ fun SettingsWizardScreen(
     onBack: () -> Unit,
     onOpenScanFolders: () -> Unit = {},
     onOpenCoverMedia: () -> Unit = {},
+    onOpenNavidromeConfig: () -> Unit = {},
     onFinish: () -> Unit = onBack,
     mainViewModel: com.ella.music.viewmodel.MainViewModel? = null
 ) {
@@ -111,7 +112,7 @@ fun SettingsWizardScreen(
     val scope = rememberCoroutineScope()
     val settingsManager = remember { SettingsManager.getInstance(context) }
     var step by rememberSaveable { mutableIntStateOf(0) }
-    val lastStep = 4
+    val lastStep = 3
     val playerPageStyle by settingsManager.playerPageStyle.collectCachedAsState(
         "wizardPlayerPageStyle",
         SettingsManager.DEFAULT_PLAYER_PAGE_STYLE
@@ -433,17 +434,6 @@ fun SettingsWizardScreen(
                     SettingsCardGroup {
                         Column {
                             BasicComponent(
-                                title = stringResource(R.string.settings_setup_wizard_permission_media),
-                                summary = stringResource(R.string.settings_setup_wizard_permission_media_summary),
-                                onClick = { requestMediaAccess() },
-                                endActions = {
-                                    Checkbox(
-                                        state = ToggleableState(wizardMediaGranted),
-                                        onClick = { requestMediaAccess() }
-                                    )
-                                }
-                            )
-                            BasicComponent(
                                 title = stringResource(R.string.settings_setup_wizard_permission_notifications),
                                 summary = stringResource(R.string.settings_setup_wizard_permission_notifications_summary),
                                 onClick = { requestNotificationAccess() },
@@ -456,41 +446,22 @@ fun SettingsWizardScreen(
                             )
                         }
                     }
-                    SmallTitle(text = stringResource(R.string.settings_library_scan))
+                    SmallTitle(text = stringResource(R.string.remote_source_navidrome))
                     SettingsCardGroup {
                         Column {
-                            EllaSpinnerPreference(
-                                title = stringResource(R.string.settings_library_source),
-                                summary = stringResource(R.string.settings_library_source_summary),
-                                items = librarySourceOptions.map { DropdownItem(title = it.second) },
-                                selectedIndex = librarySourceOptions.indexOfFirst { it.first == librarySource }.coerceAtLeast(0),
-                                onSelectedIndexChange = { index ->
-                                    librarySourceOptions.getOrNull(index)?.first?.let { source ->
-                                        if (source == SettingsManager.LIBRARY_SOURCE_NETEASE &&
-                                            !com.ella.music.data.netease.NeteaseAccountStore.getInstance(context).account.value.loggedIn) {
-                                            showNeteaseAccount = true
-                                        }
-                                        if (mainViewModel != null) mainViewModel.setLibrarySource(source)
-                                        else scope.launch { settingsManager.setLibrarySource(source) }
-                                    }
-                                }
+                            top.yukonga.miuix.kmp.preference.ArrowPreference(
+                                title = stringResource(
+                                    R.string.remote_server_manage_title,
+                                    stringResource(R.string.remote_source_navidrome)
+                                ),
+                                summary = stringResource(R.string.remote_server_manage_navidrome_summary),
+                                onClick = onOpenNavidromeConfig
                             )
                             SwitchPreference(
                                 title = stringResource(R.string.settings_cold_start_auto_scan),
                                 summary = stringResource(R.string.settings_cold_start_auto_scan_summary),
                                 checked = coldStartAutoScan,
                                 onCheckedChange = { scope.launch { settingsManager.setColdStartAutoScan(it) } }
-                            )
-                            top.yukonga.miuix.kmp.preference.ArrowPreference(
-                                title = stringResource(R.string.settings_scan_folders),
-                                summary = stringResource(R.string.settings_scan_folders_summary),
-                                onClick = onOpenScanFolders
-                            )
-                            SwitchPreference(
-                                title = stringResource(R.string.settings_filter_video_files),
-                                summary = stringResource(R.string.settings_filter_video_files_summary),
-                                checked = filterVideoFiles,
-                                onCheckedChange = { scope.launch { settingsManager.setFilterVideoFiles(it) } }
                             )
                         }
                     }
@@ -559,18 +530,6 @@ fun SettingsWizardScreen(
                                 onCheckedChange = { scope.launch { settingsManager.setAppNowPlayingFlowBackground(it) } }
                             )
                         }
-                    }
-                }
-                3 -> {
-                    SettingsDynamicCoverSection()
-                    SettingsMusicVideoSection()
-                    SettingsArtistCoverSection()
-                    SettingsCardGroup {
-                        top.yukonga.miuix.kmp.preference.ArrowPreference(
-                            title = stringResource(R.string.settings_cover_media),
-                            summary = stringResource(R.string.settings_cover_media_summary),
-                            onClick = onOpenCoverMedia
-                        )
                     }
                 }
                 else -> Unit

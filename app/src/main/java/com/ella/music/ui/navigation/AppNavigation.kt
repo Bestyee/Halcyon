@@ -551,6 +551,7 @@ internal fun AppNavigation(
             Screen.Settings.route -> {
                 val fromDock = pageArguments?.getBoolean("fromDock") == true
                 SettingsScreen(
+                    onNavigateToNavidromeSettings = { navController.navigate(Screen.NavidromeServerSettings.route) },
                     onNavigateToSearchPage = { navController.navigate(it) },
                     onNavigateToSearchAppearancePage = { navController.navigate(Screen.AppearanceSubpage.createRoute(it)) },
                     onNavigateToAbout = { navController.navigate(Screen.About.route) },
@@ -1088,6 +1089,7 @@ internal fun AppNavigation(
                 onBack = { leaveWizard() },
                 onOpenScanFolders = { navController.navigate(Screen.ScanSettings.createRoute()) },
                 onOpenCoverMedia = { navController.navigate(Screen.CoverMediaSettings.createRoute()) },
+                onOpenNavidromeConfig = { navController.navigate(Screen.NavidromeServerSettings.route) },
                 onFinish = { leaveWizard() },
                 mainViewModel = mainViewModel
             )
@@ -1266,7 +1268,12 @@ internal fun AppNavigation(
                     provider = provider,
                     serverId = serverId,
                     onBack = { navController.popBackStack() },
-                    onSaved = { navController.popBackStack() }
+                    onSaved = {
+                        navController.popBackStack()
+                        if (provider == RemoteMusicProvider.Navidrome) {
+                            mainViewModel.scanMusic()
+                        }
+                    }
                 )
             }
         }

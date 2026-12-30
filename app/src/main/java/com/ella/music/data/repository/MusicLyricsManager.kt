@@ -51,6 +51,31 @@ internal class MusicLyricsManager(
             lyricsCache.remove(cacheKey)
         }
 
+        // Navidrome / OpenSubsonic: prefer the server's structured lyrics API (supports
+        // enhanced=true word-level cueLine + translation layers) directly without downloading
+        // 512 KB HTTP audio headers.
+        if (
+            safeMode == SettingsManager.LYRIC_SOURCE_AUTO &&
+            (song.onlineSource == RemoteMusicProvider.Navidrome.id ||
+                song.onlineSource == RemoteMusicProvider.OpenSubsonic.id) &&
+            song.onlineId.isNotBlank()
+        ) {
+            val config = if (song.onlineSource == RemoteMusicProvider.OpenSubsonic.id) {
+                settingsManager.openSubsonicConfig.first()
+            } else {
+                settingsManager.navidromeConfig.first()
+            }
+            if (config.isConfigured) {
+                runCatching { NavidromeService(context).getServerStructuredLyrics(config, song) }
+                    .getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { serverLyrics ->
+                        lyricsCache[cacheKey] = serverLyrics
+                        return@withContext serverLyrics
+                    }
+            }
+        }
+
         val effectivePath = song.effectiveLocalPathForMetadataBlocking(settingsManager, httpClient, remoteAudioCacheDir, remoteMetadataHeaderCacheDir)
         val orderedSources = orderedLyricSourceIds(sourcePriority, safeMode).let { ids ->
             if (safeMode == SettingsManager.LYRIC_SOURCE_AUTO &&

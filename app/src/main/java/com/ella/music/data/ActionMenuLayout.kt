@@ -98,39 +98,34 @@ object ActionMenuIds {
         SONG_INFO_CUSTOM to SONG_INFO_LANGUAGE
     )
 
-    /** Actions that need a local audio file; hidden for NetEase streams ([Song.isNeteaseStream]). */
+    /** Actions that need a local audio file; hidden for remote/Navidrome streams. */
     val localFileOnlyActions = setOf(
-        ONLINE_LYRICS, DYNAMIC_COVER, LYRIC_TIMING, EDIT_TAGS, RATING, SPECTRUM
+        ONLINE_LYRICS, DYNAMIC_COVER, LYRIC_TIMING, EDIT_TAGS, RATING, SPECTRUM, AUDIO_TOOLS, SHARE, DELETE
     )
 
     /** Whether [id] can act on [song]; a null song keeps every action (nothing to gate on). */
     fun isAvailableFor(id: String, song: Song?): Boolean =
-        song == null || id !in localFileOnlyActions || !song.isNeteaseStream()
+        song == null || id !in localFileOnlyActions || (!song.isNeteaseStream() && !song.path.isHttpAudioSource())
 
     val playerShortcutDefaults = listOf(
-        SPEED, EQUALIZER, TIMER, ADD_TO_PLAYLIST, PLAY_NEXT
+        SPEED, TIMER, ADD_TO_PLAYLIST, PLAY_NEXT, LYRIC_OFFSET
     )
 
     val playerShortcutCatalog = listOf(
-        SPEED, EQUALIZER, TIMER, ADD_TO_PLAYLIST, PLAY_NEXT,
-        ADD_TO_QUEUE, SHARE, AI, INFO, AUDIO_OUTPUT, CASTING,
-        AB_REPEAT, LANDSCAPE, LYRICS_DISPLAY, MINI_LYRICS_STYLE, SPECTRUM, RATING,
-        DYNAMIC_COVER, VISUALIZER, EDIT_TAGS, LYRIC_TIMING,
-        ONLINE_LYRICS, LYRIC_OFFSET, KEEP_SCREEN_ON, DOWNLOAD, VIEW_MV, DELETE, LYRIC_SHARE, POSTER_WALL,
-        LYRIC_THEATER
+        SPEED, TIMER, ADD_TO_PLAYLIST, PLAY_NEXT,
+        ADD_TO_QUEUE, INFO, AUDIO_OUTPUT,
+        AB_REPEAT, LANDSCAPE, LYRICS_DISPLAY, MINI_LYRICS_STYLE,
+        VISUALIZER, LYRIC_OFFSET, KEEP_SCREEN_ON
     )
 
     val listDefaults = listOf(
-        ADD_TO_PLAYLIST, ADD_TO_QUEUE, PLAY_NEXT, SHARE, SPECTRUM, AI, INFO, SONG_WIKI, RATING,
-        SONG_AUDIO, EDIT_TAGS, LYRIC_TIMING, AUDIO_TOOLS, REMOVE_FROM_PLAYLIST,
-        REMOVE_FROM_RECENT_PLAYBACK, DOWNLOAD, DOWNLOAD_MV, DELETE, SONG_COMMENTS, VIEW_MV, MV_COMMENTS
+        ADD_TO_PLAYLIST, ADD_TO_QUEUE, PLAY_NEXT, INFO,
+        REMOVE_FROM_PLAYLIST, REMOVE_FROM_RECENT_PLAYBACK
     )
 
     val playerDefaults = listOf(
-        ADD_TO_QUEUE, SHARE, AI, INFO, SONG_WIKI, AUDIO_OUTPUT, CASTING, AB_REPEAT, REMOTE_QUALITY, LANDSCAPE,
-        LYRICS_DISPLAY, MINI_LYRICS_STYLE, SPECTRUM, RATING, SONG_AUDIO, DYNAMIC_COVER, VISUALIZER, EDIT_TAGS,
-        LYRIC_TIMING, ONLINE_LYRICS, LYRIC_OFFSET, KEEP_SCREEN_ON, DOWNLOAD, DOWNLOAD_MV, VIEW_MV, DELETE,
-        LYRIC_SHARE, SONG_COMMENTS, MV_COMMENTS, POSTER_WALL, LYRIC_THEATER
+        ADD_TO_QUEUE, INFO, AUDIO_OUTPUT, AB_REPEAT, LANDSCAPE,
+        LYRICS_DISPLAY, MINI_LYRICS_STYLE, VISUALIZER, LYRIC_OFFSET, KEEP_SCREEN_ON
     )
 
     /** The settings editor and the rendered menu must normalize against the same actions. */

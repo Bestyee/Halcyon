@@ -1318,18 +1318,7 @@ class SettingsManager(private val context: Context) :
         const val LIBRARY_SOURCE_FTP = "ftp"
         const val LIBRARY_SOURCE_SFTP = "sftp"
 
-        fun normalizeLibrarySource(source: String): String = when {
-            source == LIBRARY_SOURCE_NETEASE -> LIBRARY_SOURCE_NETEASE
-            source == LIBRARY_SOURCE_NAVIDROME -> LIBRARY_SOURCE_NAVIDROME
-            source == LIBRARY_SOURCE_OPENSUBSONIC -> LIBRARY_SOURCE_OPENSUBSONIC
-            source == LIBRARY_SOURCE_EMBY -> LIBRARY_SOURCE_EMBY
-            source == LIBRARY_SOURCE_WEBDAV -> LIBRARY_SOURCE_WEBDAV
-            source == LIBRARY_SOURCE_SMB -> LIBRARY_SOURCE_SMB
-            source == LIBRARY_SOURCE_FTP -> LIBRARY_SOURCE_FTP
-            source == LIBRARY_SOURCE_SFTP -> LIBRARY_SOURCE_SFTP
-            com.ella.music.data.sourceplugin.isSourcePluginKey(source) -> source
-            else -> LIBRARY_SOURCE_LOCAL
-        }
+        fun normalizeLibrarySource(source: String): String = LIBRARY_SOURCE_NAVIDROME
 
         const val APP_LANGUAGE_ZH_CN = "zh-CN"
         const val APP_LANGUAGE_ZH_TW = "zh-TW"
@@ -1455,7 +1444,7 @@ class SettingsManager(private val context: Context) :
                 .distinct()
                 .take(2)
         }
-        val SEARCH_ALL_CATEGORY_TYPES = setOf("folder", "folder_playlist", "composer", "arranger", "lyricist", "producer", "genre", "year")
+        val SEARCH_ALL_CATEGORY_TYPES = setOf("genre", "year")
         val SEARCH_ALL_SONG_MATCH_TYPES = linkedSetOf(
             "title", "artist", "album", "file_name", "translated_name", "alias", "comment", "tag",
             "lyricist", "composer", "arranger", "producer", "album_artist", "genre", "year", "lyrics"
@@ -1539,13 +1528,13 @@ class SettingsManager(private val context: Context) :
         @StringRes
         val DEFAULT_SHORTCUT_FOLDER_LABEL_RES = R.string.settings_shortcut_folder
 
-        const val DEFAULT_HOME_SECTION_ORDER = "library,online,recent"
-        const val DEFAULT_HOME_TOP_BAR_ACTION_ORDER = "shuffle,analytics,ai,settings"
+        const val DEFAULT_HOME_SECTION_ORDER = "library,recent"
+        const val DEFAULT_HOME_TOP_BAR_ACTION_ORDER = "shuffle,analytics,settings"
         const val DEFAULT_RANDOM_SORT_SEED = 0
         const val HOME_RECENT_SECTION_MODE_PLAYED = 0
         const val HOME_RECENT_SECTION_MODE_ADDED = 1
-        const val DEFAULT_HOME_LIBRARY_TILE_ORDER = "artist,album,recent_playback,poster_wall,folder,folder_tree,folder_playlist,playlist,genre,year,composer,arranger,lyricist,producer"
-        const val DEFAULT_HOME_ONLINE_TILE_ORDER = "lx,musicfree"
+        const val DEFAULT_HOME_LIBRARY_TILE_ORDER = "artist,album,recent_playback,playlist,genre,year"
+        const val DEFAULT_HOME_ONLINE_TILE_ORDER = ""
         const val LEGACY_DEFAULT_ARTIST_SEPARATORS = "/\nfeat.\n&\n,"
         const val DEFAULT_ARTIST_SEPARATORS = "/\nfeat.\n&\n,\n、"
         const val DEFAULT_GENRE_SEPARATORS = ";"
@@ -1568,21 +1557,12 @@ class SettingsManager(private val context: Context) :
             BOTTOM_DOCK_ITEM_LIBRARY,
             BOTTOM_DOCK_ITEM_SEARCH,
             BOTTOM_DOCK_ITEM_PLAYLISTS,
-            BOTTOM_DOCK_ITEM_FOLDER,
-            BOTTOM_DOCK_ITEM_FOLDER_TREE,
-            BOTTOM_DOCK_ITEM_FOLDER_PLAYLISTS,
             BOTTOM_DOCK_ITEM_ARTIST,
             BOTTOM_DOCK_ITEM_ALBUM,
-            BOTTOM_DOCK_ITEM_SCAN_SETTINGS,
             BOTTOM_DOCK_ITEM_SETTINGS,
             BOTTOM_DOCK_ITEM_YEAR,
             BOTTOM_DOCK_ITEM_GENRE,
-            BOTTOM_DOCK_ITEM_COMPOSER,
-            BOTTOM_DOCK_ITEM_ARRANGER,
-            BOTTOM_DOCK_ITEM_LYRICIST,
-            BOTTOM_DOCK_ITEM_PRODUCER,
-            BOTTOM_DOCK_ITEM_ANALYTICS,
-            BOTTOM_DOCK_ITEM_LIBRARY_ANALYSIS
+            BOTTOM_DOCK_ITEM_ANALYTICS
         )
 
         fun normalizeLyricSourcePriority(value: String): String {

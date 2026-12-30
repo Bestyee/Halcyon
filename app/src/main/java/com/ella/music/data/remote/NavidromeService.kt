@@ -5,7 +5,11 @@ import com.ella.music.R
 import com.ella.music.data.AppNetworkLoggingInterceptor
 import com.ella.music.data.allowUserConfiguredCleartext
 import com.ella.music.data.requireRemoteServerUrl
+import com.ella.music.data.model.LyricLine
+import com.ella.music.data.model.LyricWord
 import com.ella.music.data.model.Song
+import com.ella.music.data.model.shiftedBy
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -142,6 +146,17 @@ class NavidromeService(private val context: Context) {
                     mapOf("id" to songId, "submission" to submission.toString(), "time" to System.currentTimeMillis().toString())
                 )
             }
+        }
+
+    suspend fun getServerStructuredLyrics(config: RemoteMusicSourceConfig, song: Song): List<LyricLine>? =
+        withContext(Dispatchers.IO) {
+            if (song.onlineId.isBlank()) return@withContext null
+            val enhancedRoot = runCatching {
+                request(config, "getLyricsBySongId", mapOf("id" to song.onlineId, "enhanced" to "true"))
+            }.getOrNull() ?: runCatching {
+                request(config, "getLyricsBySongId", mapOf("id" to song.onlineId))
+            }.getOrNull()
+            enhancedRoot?.let(::parseSubsonicStructuredLyrics)?.takeIf { it.isNotEmpty() }
         }
 
     suspend fun getServerLyrics(config: RemoteMusicSourceConfig, song: Song): String? =
@@ -545,3 +560,271 @@ private data class NavidromeSongPage(
     val songs: List<RemoteOnlineSong>,
     val rawCount: Int
 )
+
+private data class ParsedSubsonicLine(
+    val index: Int,
+    val timeMs: Long,
+    val text: String,
+    val words: List<LyricWord> = emptyList(),
+    val endMs: Long? = null,
+    val agent: String? = null,
+    val agentName: String? = null,
+    val isBackground: Boolean = false
+)
+
+/**
+ * Parses OpenSubsonic `getLyricsBySongId` (both v1 `line` and v2 `enhanced=true` `cueLine`
+ * + multi-kind `translation` / `transliteration` layers) directly into [LyricLine] models.
+ */
+internal fun parseSubsonicStructuredLyrics(root: JSONObject): List<LyricLine>? {
+    val list = root.optJSONObject("subsonic-response")
+        ?.optJSONObject("lyricsList")
+        ?.optJSONArray("structuredLyrics") ?: return null
+    if (list.length() == 0) return null
+
+    val entries = List(list.length()) { list.optJSONObject(it) }.filterNotNull()
+    val mainCandidates = entries.filter { entry ->
+        val kind = entry.optString("kind").trim().lowercase()
+        kind.isEmpty() || kind == "main"
+    }.ifEmpty { entries }
+    val primary = mainCandidates.maxByOrNull { entry ->
+        var score = 0
+        if (entry.optBoolean("synced", false)) score += 10
+        if ((entry.optJSONArray("cueLine")?.length() ?: 0) > 0) score += 20
+        if ((entry.optJSONArray("line")?.length() ?: 0) > 0) score += 5
+        score
+    } ?: return null
+
+    val mainLines = parsePrimaryStructuredLyric(primary)
+    if (mainLines.isEmpty()) return null
+
+    val translations = entries.firstOrNull { entry ->
+        entry.optString("kind").trim().lowercase() == "translation"
+    }?.let(::parseCompanionLines).orEmpty()
+
+    val transliterations = entries.firstOrNull { entry ->
+        val kind = entry.optString("kind").trim().lowercase()
+        kind == "transliteration" || kind == "romanization" || kind == "pronunciation"
+    }?.let(::parseCompanionLines).orEmpty()
+
+    var merged = mainLines
+    if (translations.isNotEmpty()) {
+        merged = mergeCompanionLayer(merged, translations) { line, companion ->
+            line.copy(translation = companion.text)
+        }
+    }
+    if (transliterations.isNotEmpty()) {
+        merged = mergeCompanionLayer(merged, transliterations) { line, companion ->
+            line.copy(pronunciation = companion.text)
+        }
+    }
+    val offset = if (primary.has("offset") && !primary.isNull("offset")) primary.optLong("offset", 0L) else 0L
+    return merged.sortedBy { it.timeMs }.let { if (offset != 0L) it.shiftedBy(-offset) else it }
+}
+
+private fun parsePrimaryStructuredLyric(entry: JSONObject): List<LyricLine> {
+    val synced = entry.optBoolean("synced", false)
+    val agentsJson = entry.optJSONArray("agents")
+    val agentRoles = mutableMapOf<String, String>()
+    val agentNames = mutableMapOf<String, String>()
+    val vocalAgentSlot = mutableMapOf<String, String>()
+    var nextVocalIndex = 1
+    if (agentsJson != null) {
+        for (i in 0 until agentsJson.length()) {
+            val obj = agentsJson.optJSONObject(i) ?: continue
+            val id = obj.optString("id").trim()
+            if (id.isEmpty()) continue
+            val role = obj.optString("role").trim().lowercase()
+            val name = obj.optString("name").trim()
+            agentRoles[id] = role
+            if (name.isNotEmpty()) agentNames[id] = name
+            if (role != "background" && id !in vocalAgentSlot) {
+                vocalAgentSlot[id] = "v$nextVocalIndex"
+                nextVocalIndex++
+            }
+        }
+    }
+
+    val cueLinesJson = entry.optJSONArray("cueLine")
+    val rawLinesJson = entry.optJSONArray("line")
+    val parsedCueLines = mutableListOf<ParsedSubsonicLine>()
+    if (cueLinesJson != null && cueLinesJson.length() > 0) {
+        for (i in 0 until cueLinesJson.length()) {
+            val obj = cueLinesJson.optJSONObject(i) ?: continue
+            val lineIndex = obj.optInt("index", i)
+            val agentId = obj.optString("agentId").trim()
+            val isBg = agentRoles[agentId] == "background" || agentId.equals("bg", ignoreCase = true)
+            val lineEnd = if (obj.has("end") && !obj.isNull("end")) obj.optLong("end") else null
+            val cuesJson = obj.optJSONArray("cue")
+            val words = mutableListOf<LyricWord>()
+            if (cuesJson != null && cuesJson.length() > 0) {
+                val cueObjs = List(cuesJson.length()) { cuesJson.optJSONObject(it) }.filterNotNull()
+                cueObjs.forEachIndexed { cueIdx, cueObj ->
+                    val wordText = cueObj.optString("value")
+                    if (wordText.isEmpty()) return@forEachIndexed
+                    val startMs = cueObj.optLong("start", 0L).coerceAtLeast(0L)
+                    val explicitEnd = if (cueObj.has("end") && !cueObj.isNull("end")) cueObj.optLong("end") else null
+                    val nextStart = cueObjs.getOrNull(cueIdx + 1)?.optLong("start")
+                    val endMs = (explicitEnd ?: nextStart ?: lineEnd ?: (startMs + 300L)).coerceAtLeast(startMs + 1L)
+                    words += LyricWord(text = wordText, startMs = startMs, endMs = endMs)
+                }
+            }
+            val text = obj.optString("value").ifBlank { words.joinToString("") { it.text } }.trim()
+            if (text.isEmpty() && words.isEmpty()) continue
+            val lineStart = if (obj.has("start") && !obj.isNull("start")) {
+                obj.optLong("start").coerceAtLeast(0L)
+            } else {
+                words.firstOrNull()?.startMs ?: 0L
+            }
+            val resolvedEnd = lineEnd ?: words.lastOrNull()?.endMs
+            val normalizedAgent = when {
+                isBg -> null
+                agentId.isEmpty() -> null
+                vocalAgentSlot.size > 1 -> vocalAgentSlot[agentId] ?: agentId
+                else -> null
+            }
+            parsedCueLines += ParsedSubsonicLine(
+                index = lineIndex,
+                timeMs = lineStart,
+                text = text,
+                words = words,
+                endMs = resolvedEnd,
+                agent = normalizedAgent,
+                agentName = agentNames[agentId],
+                isBackground = isBg
+            )
+        }
+    }
+
+    if (parsedCueLines.isNotEmpty()) {
+        val result = mutableListOf<LyricLine>()
+        val coveredIndices = mutableSetOf<Int>()
+        parsedCueLines.groupBy { it.index }.toSortedMap().forEach { (idx, group) ->
+            coveredIndices += idx
+            val primaries = group.filterNot { it.isBackground }
+            val backgrounds = group.filter { it.isBackground }
+            if (primaries.isEmpty()) {
+                backgrounds.forEach { bg ->
+                    result += LyricLine(
+                        timeMs = bg.timeMs,
+                        text = "",
+                        backgroundText = bg.text,
+                        backgroundWords = bg.words,
+                        backgroundStartMs = bg.timeMs,
+                        backgroundEndMs = bg.endMs,
+                        endMs = bg.endMs,
+                        hasExplicitWordTiming = bg.words.size > 1
+                    )
+                }
+            } else {
+                primaries.forEachIndexed { pos, primaryLine ->
+                    val attachedBg = if (pos == 0) backgrounds.firstOrNull() else null
+                    result += LyricLine(
+                        timeMs = primaryLine.timeMs,
+                        text = primaryLine.text,
+                        words = primaryLine.words,
+                        agent = primaryLine.agent,
+                        agentName = primaryLine.agentName,
+                        backgroundText = attachedBg?.text,
+                        backgroundWords = attachedBg?.words.orEmpty(),
+                        backgroundStartMs = attachedBg?.timeMs,
+                        backgroundEndMs = attachedBg?.endMs,
+                        endMs = primaryLine.endMs,
+                        hasExplicitWordTiming = primaryLine.words.size > 1
+                    )
+                }
+                backgrounds.drop(1).forEach { bg ->
+                    result += LyricLine(
+                        timeMs = bg.timeMs,
+                        text = "",
+                        backgroundText = bg.text,
+                        backgroundWords = bg.words,
+                        backgroundStartMs = bg.timeMs,
+                        backgroundEndMs = bg.endMs,
+                        endMs = bg.endMs,
+                        hasExplicitWordTiming = bg.words.size > 1
+                    )
+                }
+            }
+        }
+        // Include any line-level entries whose index had no cueLine (e.g., mixed songs).
+        if (rawLinesJson != null) {
+            for (i in 0 until rawLinesJson.length()) {
+                if (i in coveredIndices) continue
+                val lineObj = rawLinesJson.optJSONObject(i) ?: continue
+                val value = lineObj.optString("value").trim()
+                if (value.isEmpty()) continue
+                val startMs = if (synced || lineObj.has("start")) lineObj.optLong("start", 0L).coerceAtLeast(0L) else i * 3_000L
+                result += LyricLine(timeMs = startMs, text = value, words = emptyList(), hasExplicitWordTiming = false)
+            }
+        }
+        return result.sortedBy { it.timeMs }
+    }
+
+    if (rawLinesJson == null || rawLinesJson.length() == 0) return emptyList()
+    val plainLines = mutableListOf<LyricLine>()
+    for (i in 0 until rawLinesJson.length()) {
+        val lineObj = rawLinesJson.optJSONObject(i) ?: continue
+        val value = lineObj.optString("value").trim()
+        if (value.isEmpty()) continue
+        val startMs = if (synced || (lineObj.has("start") && !lineObj.isNull("start"))) {
+            lineObj.optLong("start", 0L).coerceAtLeast(0L)
+        } else {
+            plainLines.size * 3_000L
+        }
+        plainLines += LyricLine(
+            timeMs = startMs,
+            text = value,
+            words = emptyList(),
+            hasExplicitWordTiming = false
+        )
+    }
+    return plainLines
+}
+
+private fun parseCompanionLines(entry: JSONObject): List<LyricLine> {
+    val linesJson = entry.optJSONArray("line") ?: return emptyList()
+    val synced = entry.optBoolean("synced", false)
+    return buildList {
+        for (i in 0 until linesJson.length()) {
+            val obj = linesJson.optJSONObject(i) ?: continue
+            val value = obj.optString("value").trim()
+            if (value.isEmpty()) continue
+            val startMs = if (synced || (obj.has("start") && !obj.isNull("start"))) {
+                obj.optLong("start", 0L).coerceAtLeast(0L)
+            } else {
+                i * 3_000L
+            }
+            add(LyricLine(timeMs = startMs, text = value))
+        }
+    }
+}
+
+private fun mergeCompanionLayer(
+    mainLines: List<LyricLine>,
+    companions: List<LyricLine>,
+    attach: (LyricLine, LyricLine) -> LyricLine
+): List<LyricLine> {
+    val usedCompanionIndices = mutableSetOf<Int>()
+    return mainLines.mapIndexed { idx, line ->
+        var bestIdx = -1
+        var bestDiff = 151L
+        companions.forEachIndexed { cIdx, comp ->
+            if (cIdx in usedCompanionIndices) return@forEachIndexed
+            val diff = abs(comp.timeMs - line.timeMs)
+            if (diff < bestDiff) {
+                bestDiff = diff
+                bestIdx = cIdx
+            }
+        }
+        if (bestIdx >= 0) {
+            usedCompanionIndices += bestIdx
+            attach(line, companions[bestIdx])
+        } else if (mainLines.size == companions.size && idx !in usedCompanionIndices) {
+            usedCompanionIndices += idx
+            attach(line, companions[idx])
+        } else {
+            line
+        }
+    }
+}
