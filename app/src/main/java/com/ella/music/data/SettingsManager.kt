@@ -1361,7 +1361,7 @@ class SettingsManager(private val context: Context) :
         const val BOTTOM_DOCK_ITEM_LIBRARY_ANALYSIS = "library_analysis"
         const val MAX_BOTTOM_DOCK_ITEMS = 4
         const val MAX_BOTTOM_DOCK_ITEMS_WITH_SEARCH = 5
-        const val DEFAULT_BOTTOM_DOCK_ITEMS = "$BOTTOM_DOCK_ITEM_HOME,$BOTTOM_DOCK_ITEM_LIBRARY,$BOTTOM_DOCK_ITEM_SETTINGS,$BOTTOM_DOCK_ITEM_PLAYLISTS,$BOTTOM_DOCK_ITEM_SEARCH"
+        const val DEFAULT_BOTTOM_DOCK_ITEMS = "$BOTTOM_DOCK_ITEM_HOME,$BOTTOM_DOCK_ITEM_LIBRARY,$BOTTOM_DOCK_ITEM_PLAYLISTS,$BOTTOM_DOCK_ITEM_SEARCH"
         const val DEFAULT_BOTTOM_DOCK_STARTUP_ITEM = BOTTOM_DOCK_ITEM_HOME
         const val BOTTOM_BAR_CORNER_RADIUS_MIN_DP = 0
         const val BOTTOM_BAR_CORNER_RADIUS_MAX_DP = 32
@@ -1538,7 +1538,7 @@ class SettingsManager(private val context: Context) :
         const val DEFAULT_RANDOM_SORT_SEED = 0
         const val HOME_RECENT_SECTION_MODE_PLAYED = 0
         const val HOME_RECENT_SECTION_MODE_ADDED = 1
-        const val DEFAULT_HOME_LIBRARY_TILE_ORDER = "artist,album,recent_playback,playlist,genre,year"
+        const val DEFAULT_HOME_LIBRARY_TILE_ORDER = "artist,album,recent_playback,playlist,downloads,genre,year"
         const val DEFAULT_HOME_ONLINE_TILE_ORDER = ""
         const val LEGACY_DEFAULT_ARTIST_SEPARATORS = "/\nfeat.\n&\n,"
         const val DEFAULT_ARTIST_SEPARATORS = "/\nfeat.\n&\n,\n、"

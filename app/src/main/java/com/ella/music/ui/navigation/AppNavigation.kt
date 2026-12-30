@@ -35,6 +35,7 @@ import com.ella.music.ui.artist.ArtistListScreen
 import com.ella.music.ui.artist.ArtistScreen
 import com.ella.music.ui.category.MetadataCategoryDetailScreen
 import com.ella.music.ui.category.MetadataCategoryScreen
+import com.ella.music.ui.downloads.DownloadsScreen
 import com.ella.music.ui.home.HomeScreen
 import com.ella.music.ui.home.LibraryScreen
 import com.ella.music.ui.online.RemoteServerSettingsScreen
@@ -235,6 +236,7 @@ sealed class Screen(val route: String) {
         fun createRoute(type: String = "collection"): String =
             "$baseRoute?type=${java.net.URLEncoder.encode(type, "UTF-8")}"
     }
+    data object Downloads : Screen("downloads")
     data object About : Screen("about")
     data object Update : Screen("update")
     data object Player : Screen("player")
@@ -337,6 +339,7 @@ internal fun AppNavigation(
                     onNavigateToWebDav = { navController.navigate(Screen.WebDavLibrary.route) },
                     onNavigateToAnalytics = { navController.navigate(Screen.Analytics.route) },
                     onNavigateToRecentPlayback = { navController.navigate(Screen.RecentPlayback.createRoute()) },
+                    onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
                     onNavigateToPosterWall = { navController.navigate(Screen.PosterWall.route) },
                     onNavigateToAiChat = { navController.navigate(Screen.AiChat.route) },
                     onNavigateToMetadataCategory = { type -> navigateRestorableTopLevel(Screen.MetadataCategory.createRoute(type)) },
@@ -817,6 +820,15 @@ internal fun AppNavigation(
                 onMetadataCategoryClick = { type, name ->
                     navController.navigate(Screen.MetadataCategoryDetail.createRoute(type, name))
                 },
+                onNavigateToPlayer = onNavigateToPlayer
+            )
+        }
+
+        navigationPage(Screen.Downloads.route) {
+            DownloadsScreen(
+                mainViewModel = mainViewModel,
+                playerViewModel = playerViewModel,
+                onBack = { navController.popBackStack() },
                 onNavigateToPlayer = onNavigateToPlayer
             )
         }

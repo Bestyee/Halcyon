@@ -24,7 +24,6 @@ internal fun SettingsMiniLyricsControls(highlightKey: String? = null) {
     val miniPlayerRightButton by settingsManager.miniPlayerRightButton.collectAsStateSeeded(initial = 0)
     val miniPlayerLyricsEnabled by settingsManager.miniPlayerLyricsEnabled.collectAsStateSeeded(initial = true)
     val miniPlayerSwipeToOpenPlayer by settingsManager.miniPlayerSwipeToOpenPlayer.collectAsStateSeeded(initial = true)
-    val lyricSourcePriority by settingsManager.lyricSourcePriority.collectAsStateSeeded(initial = SettingsManager.DEFAULT_LYRIC_SOURCE_PRIORITY)
 
     val statusLyricSecondaryLabels = listOf(
         stringResource(R.string.settings_status_secondary_off),
@@ -117,32 +116,4 @@ internal fun SettingsMiniLyricsControls(highlightKey: String? = null) {
         } // search-anchor:end
 
     }
-
-    LyricSourcePriorityBlock(
-        items = listOf(
-            LyricSourcePreferenceItem(
-                id = SettingsManager.LYRIC_SOURCE_EMBEDDED_TTML,
-                title = stringResource(R.string.settings_lyric_source_embedded_ttml),
-                summary = stringResource(R.string.settings_lyric_source_embedded_ttml_summary)
-            ),
-            LyricSourcePreferenceItem(
-                id = SettingsManager.LYRIC_SOURCE_EMBEDDED_PLAIN,
-                title = stringResource(R.string.settings_lyric_source_embedded_plain),
-                summary = stringResource(R.string.settings_lyric_source_embedded_plain_summary)
-            ),
-            LyricSourcePreferenceItem(
-                id = SettingsManager.LYRIC_SOURCE_EXTERNAL_TTML,
-                title = stringResource(R.string.settings_lyric_source_external_ttml),
-                summary = stringResource(R.string.settings_lyric_source_external_ttml_summary)
-            ),
-            LyricSourcePreferenceItem(
-                id = SettingsManager.LYRIC_SOURCE_EXTERNAL_PLAIN,
-                title = stringResource(R.string.settings_lyric_source_external_plain),
-                summary = stringResource(R.string.settings_lyric_source_external_plain_summary)
-            )
-        ).orderedByLyricPriority(lyricSourcePriority),
-        onOrderChange = { priority ->
-            scope.launch { settingsManager.setLyricSourcePriority(priority) }
-        }
-    )
 }

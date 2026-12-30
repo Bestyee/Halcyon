@@ -7,10 +7,10 @@ import org.junit.Test
 
 class HomeTileMigrationTest {
     @Test fun migrationKeepsVisibleOrderAndSeparatesGroups() {
-        val order = "folder,album,artist,recent_playback,playlist,genre"
+        val order = "artist,album,recent_playback,playlist,downloads,genre,year"
         val shortcuts = migratedHomeItems(order, "album", true).split(',')
         val features = migratedHomeItems(order, "album", false).split(',')
-        assertEquals(listOf("folder", "artist", "recent_playback", "playlist"), shortcuts)
+        assertEquals(listOf("artist", "recent_playback", "playlist", "downloads"), shortcuts)
         assertEquals("genre", features.first())
         assertTrue(shortcuts.intersect(features.toSet()).isEmpty())
         assertFalse("album" in features)

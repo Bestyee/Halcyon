@@ -27,6 +27,11 @@ internal fun downloadLibrarySongs(
         context.toast(R.string.library_cache_nothing)
         return
     }
-    context.toast(context.getString(R.string.library_cache_started, cacheable.size))
-    cacheRemoteSongs(cacheable)
+    val pending = cacheable.filterNot(RemoteAudioCache::isDownloaded)
+    if (pending.isEmpty()) {
+        context.toast(R.string.downloads_all_downloaded)
+        return
+    }
+    context.toast(context.getString(R.string.library_cache_started, pending.size))
+    cacheRemoteSongs(pending)
 }

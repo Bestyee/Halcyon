@@ -260,6 +260,8 @@ internal fun LibraryScreen(
         if (p.active || p.total <= 0) return@LaunchedEffect
         if (p.cancelled) {
             context.toast(R.string.library_cache_cancelled)
+        } else if (p.failed == 0 && p.completed > 0) {
+            context.toast(context.getString(R.string.library_download_done_success, p.completed))
         } else if (p.completed > 0 || p.failed > 0) {
             context.toast(context.getString(R.string.library_cache_done, p.completed, p.failed))
         }

@@ -59,6 +59,9 @@ object RemoteAudioCache {
     private val _progress = MutableStateFlow(Progress())
     val progress: StateFlow<Progress> = _progress.asStateFlow()
 
+    private val _revision = MutableStateFlow(0L)
+    val revision: StateFlow<Long> = _revision.asStateFlow()
+
     private var runningJob: Job? = null
     private val quotaLock = Any()
     private var reservedCacheBytes = 0L
@@ -72,10 +75,56 @@ object RemoteAudioCache {
         appContext = app
         cacheDir = File(app.cacheDir, DIR_NAME).also { dir ->
             dir.mkdirs()
-            val expiration = System.currentTimeMillis() - CACHE_MAX_AGE_MS
-            dir.listFiles().orEmpty().filter { it.isFile && it.lastModified() < expiration }.forEach(File::delete)
+            // Clean up any interrupted partial files from an unexpected process kill.
+            dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".partial") }.forEach(File::delete)
         }
         webDavAudioDir = File(app.cacheDir, "webdav_audio")
+        _revision.value += 1L
+    }
+
+    internal fun initForTesting(dir: File) {
+        dir.mkdirs()
+        cacheDir = dir
+        webDavAudioDir = null
+        _revision.value += 1L
+    }
+
+    fun isDownloaded(song: Song): Boolean = localFileIfCached(song) != null
+
+    fun downloadedBytesFor(song: Song): Long = localFileIfCached(song)?.length() ?: 0L
+
+    fun downloadedSongsFrom(librarySongs: List<Song>): List<Song> {
+        return librarySongs.mapNotNull { song ->
+            localFileIfCached(song)?.let { file -> song to file.lastModified() }
+        }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
+
+    fun totalDownloadedBytes(songs: List<Song>): Long =
+        songs.sumOf { downloadedBytesFor(it) }
+
+    fun deleteDownloadedSong(song: Song): Boolean {
+        val file = localFileIfCached(song) ?: return false
+        val deleted = runCatching { file.delete() }.getOrDefault(false)
+        if (deleted) {
+            _revision.value += 1L
+        }
+        return deleted
+    }
+
+    fun deleteDownloadedSongs(songs: List<Song>): Int {
+        var removed = 0
+        songs.forEach { song ->
+            val file = localFileIfCached(song)
+            if (file != null && runCatching { file.delete() }.getOrDefault(false)) {
+                removed++
+            }
+        }
+        if (removed > 0) {
+            _revision.value += 1L
+        }
+        return removed
     }
 
     fun isCacheableRemoteSong(song: Song): Boolean {
@@ -113,6 +162,7 @@ object RemoteAudioCache {
     fun clearAll() {
         runCatching { cacheDir?.deleteRecursively() }
         cacheDir?.mkdirs()
+        _revision.value += 1L
     }
 
     fun cancel() {
@@ -184,9 +234,7 @@ object RemoteAudioCache {
 
     private suspend fun downloadOne(song: Song): Boolean {
         val target = cacheFileFor(song) ?: return false
-        if (target.exists() && target.length() > 0L &&
-            (song.fileSize <= 0L || target.length() == song.fileSize)
-        ) {
+        if (target.exists() && target.length() > 0L) {
             return true
         }
         val tmp = File(target.parentFile, "${target.name}.partial")
@@ -221,6 +269,7 @@ object RemoteAudioCache {
                 tmp.copyTo(target, overwrite = true)
                 tmp.delete()
             }
+            _revision.value += 1L
             true
         } catch (error: Throwable) {
             if (error is kotlinx.coroutines.CancellationException) { tmp.delete(); throw error }

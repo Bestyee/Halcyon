@@ -92,6 +92,7 @@ fun HomeScreen(
     onNavigateToWebDav: () -> Unit,
     onNavigateToAnalytics: () -> Unit,
     onNavigateToRecentPlayback: () -> Unit = {},
+    onNavigateToDownloads: () -> Unit = {},
     onNavigateToPosterWall: () -> Unit = {},
     onNavigateToAiChat: () -> Unit = {},
     onNavigateToMetadataCategory: (String) -> Unit,
@@ -102,6 +103,16 @@ fun HomeScreen(
     val albums by mainViewModel.albums.collectAsState()
     val playlists by mainViewModel.playlists.collectAsState()
     val playbackHistory by mainViewModel.recentPlaybackHistory.collectAsState()
+    val downloadedRevision by mainViewModel.downloadedRevision.collectAsState()
+    val downloadedCount by androidx.compose.runtime.produceState(
+        initialValue = 0,
+        songs,
+        downloadedRevision
+    ) {
+        value = withContext(Dispatchers.IO) {
+            com.ella.music.data.repository.RemoteAudioCache.downloadedSongsFrom(songs).size
+        }
+    }
     com.ella.music.ui.components.RememberPlaybackSourceScreen(CategoryResumeKeys.DASHBOARD)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -344,24 +355,25 @@ fun HomeScreen(
             }
             val hiddenTiles = remember(homeHiddenLibraryTiles) { homeHiddenLibraryTiles.csvIdSet() }
             val tileOrder = remember(homeLibraryTileOrder) {
-                val allowed = setOf("artist", "album", "recent_playback", "playlist", "genre", "year")
+                val allowed = setOf("artist", "album", "recent_playback", "playlist", "downloads", "genre", "year")
                 val defaults = SettingsManager.DEFAULT_HOME_LIBRARY_TILE_ORDER.csvIds(
                     SettingsManager.DEFAULT_HOME_LIBRARY_TILE_ORDER
                 )
                 val configured = homeLibraryTileOrder.csvIds(
                     SettingsManager.DEFAULT_HOME_LIBRARY_TILE_ORDER
                 ).filter { it in allowed }
-                val base = configured.ifEmpty { defaults }
-                if ("recent_playback" in base) {
-                    base
-                } else {
-                    val recentPlaybackIndex = defaults.indexOf("recent_playback")
-                    val insertAt = base.indexOfFirst { id ->
-                        val defaultIndex = defaults.indexOf(id)
-                        defaultIndex >= 0 && defaultIndex > recentPlaybackIndex
-                    }.takeIf { it >= 0 } ?: base.size
-                    base.toMutableList().apply { add(insertAt, "recent_playback") }
+                var result = configured.ifEmpty { defaults }
+                listOf("recent_playback", "downloads").forEach { requiredId ->
+                    if (requiredId !in result) {
+                        val defaultIndex = defaults.indexOf(requiredId)
+                        val insertAt = result.indexOfFirst { id ->
+                            val idx = defaults.indexOf(id)
+                            idx >= 0 && idx > defaultIndex
+                        }.takeIf { it >= 0 } ?: result.size
+                        result = result.toMutableList().apply { add(insertAt, requiredId) }
+                    }
                 }
+                result
             }
             val libraryTiles = remember(
                 context,
@@ -370,6 +382,7 @@ fun HomeScreen(
                 artistCount,
                 albums.size,
                 playlists.size,
+                downloadedCount,
                 genreCount,
                 yearCount,
                 playbackHistory.size
@@ -398,6 +411,12 @@ fun HomeScreen(
                         context.getString(R.string.home_count_playlists, playlists.size),
                         Screen.Playlists.createRoute(), onNavigateToPlaylists,
                         icon = EllaIcons.Playlist
+                    ),
+                    "downloads" to HomeTileSpec(
+                        "downloads", context.getString(R.string.downloads_title),
+                        context.getString(R.string.song_count, downloadedCount),
+                        Screen.Downloads.route, onNavigateToDownloads,
+                        icon = EllaIcons.Download
                     ),
                     "genre" to HomeTileSpec(
                         "genre", context.getString(R.string.category_genre),

@@ -1082,6 +1082,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _currentLyricOffsetMs.value = offsetMs
         val nextLyrics = _rawLyrics.value
             .filterBlacklistedLyricLines()
+            .mergeSameTimestampDisplayCompanions()
             .shiftedBy(offsetMs)
             .withOpeningMetadataLine(song, lyricOpeningTemplate, lyricOpeningAsFallback)
             .withImplicitLineEndTimes()

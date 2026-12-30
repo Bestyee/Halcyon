@@ -627,6 +627,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     val remoteAudioCacheProgress = RemoteAudioCache.progress
+    val downloadedRevision = RemoteAudioCache.revision
+
+    fun removeDownloadedSongs(songs: List<Song>): Int =
+        RemoteAudioCache.deleteDownloadedSongs(songs)
+
+    fun cancelRemoteDownloads() {
+        RemoteAudioCache.cancel()
+    }
 
     suspend fun clearDownloadedArtistImageCache() = Unit
 

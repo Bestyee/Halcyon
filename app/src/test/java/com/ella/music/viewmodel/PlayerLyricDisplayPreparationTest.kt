@@ -10,7 +10,9 @@ class PlayerLyricDisplayPreparationTest {
     fun extraInformationFilterIncludesLongAndShortChineseCreditPrefixes() {
         val lyrics = listOf(
             LyricLine(timeMs = 0L, text = "作词：甲"),
+            LyricLine(timeMs = 500L, text = "作词 ：Benjamin Franklin"),
             LyricLine(timeMs = 1_000L, text = "作曲：乙"),
+            LyricLine(timeMs = 1_500L, text = "编曲 ：目黒将司"),
             LyricLine(timeMs = 2_000L, text = "词：丙"),
             LyricLine(timeMs = 3_000L, text = "曲：丁"),
             LyricLine(timeMs = 4_000L, text = "正常歌词")

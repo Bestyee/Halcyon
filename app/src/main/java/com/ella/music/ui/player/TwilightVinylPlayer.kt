@@ -48,6 +48,7 @@ internal fun TwilightVinylPlayer(
     lyricIndex: Int,
     loading: Boolean,
     font: FontFamily?,
+    showTranslation: Boolean = true,
     currentPosition: Long,
     duration: Long,
     allowTapSeek: Boolean,
@@ -126,7 +127,7 @@ internal fun TwilightVinylPlayer(
                 Modifier.weight(0.225f).fillMaxWidth().playerNoIndicationClick(onLyrics).padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center
             ) {
-                TwilightLyrics(lyrics, lyricIndex, loading, font)
+                TwilightLyrics(lyrics, lyricIndex, loading, font, showTranslation)
             }
             CompositionLocalProvider(LocalPlayerContentColor provides Color.White) {
                 GlowSeekBar(
@@ -178,27 +179,45 @@ private fun TwilightText(
     )
 }
 
+internal data class TwilightLyricEntry(
+    val sourceIndex: Int,
+    val primary: String,
+    val translation: String? = null
+)
+
 internal class TwilightLyricWindow(lyrics: List<LyricLine>) {
-    private val lines = lyrics.mapIndexedNotNull { index, line ->
+    private val lines: List<TwilightLyricEntry> = lyrics.mapIndexedNotNull { index, line ->
         if (line.isOpeningMetadata) return@mapIndexedNotNull null
-        val text = line.text.takeUnless { it.isMusicSymbolOnly() } ?: line.backgroundText.orEmpty()
-        text.trim().takeUnless { it.isMusicSymbolOnly() }?.let { index to it }
+        val primary = (line.text.takeUnless { it.isMusicSymbolOnly() } ?: line.backgroundText.orEmpty())
+            .trim()
+            .takeUnless { it.isMusicSymbolOnly() }
+            ?: return@mapIndexedNotNull null
+        val translation = line.translation
+            ?.trim()
+            ?.takeUnless { it.isEmpty() || it.isMusicSymbolOnly() || it == primary }
+        TwilightLyricEntry(sourceIndex = index, primary = primary, translation = translation)
     }
 
     val isEmpty get() = lines.isEmpty()
 
     fun centerAt(sourceIndex: Int): Int {
-        val match = lines.binarySearchBy(sourceIndex) { it.first }
+        val match = lines.binarySearchBy(sourceIndex) { it.sourceIndex }
         // During an interlude retain the last sung line. Before the first cue, preview line one.
         return if (match >= 0) match else (-match - 2).coerceAtLeast(0)
     }
 
-    fun textAt(position: Int): String = lines.getOrNull(position)?.second.orEmpty()
+    fun entryAt(position: Int): TwilightLyricEntry? = lines.getOrNull(position)
+
+    fun textAt(position: Int): String = lines.getOrNull(position)?.primary.orEmpty()
 }
 
 @Composable
 private fun TwilightLyrics(
-    lyrics: List<LyricLine>, index: Int, loading: Boolean, font: FontFamily?
+    lyrics: List<LyricLine>,
+    index: Int,
+    loading: Boolean,
+    font: FontFamily?,
+    showTranslation: Boolean
 ) {
     val window = remember(lyrics) { TwilightLyricWindow(lyrics) }
     if (window.isEmpty) {
@@ -215,20 +234,50 @@ private fun TwilightLyrics(
         contentAlignment = Alignment.Center,
         label = "vinylLyrics"
     ) { center ->
-        Column(Modifier.fillMaxWidth().heightIn(max = 120.dp).fillMaxHeight()) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 152.dp).fillMaxHeight()) {
             for (offset in -1..1) {
                 val current = offset == 0
-                val text = window.textAt(center + offset)
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    if (text.isNotEmpty()) {
-                        TwilightText(
-                            text = text,
-                            size = if (current) 19 else 16,
-                            weight = if (current) FontWeight.Bold else FontWeight.Medium,
-                            alpha = if (current) 1f else 0.65f,
-                            font = font,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                val entry = window.entryAt(center + offset)
+                val translated = entry?.translation?.takeIf { showTranslation && it.isNotBlank() }
+                val showBilingualCurrent = current && translated != null
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(if (showBilingualCurrent) 1.65f else 1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (entry != null) {
+                        if (showBilingualCurrent) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                TwilightText(
+                                    text = entry.primary,
+                                    size = 18,
+                                    weight = FontWeight.Bold,
+                                    alpha = 1f,
+                                    font = font,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                TwilightText(
+                                    text = translated,
+                                    size = 15,
+                                    weight = FontWeight.SemiBold,
+                                    alpha = 0.92f,
+                                    font = font,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        } else {
+                            TwilightText(
+                                text = entry.primary,
+                                size = if (current) 19 else 15,
+                                weight = if (current) FontWeight.Bold else FontWeight.Medium,
+                                alpha = if (current) 1f else 0.62f,
+                                font = font,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }

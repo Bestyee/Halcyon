@@ -132,15 +132,16 @@ fun AlbumDetailScreen(
     val playlists by mainViewModel.playlists.collectAsState()
     val context = LocalContext.current
     val remoteCacheProgress by mainViewModel.remoteAudioCacheProgress.collectAsState()
+    val downloadedRevision by mainViewModel.downloadedRevision.collectAsState()
     var previousRemoteCacheProgress by remember { mutableStateOf(remoteCacheProgress) }
     LaunchedEffect(remoteCacheProgress) {
         val previous = previousRemoteCacheProgress
         previousRemoteCacheProgress = remoteCacheProgress
         if (!previous.active || remoteCacheProgress.active || remoteCacheProgress.total <= 0) return@LaunchedEffect
-        val message = if (remoteCacheProgress.cancelled) {
-            context.getString(R.string.library_cache_cancelled)
-        } else {
-            context.getString(R.string.library_cache_done, remoteCacheProgress.completed, remoteCacheProgress.failed)
+        val message = when {
+            remoteCacheProgress.cancelled -> context.getString(R.string.library_cache_cancelled)
+            remoteCacheProgress.failed == 0 -> context.getString(R.string.library_download_done_success, remoteCacheProgress.completed)
+            else -> context.getString(R.string.library_cache_done, remoteCacheProgress.completed, remoteCacheProgress.failed)
         }
         context.toast(message)
     }
@@ -176,6 +177,18 @@ fun AlbumDetailScreen(
     val album = albums.find { it.id == albumId }
     val albumSongs = remember(albumId, librarySongs) {
         mainViewModel.getSongsForAlbum(albumId)
+    }
+    val albumDownloadableSongs = remember(albumSongs) {
+        albumSongs.filter(com.ella.music.data.repository.RemoteAudioCache::isCacheableRemoteSong)
+    }
+    val isAlbumDownloaded by produceState(
+        initialValue = false,
+        albumDownloadableSongs,
+        downloadedRevision
+    ) {
+        value = albumDownloadableSongs.isNotEmpty() && withContext(Dispatchers.IO) {
+            albumDownloadableSongs.all(com.ella.music.data.repository.RemoteAudioCache::isDownloaded)
+        }
     }
     val albumSongsResolved = true
     val filteredAlbumSongs = remember(albumSongs, searchQuery) {
@@ -717,6 +730,21 @@ fun AlbumDetailScreen(
                             playlistPickerSongs = sortedAlbumSongs
                         }
                     },
+                    onDownloadAlbum = if (albumDownloadableSongs.isNotEmpty()) {
+                        {
+                            if (remoteCacheProgress.active) {
+                                mainViewModel.cancelRemoteDownloads()
+                            } else {
+                                com.ella.music.ui.components.downloadLibrarySongs(context, albumDownloadableSongs) {
+                                    mainViewModel.cacheSongsToLocal(it)
+                                }
+                            }
+                        }
+                    } else null,
+                    isAlbumDownloaded = isAlbumDownloaded,
+                    albumDownloadLabel = if (remoteCacheProgress.active && remoteCacheProgress.total > 0) {
+                        stringResource(R.string.downloads_downloading, remoteCacheProgress.completed, remoteCacheProgress.total)
+                    } else null,
                     yearText = albumHeaderYearText,
                     releaseDate = albumReleaseDate,
                     onReleaseYearClick = {

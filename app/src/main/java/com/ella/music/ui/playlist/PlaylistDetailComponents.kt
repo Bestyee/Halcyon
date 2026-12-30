@@ -160,6 +160,9 @@ internal fun PlaylistPlayAllBar(
     sortLabel: String,
     onPlayAll: () -> Unit,
     onShuffle: (() -> Unit)? = null,
+    onDownloadAll: (() -> Unit)? = null,
+    isAllDownloaded: Boolean = false,
+    downloadLabel: String? = null,
     sortItems: List<SortDropdownItem>,
     modifier: Modifier = Modifier
 ) {
@@ -203,6 +206,37 @@ internal fun PlaylistPlayAllBar(
             modifier = Modifier.padding(start = 4.dp)
         )
         Spacer(modifier = Modifier.weight(1f))
+        if (onDownloadAll != null) {
+            Row(
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (isAllDownloaded) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        else MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.70f)
+                    )
+                    .clickable(onClick = onDownloadAll)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = if (isAllDownloaded) EllaIcons.Ok else EllaIcons.Download,
+                    contentDescription = null,
+                    tint = if (isAllDownloaded) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = downloadLabel ?: stringResource(
+                        if (isAllDownloaded) R.string.downloads_title else R.string.downloads_playlist_action
+                    ),
+                    fontSize = 12.sp,
+                    color = if (isAllDownloaded) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         SortDropdownMenuContent(items = sortItems) {
             Text(
                 text = sortLabel,

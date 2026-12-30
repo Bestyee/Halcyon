@@ -1545,6 +1545,7 @@ internal fun CoverPlayerPage(
                 lyricIndex = currentLyricIndex,
                 loading = lyricsLoading,
                 font = fontFamily,
+                showTranslation = showTranslation,
                 currentPosition = currentPosition,
                 duration = duration,
                 allowTapSeek = playerTapSeekEnabled,

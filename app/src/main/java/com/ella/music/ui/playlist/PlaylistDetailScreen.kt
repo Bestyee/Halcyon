@@ -130,6 +130,32 @@ fun PlaylistDetailScreen(
     val songs = remember(playlist, librarySongs, fiveStarSongs, isFiveStarPlaylist) {
         if (isFiveStarPlaylist) fiveStarSongs else playlist?.let(mainViewModel::playlistSongs).orEmpty()
     }
+    val remoteCacheProgress by mainViewModel.remoteAudioCacheProgress.collectAsState()
+    val downloadedRevision by mainViewModel.downloadedRevision.collectAsState()
+    var previousRemoteCacheProgress by remember { mutableStateOf(remoteCacheProgress) }
+    LaunchedEffect(remoteCacheProgress) {
+        val previous = previousRemoteCacheProgress
+        previousRemoteCacheProgress = remoteCacheProgress
+        if (!previous.active || remoteCacheProgress.active || remoteCacheProgress.total <= 0) return@LaunchedEffect
+        val message = when {
+            remoteCacheProgress.cancelled -> context.getString(R.string.library_cache_cancelled)
+            remoteCacheProgress.failed == 0 -> context.getString(R.string.library_download_done_success, remoteCacheProgress.completed)
+            else -> context.getString(R.string.library_cache_done, remoteCacheProgress.completed, remoteCacheProgress.failed)
+        }
+        context.toast(message)
+    }
+    val playlistDownloadableSongs = remember(songs) {
+        songs.filter(com.ella.music.data.repository.RemoteAudioCache::isCacheableRemoteSong)
+    }
+    val isPlaylistDownloaded by produceState(
+        initialValue = false,
+        playlistDownloadableSongs,
+        downloadedRevision
+    ) {
+        value = playlistDownloadableSongs.isNotEmpty() && withContext(Dispatchers.IO) {
+            playlistDownloadableSongs.all(com.ella.music.data.repository.RemoteAudioCache::isDownloaded)
+        }
+    }
     val listState = com.ella.music.ui.components.rememberDetailListState(playlistId)
     val scope = rememberCoroutineScope()
     var actionSong by remember { mutableStateOf<com.ella.music.data.model.Song?>(null) }
@@ -513,6 +539,21 @@ fun PlaylistDetailScreen(
                             }
                         },
                         onShuffle = null,
+                        onDownloadAll = if (playlistDownloadableSongs.isNotEmpty()) {
+                            {
+                                if (remoteCacheProgress.active) {
+                                    mainViewModel.cancelRemoteDownloads()
+                                } else {
+                                    downloadLibrarySongs(context, playlistDownloadableSongs) {
+                                        mainViewModel.cacheSongsToLocal(it)
+                                    }
+                                }
+                            }
+                        } else null,
+                        isAllDownloaded = isPlaylistDownloaded,
+                        downloadLabel = if (remoteCacheProgress.active && remoteCacheProgress.total > 0) {
+                            stringResource(R.string.downloads_downloading, remoteCacheProgress.completed, remoteCacheProgress.total)
+                        } else null,
                         sortItems = directionalSortModeDropdownItems(
                             fields = listOf(
                                 DirectionalSortModeField(

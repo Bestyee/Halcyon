@@ -553,6 +553,9 @@ internal fun AlbumHeader(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onDownloadAlbum: (() -> Unit)? = null,
+    isAlbumDownloaded: Boolean = false,
+    albumDownloadLabel: String? = null,
     yearText: String? = null,
     releaseDate: String? = null,
     onReleaseYearClick: () -> Unit = {},
@@ -596,6 +599,9 @@ internal fun AlbumHeader(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
             onAddToPlaylist = onAddToPlaylist,
+            onDownloadAlbum = onDownloadAlbum,
+            isAlbumDownloaded = isAlbumDownloaded,
+            albumDownloadLabel = albumDownloadLabel,
             yearText = yearText,
             releaseDate = releaseDate,
             onReleaseYearClick = onReleaseYearClick,
@@ -620,6 +626,9 @@ private fun CompactAlbumHeader(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onDownloadAlbum: (() -> Unit)? = null,
+    isAlbumDownloaded: Boolean = false,
+    albumDownloadLabel: String? = null,
     yearText: String? = null,
     releaseDate: String? = null,
     onReleaseYearClick: () -> Unit = {},
@@ -760,6 +769,33 @@ private fun CompactAlbumHeader(
             ) {
                 Icon(EllaIcons.Play, null, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.album_play_all), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            if (onDownloadAlbum != null) {
+                Box(Modifier.width(1.dp).height(14.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .clickable(onClick = onDownloadAlbum)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isAlbumDownloaded) EllaIcons.Ok else EllaIcons.Download,
+                        contentDescription = null,
+                        tint = if (isAlbumDownloaded) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = albumDownloadLabel ?: stringResource(
+                            if (isAlbumDownloaded) R.string.downloads_all_downloaded else R.string.downloads_album_action
+                        ),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isAlbumDownloaded) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
             }
             if (hasNeteaseAlbum) {
                 Box(Modifier.width(1.dp).height(14.dp).background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.12f)))

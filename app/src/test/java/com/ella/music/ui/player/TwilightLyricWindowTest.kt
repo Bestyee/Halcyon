@@ -42,4 +42,12 @@ class TwilightLyricWindowTest {
             LyricLine(1000, "♫")
         )).isEmpty)
     }
+
+    @Test
+    fun bilingualLineKeepsTranslationAttachedToTheCurrentEntry() {
+        val center = window.centerAt(3)
+        val entry = window.entryAt(center)
+        assertEquals("Middle", entry?.primary)
+        assertEquals("Translation", entry?.translation)
+    }
 }
