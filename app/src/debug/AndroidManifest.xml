@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="com.ella.music.uilab.UiLabActivity"
+            android:exported="true"
+            android:label="Halcyon UI Lab"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.EllaMusic"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

@@ -1,5 +1,7 @@
 # Unreleased
 
+- 新增仅 Debug 生效的 Compose 无状态先行页实验室（`app/src/debug/java/com/ella/music/uilab/`）：复用真实 `EllaTheme` 与 Miuix 液态玻璃/模糊底座，支持通过 ADB 一键拉起任意先行页并实时切换页面、亮暗色与毛玻璃背景，配合 `scrcpy` 在电脑桌面 1:1 预览。
+- Added a debug-only stateless Compose UI Lab (`app/src/debug/java/com/ella/music/uilab/`): reuses real `EllaTheme` and Miuix glass/blur backdrops, supports direct ADB launch to any registered preview page with live page/theme/backdrop switching for 1:1 preview over `scrcpy`.
 - 修复离线下载完成提示重复弹出的问题：将下载完成/取消提示改为一次性事件并在应用根导航层统一消费，删除本地下载后同时清空非活跃进度状态，避免每次切换到「音乐库」重复弹出旧的“已下载 N 首歌曲”提示。
 - Fixed repeated download-completion toasts when switching to the Library tab: converted completion/cancellation notifications to a one-shot event stream collected once at app navigation root and reset idle progress after local deletions.
 - 新增离线「已下载」管理与一键下载体验：首页新增「已下载」入口（查看本地离线歌曲、占用空间、顺序/随机离线播放，支持单曲/多选/全部删除本地离线文件且不影响 Navidrome 服务器）；专辑详情页与歌单详情页新增一键「下载专辑 / 下载歌单」与实时进度/取消控制；统一将相关文案由「缓存」调整为「下载」。
