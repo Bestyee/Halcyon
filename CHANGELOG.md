@@ -1,5 +1,8 @@
 # Unreleased
 
+- 将首页、音乐库和歌单的单页交互预览及本地启动脚本收录到 docs/preview。
+- Added the interactive Home, Library and Playlists preview and its local server under docs/preview.
+
 - 歌单页常驻「我喜欢的音乐」，区分本机和远程歌单。支持创建后选歌、查看离线可播歌曲，在收藏详情直接取消喜欢。刷新 Navidrome 播放地址后保留歌曲收藏关联。
 - Playlists now keeps Favorites visible, separates local and remote lists, and supports picking songs on creation, filtering offline tracks and removing likes directly. Navidrome favorites survive refreshed stream URLs.
 
