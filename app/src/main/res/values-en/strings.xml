@@ -1216,8 +1216,8 @@
     <string name="settings_player_show_total_duration_summary">When off, the right side shows remaining time. When on, it shows the total song duration.</string>
     <string name="settings_player_show_song_annotation">Show song annotation on player pages</string>
     <string name="settings_player_show_song_annotation_summary">Controls annotation text on the player, lyrics, and landscape player pages</string>
-    <string name="settings_playlist_special_entries">Show Favorites and Five-star entries on playlist page</string>
-    <string name="settings_playlist_special_entries_summary">When off, the playlist page only shows custom playlists; favorites and ratings stay available as library filters</string>
+    <string name="settings_playlist_special_entries">Show five-star tracks in Playlists</string>
+    <string name="settings_playlist_special_entries_summary">Favorites always stays visible</string>
     <string name="settings_lyric_font">Lyric font</string>
     <string name="settings_lyric_font_import">Import font</string>
     <string name="settings_lyric_font_apply_to_page">Apply to player/lyric page</string>
@@ -3286,4 +3286,24 @@
     <string name="browse_done">Done</string>
     <string name="browse_filter">Filter</string>
     <string name="browse_disc">DISC %1$d</string>
+    <string name="pl_count">%1$d playlists</string>
+    <string name="pl_recent">Last played</string>
+    <string name="pl_mine">My playlists</string>
+    <string name="pl_empty">No playlists yet</string>
+    <string name="pl_shuffle">Shuffle all playlists</string>
+    <string name="pl_local">On this device</string>
+    <string name="pl_saved">Personal favorites</string>
+    <string name="pl_read">Read only</string>
+    <string name="pl_copy">Copy to device</string>
+    <string name="pl_updated">Updated %1$s</string>
+    <string name="pl_plays">%1$d plays</string>
+    <string name="pl_order">Playlist order</string>
+    <string name="pl_love">Tap the heart on a song to see it here</string>
+    <string name="pl_add">Add songs</string>
+    <string name="pl_resume">Resume</string>
+    <string name="pl_added">Added</string>
+    <string name="pl_confirm">Add %1$d tracks</string>
+    <string name="pl_pick_query">Search songs, artists or albums</string>
+    <string name="pl_offline_empty">No tracks available offline yet</string>
+    <string name="pl_select_sort">Select and reorder</string>
 </resources>

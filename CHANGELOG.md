@@ -1,5 +1,8 @@
 # Unreleased
 
+- 歌单页常驻「我喜欢的音乐」，区分本机和远程歌单。支持创建后选歌、查看离线可播歌曲，在收藏详情直接取消喜欢。刷新 Navidrome 播放地址后保留歌曲收藏关联。
+- Playlists now keeps Favorites visible, separates local and remote lists, and supports picking songs on creation, filtering offline tracks and removing likes directly. Navidrome favorites survive refreshed stream URLs.
+
 - 修正播放地址变化导致的 Navidrome 刷新误报和当前歌曲高亮丢失。
 - Keep scan counts and the current track highlight stable when Navidrome refreshes stream URLs.
 

@@ -234,7 +234,7 @@ class NavidromeService(private val context: Context) {
         }
     }
 
-    private fun fetchPlaylists(config: RemoteMusicSourceConfig): List<SubsonicPlaylistSnapshot> {
+    internal fun fetchPlaylists(config: RemoteMusicSourceConfig): List<SubsonicPlaylistSnapshot> {
         val root = request(config, "getPlaylists")
         val headers = root.optJSONObject("subsonic-response")
             ?.optJSONObject("playlists")
@@ -260,7 +260,9 @@ class NavidromeService(private val context: Context) {
             SubsonicPlaylistSnapshot(
                 id = playlistId,
                 name = detail.optString("name").ifBlank { header.optString("name") }.ifBlank { playlistId },
-                songs = songs
+                songs = songs,
+                createdAt = runCatching { java.time.Instant.parse(detail.optString("created")).toEpochMilli() }.getOrDefault(0L),
+                updatedAt = runCatching { java.time.Instant.parse(detail.optString("changed")).toEpochMilli() }.getOrDefault(0L)
             )
         }
     }

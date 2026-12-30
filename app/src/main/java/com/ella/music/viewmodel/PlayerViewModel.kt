@@ -187,13 +187,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     internal val abRepeatState: StateFlow<AbRepeatState> = _abRepeatState.asStateFlow()
     val userPlaylists: StateFlow<List<UserPlaylist>> = playlistStore.playlists
     val favoriteSongKeys: StateFlow<Set<String>> = combine(
-        playlistStore.playlists.map { playlists ->
-            playlists
-                .firstOrNull { it.isFavorites }
-                ?.songs
-                ?.mapTo(mutableSetOf()) { it.key }
-                ?: emptySet()
-        },
+        playlistStore.favorites,
         openSubsonicCollectionsStore.favoriteSongKeys
     ) { localFavorites, remoteFavorites ->
         localFavorites + remoteFavorites

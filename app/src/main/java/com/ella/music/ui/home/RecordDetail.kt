@@ -477,27 +477,33 @@ internal fun RecordDetail(
 }
 
 @Composable
-private fun lengthLabel(songs: List<Song>): String {
+internal fun lengthLabel(songs: List<Song>): String {
     val seconds = songs.sumOf { it.duration } / 1000
     return if (seconds >= 3600) stringResource(R.string.browse_hours, seconds / 3600, seconds % 3600 / 60)
     else stringResource(R.string.browse_minutes, seconds / 60, seconds % 60)
 }
 
 @Composable
-private fun PlayStrip(artist: Boolean, offline: Boolean, busy: Boolean, play: () -> Unit, shuffle: () -> Unit, save: () -> Unit) {
+internal fun PlayStrip(artist: Boolean, offline: Boolean, busy: Boolean, play: () -> Unit, shuffle: () -> Unit,
+    save: () -> Unit, playing: Boolean? = null, showDownload: Boolean = true) {
     val fg = if (artist) Color.White else browseInk
     val bg = if (artist) Color.White.copy(.22f) else browseInk.copy(.065f)
     Row(Modifier.fillMaxWidth().padding(top = 19.dp, bottom = 17.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(R.string.browse_play, R.string.browse_shuffle).forEachIndexed { i, label ->
+        val primary = when (playing) {
+            true -> R.string.common_pause
+            false -> R.string.pl_resume
+            null -> R.string.browse_play
+        }
+        listOf(primary, R.string.browse_shuffle).forEachIndexed { i, label ->
             val content = if (i == 0) if (fg.luminance() > .5f) Color(0xFF18191D) else Color.White else fg
             Row(Modifier.weight(1f).height(43.dp).clip(CircleShape).background(if (i == 0) fg else bg)
                 .clickable(onClick = if (i == 0) play else shuffle), horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (i == 0) Icons.Default.PlayArrow else Icons.Default.Shuffle, null, Modifier.size(20.dp), tint = content)
+                Icon(if (i != 0) Icons.Default.Shuffle else if (playing == true) Icons.Default.Pause else Icons.Default.PlayArrow, null, Modifier.size(20.dp), tint = content)
                 Label(stringResource(label), 14f, content, true, Modifier.padding(start = 6.dp))
             }
         }
-        Box(Modifier.background(bg, CircleShape)) {
+        if (showDownload) Box(Modifier.background(bg, CircleShape)) {
             RoundAction(if (busy) EllaIcons.Close else if (offline) EllaIcons.Ok else EllaIcons.Download,
                 if (busy) R.string.common_cancel else R.string.browse_download, fg, 43, save)
         }

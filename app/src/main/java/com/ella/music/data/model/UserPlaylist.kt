@@ -55,7 +55,11 @@ data class PlaylistSong(
     val addedAt: Long
 )
 
+// Navidrome signs each stream URL anew. Keep the server path and track ID across refreshes.
+private fun navidromeKey(path: String, id: String) = "online|navidrome|$id|${path.substringBefore('?')}"
+
 fun Song.playlistIdentityKey(): String = when {
+    onlineSource == "navidrome" && onlineId.isNotBlank() -> navidromeKey(path, onlineId)
     onlineSource.isNotBlank() || onlineId.isNotBlank() -> {
         listOf("online", onlineSource, onlineId, path, title, artist).joinToString("|")
     }
@@ -228,4 +232,14 @@ private fun JSONArray?.toPlaylistSongs(): List<PlaylistSong> {
     return List(length()) { index -> optJSONObject(index)?.toPlaylistSong() }
         .filterNotNull()
         .filter { it.key.isNotBlank() && it.title.isNotBlank() }
+        .normalizePlaylistKeys()
+}
+
+internal fun List<PlaylistSong>.normalizePlaylistKeys(): List<PlaylistSong> {
+    val seen = mutableSetOf<String>()
+    return mapNotNull { item ->
+        if (item.onlineSource != "navidrome" || item.onlineId.isBlank()) return@mapNotNull item
+        val key = navidromeKey(item.path, item.onlineId)
+        if (seen.add(key)) item.copy(key = key) else null
+    }
 }

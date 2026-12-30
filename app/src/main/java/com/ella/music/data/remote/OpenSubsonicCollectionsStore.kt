@@ -32,6 +32,21 @@ class OpenSubsonicCollectionsStore private constructor(context: Context) {
     val favoriteSongKeys: StateFlow<Set<String>> = _favoriteSongKeys.asStateFlow()
 
     suspend fun refreshForLibrarySource(source: String): Boolean = withContext(Dispatchers.IO) {
+        if (source == SettingsManager.LIBRARY_SOURCE_NAVIDROME) {
+            val config = settingsManager.navidromeConfig.first()
+            val serverId = settingsManager.navidromeActiveServerId.first().ifBlank { config.baseUrl }
+            if (activeServerId != serverId || !config.isConfigured) clear()
+            if (!config.isConfigured) return@withContext false
+            val lists = runCatching { service.fetchPlaylists(config) }.getOrElse { return@withContext false }
+            if (config != settingsManager.navidromeConfig.first()) return@withContext false
+            activeServerId = serverId
+            _favoriteSongKeys.value = emptySet()
+            _playlists.value = lists.map { list ->
+                toPlaylist(config.provider, serverId, list.id, list.name, list.songs, list.createdAt, list.updatedAt,
+                    remoteWritable = false)
+            }
+            return@withContext true
+        }
         if (source != SettingsManager.LIBRARY_SOURCE_OPENSUBSONIC) {
             clear()
             return@withContext true

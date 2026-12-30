@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
 import com.ella.music.R
 import com.ella.music.data.model.Song
+import com.ella.music.data.model.playlistIdentityKey
 import com.ella.music.data.repository.RemoteAudioCache
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -38,6 +39,16 @@ internal class MusicCatalog(
             ) null else song.id to copy
         }.toMap()
     }
+    val pairedKeys: Map<String, String> = if (localCopies.isEmpty()) emptyMap() else buildMap {
+        for (track in server) {
+            val copy = localCopies[track.id] ?: continue
+            val remoteKey = track.playlistIdentityKey()
+            val localKey = copy.playlistIdentityKey()
+            put(remoteKey, localKey)
+            put(localKey, remoteKey)
+        }
+    }
+
     private val matched = localCopies.values.map { it.id }.toSet()
     private val extra = phone.filterNot { it.id in matched }
     private val saved = server.filter { it.id in downloaded }

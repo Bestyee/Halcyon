@@ -142,6 +142,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            librarySources.catalog.collect { playlistStore.updateMatchedCopies(it.pairedKeys) }
+        }
+        viewModelScope.launch {
             settingsManager.customMetadataCategories.distinctUntilChanged().collect { categories ->
                 metadataCategoryItemsCache.clear()
                 com.ella.music.data.CustomCategoryConfigStore.update(categories)

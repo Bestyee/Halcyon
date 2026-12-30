@@ -1492,8 +1492,8 @@
     <string name="settings_player_show_total_duration_summary">关闭后右侧显示剩余时间；开启后显示歌曲总时长</string>
     <string name="settings_player_show_song_annotation">播放页显示歌曲注释</string>
     <string name="settings_player_show_song_annotation_summary">控制播放页、歌词页和横屏播放页的注释内容显示</string>
-    <string name="settings_playlist_special_entries">歌单页显示喜欢和五星入口</string>
-    <string name="settings_playlist_special_entries_summary">关闭后歌单页只显示自定义歌单；喜欢和星级可在音乐库筛选</string>
+    <string name="settings_playlist_special_entries">歌单页显示五星入口</string>
+    <string name="settings_playlist_special_entries_summary">我喜欢的音乐始终显示</string>
     <string name="settings_lyric_font">歌词字体</string>
     <string name="settings_font_global_western">主字体</string>
     <string name="settings_font_global_cjk">中日韩补缺</string>
@@ -3288,4 +3288,24 @@
     <string name="browse_done">完成</string>
     <string name="browse_filter">筛选</string>
     <string name="browse_disc">DISC %1$d</string>
+    <string name="pl_count">%1$d 个歌单</string>
+    <string name="pl_recent">最近聆听</string>
+    <string name="pl_mine">我的歌单</string>
+    <string name="pl_empty">还没有自建歌单</string>
+    <string name="pl_shuffle">随机播放全部歌单</string>
+    <string name="pl_local">本机歌单</string>
+    <string name="pl_saved">个人收藏</string>
+    <string name="pl_read">只读</string>
+    <string name="pl_copy">复制到本机</string>
+    <string name="pl_updated">%1$s 更新</string>
+    <string name="pl_plays">播放 %1$d 次</string>
+    <string name="pl_order">歌单顺序</string>
+    <string name="pl_love">点亮歌曲旁的爱心，就会出现在这里</string>
+    <string name="pl_add">添加歌曲</string>
+    <string name="pl_resume">继续播放</string>
+    <string name="pl_added">已添加</string>
+    <string name="pl_confirm">添加 %1$d 首</string>
+    <string name="pl_pick_query">搜索歌曲、艺人或专辑</string>
+    <string name="pl_offline_empty">歌单中还没有离线可播的歌曲</string>
+    <string name="pl_select_sort">多选与排序</string>
 </resources>

@@ -116,7 +116,7 @@ internal fun BrowseCover(song: Song, vm: MainViewModel, modifier: Modifier, arti
 internal fun BrowseTrack(
     song: Song, vm: MainViewModel, catalog: MusicCatalog, current: Boolean, number: String? = null,
     title: String = song.title, checked: Boolean? = null, onCover: (() -> Unit)? = null,
-    onCredit: (() -> Unit)? = null, onPlay: () -> Unit, onLong: () -> Unit, onMore: () -> Unit
+    onCredit: (() -> Unit)? = null, beforeMore: (@Composable () -> Unit)? = null, onPlay: () -> Unit, onLong: () -> Unit, onMore: () -> Unit
 ) {
     val badge by produceState<String?>(null, song) {
         value = withContext(Dispatchers.IO) { runCatching { audioQualitySummary(vm.getAudioInfo(song)).listTag }.getOrNull() }
@@ -147,6 +147,7 @@ internal fun BrowseTrack(
             }
         }
         Label(song.durationText, 12f)
+        if (checked == null) beforeMore?.invoke()
         if (checked == null) RoundAction(Icons.Default.MoreVert, R.string.browse_details, size = 34, action = onMore)
     }
 }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -64,6 +65,16 @@ enum class PlaylistExportFormat {
     M3u
 }
 
+internal fun UserPlaylist.trackKeys(pairs: Map<String, String>): Set<String> = buildSet {
+    for (song in songs) {
+        add(song.key)
+        pairs[song.key]?.let(::add)
+    }
+}
+
+private fun List<UserPlaylist>.favoriteKeys(pairs: Map<String, String>) =
+    firstOrNull { it.isFavorites }?.trackKeys(pairs).orEmpty()
+
 class PlaylistStore private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val file = File(appContext.filesDir, "ella_playlists.json")
@@ -72,12 +83,14 @@ class PlaylistStore private constructor(context: Context) {
 
     val playlists: StateFlow<List<UserPlaylist>> = _playlists.asStateFlow()
 
-    fun favoriteSongKeys(): Set<String> =
-        playlists.value
-            .firstOrNull { it.id == FAVORITES_PLAYLIST_ID }
-            ?.songs
-            ?.mapTo(mutableSetOf()) { it.key }
-            ?: emptySet()
+    private val pairedKeys = MutableStateFlow<Map<String, String>>(emptyMap())
+    internal val favorites = combine(playlists, pairedKeys) { lists, pairs -> lists.favoriteKeys(pairs) }
+
+    internal fun updateMatchedCopies(pairs: Map<String, String>) {
+        pairedKeys.value = pairs
+    }
+
+    fun favoriteSongKeys(): Set<String> = playlists.value.favoriteKeys(pairedKeys.value)
 
     suspend fun exportJson(): JSONObject = withContext(Dispatchers.IO) {
         JSONObject()
@@ -108,10 +121,11 @@ class PlaylistStore private constructor(context: Context) {
         synchronized(lock) {
             val now = System.currentTimeMillis()
             val next = playlists.value.withPlaylist(FAVORITES_PLAYLIST_ID) { playlist ->
-                val exists = playlist.songs.any { it.key == key }
+                val other = pairedKeys.value[key]
+                val exists = playlist.songs.any { it.key == key || it.key == other }
                 added = !exists
                 val nextSongs = if (exists) {
-                    playlist.songs.filterNot { it.key == key }
+                    playlist.songs.filterNot { it.key == key || it.key == other }
                 } else {
                     listOf(song.toPlaylistSong(now)) + playlist.songs
                 }
@@ -182,9 +196,15 @@ class PlaylistStore private constructor(context: Context) {
         synchronized(lock) {
             val now = System.currentTimeMillis()
             val next = playlists.value.withPlaylist(playlistId) { playlist ->
-                val existingKeys = playlist.songs.mapTo(mutableSetOf()) { it.key }
+                val pairs = pairedKeys.value
+                val existingKeys = playlist.trackKeys(pairs).toMutableSet()
                 val newSongs = songs
-                    .filter { existingKeys.add(it.playlistIdentityKey()) }
+                    .filter { song ->
+                        val key = song.playlistIdentityKey()
+                        if (!existingKeys.add(key)) return@filter false
+                        pairs[key]?.let(existingKeys::add)
+                        true
+                    }
                     .map { it.toPlaylistSong(now) }
                 if (newSongs.isEmpty()) return@withPlaylist playlist
                 playlist.copy(

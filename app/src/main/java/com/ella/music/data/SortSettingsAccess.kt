@@ -120,7 +120,7 @@ internal class SortSettingsAccessImpl(private val context: Context) : SortSettin
     override val folderPlaylistDetailFolderSortIndex: Flow<Int> = sortIndexFlow(KEY_SORT_FOLDER_PLAYLIST_DETAIL_FOLDER, 0)
     override val playlistListSortIndex: Flow<Int> = sortIndexFlow(KEY_SORT_PLAYLIST_LIST, 2)
 
-    override val playlistDetailSongSortIndex: Flow<Int> = sortIndexFlow(KEY_SORT_PLAYLIST_DETAIL_SONG, 2)
+    override val playlistDetailSongSortIndex: Flow<Int> = sortIndexFlow(KEY_SORT_PLAYLIST_DETAIL_SONG, 0)
 
     override fun metadataCategorySortIndex(type: String): Flow<Int> =
         sortIndexFlow(metadataCategorySortKey(type), 0)

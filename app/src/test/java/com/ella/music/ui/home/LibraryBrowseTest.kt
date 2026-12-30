@@ -2,6 +2,10 @@ package com.ella.music.ui.home
 
 import com.ella.music.data.MusicCatalog
 import com.ella.music.data.MusicScope
+import com.ella.music.data.trackKeys
+import com.ella.music.data.model.UserPlaylist
+import com.ella.music.data.model.playlistIdentityKey
+import com.ella.music.data.model.toPlaylistSong
 import com.ella.music.data.repository.scanSummaryKey
 import com.ella.music.data.model.Song
 import org.junit.Assert.*
@@ -38,6 +42,17 @@ class LibraryBrowseTest {
         assertEquals(listOf(local), catalog.tracks(MusicScope.All))
         assertEquals(listOf(local), catalog.tracks(MusicScope.Offline))
         assertTrue(catalog.tracks(MusicScope.Downloads).isEmpty())
+    }
+
+    @Test fun bothCopiesShareOneLikeAndPickerSelection() {
+        val server = remote.copy(onlineSource = "navidrome", onlineId = "12")
+        val pairs = MusicCatalog(listOf(server), listOf(local)).pairedKeys
+        val liked = UserPlaylist("favorites", "Liked", listOf(server.toPlaylistSong()), 0, 0)
+        assertTrue(local.playlistIdentityKey() in liked.trackKeys(pairs))
+        assertTrue(server.playlistIdentityKey() in liked.copy(songs = listOf(local.toPlaylistSong())).trackKeys(pairs))
+        val other = local.copy(id = -5, path = "content://music/5")
+        val ambiguous = MusicCatalog(listOf(server), listOf(local, other))
+        assertFalse(local.playlistIdentityKey() in liked.trackKeys(ambiguous.pairedKeys))
     }
 
     @Test fun keepDifferentTakesAndAmbiguousCopies() {
