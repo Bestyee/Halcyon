@@ -133,18 +133,6 @@ fun AlbumDetailScreen(
     val context = LocalContext.current
     val remoteCacheProgress by mainViewModel.remoteAudioCacheProgress.collectAsState()
     val downloadedRevision by mainViewModel.downloadedRevision.collectAsState()
-    var previousRemoteCacheProgress by remember { mutableStateOf(remoteCacheProgress) }
-    LaunchedEffect(remoteCacheProgress) {
-        val previous = previousRemoteCacheProgress
-        previousRemoteCacheProgress = remoteCacheProgress
-        if (!previous.active || remoteCacheProgress.active || remoteCacheProgress.total <= 0) return@LaunchedEffect
-        val message = when {
-            remoteCacheProgress.cancelled -> context.getString(R.string.library_cache_cancelled)
-            remoteCacheProgress.failed == 0 -> context.getString(R.string.library_download_done_success, remoteCacheProgress.completed)
-            else -> context.getString(R.string.library_cache_done, remoteCacheProgress.completed, remoteCacheProgress.failed)
-        }
-        context.toast(message)
-    }
     val currentSong by playerViewModel.currentSong.collectAsState()
     val playbackStats by mainViewModel.playbackStats.collectAsState()
     val favoriteSongKeys by playerViewModel.favoriteSongKeys.collectAsState()

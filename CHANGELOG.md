@@ -1,5 +1,7 @@
 # Unreleased
 
+- 修复离线下载完成提示重复弹出的问题：将下载完成/取消提示改为一次性事件并在应用根导航层统一消费，删除本地下载后同时清空非活跃进度状态，避免每次切换到「音乐库」重复弹出旧的“已下载 N 首歌曲”提示。
+- Fixed repeated download-completion toasts when switching to the Library tab: converted completion/cancellation notifications to a one-shot event stream collected once at app navigation root and reset idle progress after local deletions.
 - 新增仓库内置高保真 Web 交互原型（`prototype/`）：在零编译环境下 1:1 预览首页、暮光黑胶双语播放页、全屏歌词、专辑/歌单一键下载、已下载列表（含仅删本地确认弹窗）与设置页，支持亮暗色与中英双语实时切换，作为后续界面美化的先行设计稿。
 - Added an in-repo high-fidelity Web interactive prototype (`prototype/`): previews Home, Twilight Vinyl bilingual player, full lyrics, one-click album/playlist downloads, Downloads management (with local-only delete dialog), and Settings with live light/dark and zh/en toggles as a zero-compile UI design precursor.
 - 新增离线「已下载」管理与一键下载体验：首页新增「已下载」入口（查看本地离线歌曲、占用空间、顺序/随机离线播放，支持单曲/多选/全部删除本地离线文件且不影响 Navidrome 服务器）；专辑详情页与歌单详情页新增一键「下载专辑 / 下载歌单」与实时进度/取消控制；统一将相关文案由「缓存」调整为「下载」。

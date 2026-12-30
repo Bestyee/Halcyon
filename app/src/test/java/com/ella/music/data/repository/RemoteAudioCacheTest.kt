@@ -77,4 +77,22 @@ class RemoteAudioCacheTest {
         assertTrue(RemoteAudioCache.revision.value > revBeforeClear)
         assertTrue(RemoteAudioCache.downloadedSongsFrom(songs).isEmpty())
     }
+
+    @Test
+    fun completionEventsDoNotReplayAndDeleteResetsInactiveProgress() {
+        val dir = tempFolder.newFolder("downloads-events")
+        RemoteAudioCache.initForTesting(dir)
+        val song = navidromeSong(10L, "nd-10", "Cached")
+        RemoteAudioCache.cacheFileFor(song)!!.writeBytes(ByteArray(256))
+
+        kotlinx.coroutines.runBlocking {
+            val job = RemoteAudioCache.cacheSongs(listOf(song), this)
+            job.join()
+        }
+        assertEquals(1, RemoteAudioCache.progress.value.completed)
+        assertTrue(RemoteAudioCache.completionEvents.replayCache.isEmpty())
+
+        assertTrue(RemoteAudioCache.deleteDownloadedSong(song))
+        assertEquals(RemoteAudioCache.Progress(), RemoteAudioCache.progress.value)
+    }
 }

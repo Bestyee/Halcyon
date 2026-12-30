@@ -9,14 +9,18 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ella.music.R
+import com.ella.music.ui.components.toast
 import androidx.navigation.NavHostController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -260,6 +264,19 @@ internal fun AppNavigation(
     val currentEntry by navController.currentBackStackEntryAsState()
     val backSourceEntry = currentEntry
     val backTargetEntry = navController.previousBackStackEntry
+    val appContext = LocalContext.current
+    LaunchedEffect(mainViewModel) {
+        mainViewModel.remoteDownloadCompletions.collect { p ->
+            if (p.total <= 0) return@collect
+            when {
+                p.cancelled -> appContext.toast(R.string.library_cache_cancelled)
+                p.failed == 0 && p.completed > 0 ->
+                    appContext.toast(appContext.getString(R.string.library_download_done_success, p.completed))
+                p.completed > 0 || p.failed > 0 ->
+                    appContext.toast(appContext.getString(R.string.library_cache_done, p.completed, p.failed))
+            }
+        }
+    }
     fun requestAlbumListRestore(entry: androidx.navigation.NavBackStackEntry) {
         if (entry.destination.route == Screen.Album.route) {
             entry.savedStateHandle[AlbumListRestoreScrollRequestKey] =

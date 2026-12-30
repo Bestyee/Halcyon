@@ -254,18 +254,6 @@ internal fun LibraryScreen(
     var aiInterpretationSong by remember { mutableStateOf<Song?>(null) }
     var listCoversEnabled by remember { mutableStateOf(false) }
     var pendingConfirmDeleteSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
-    val remoteCacheProgress by mainViewModel.remoteAudioCacheProgress.collectAsState()
-    LaunchedEffect(remoteCacheProgress.active, remoteCacheProgress.completed, remoteCacheProgress.failed, remoteCacheProgress.cancelled) {
-        val p = remoteCacheProgress
-        if (p.active || p.total <= 0) return@LaunchedEffect
-        if (p.cancelled) {
-            context.toast(R.string.library_cache_cancelled)
-        } else if (p.failed == 0 && p.completed > 0) {
-            context.toast(context.getString(R.string.library_download_done_success, p.completed))
-        } else if (p.completed > 0 || p.failed > 0) {
-            context.toast(context.getString(R.string.library_cache_done, p.completed, p.failed))
-        }
-    }
 
     var scrollToTopRequest by remember { mutableStateOf(0) }
     var libraryTopBarHeightPx by remember { mutableIntStateOf(0) }

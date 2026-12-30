@@ -15,8 +15,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -58,6 +61,9 @@ object RemoteAudioCache {
 
     private val _progress = MutableStateFlow(Progress())
     val progress: StateFlow<Progress> = _progress.asStateFlow()
+
+    private val _completionEvents = MutableSharedFlow<Progress>(extraBufferCapacity = 4)
+    val completionEvents: SharedFlow<Progress> = _completionEvents.asSharedFlow()
 
     private val _revision = MutableStateFlow(0L)
     val revision: StateFlow<Long> = _revision.asStateFlow()
@@ -104,10 +110,17 @@ object RemoteAudioCache {
     fun totalDownloadedBytes(songs: List<Song>): Long =
         songs.sumOf { downloadedBytesFor(it) }
 
+    private fun resetInactiveProgress() {
+        if (!_progress.value.active) {
+            _progress.value = Progress()
+        }
+    }
+
     fun deleteDownloadedSong(song: Song): Boolean {
         val file = localFileIfCached(song) ?: return false
         val deleted = runCatching { file.delete() }.getOrDefault(false)
         if (deleted) {
+            resetInactiveProgress()
             _revision.value += 1L
         }
         return deleted
@@ -122,6 +135,7 @@ object RemoteAudioCache {
             }
         }
         if (removed > 0) {
+            resetInactiveProgress()
             _revision.value += 1L
         }
         return removed
@@ -162,13 +176,19 @@ object RemoteAudioCache {
     fun clearAll() {
         runCatching { cacheDir?.deleteRecursively() }
         cacheDir?.mkdirs()
+        resetInactiveProgress()
         _revision.value += 1L
     }
 
     fun cancel() {
+        val wasRunning = runningJob != null || _progress.value.active
         runningJob?.cancel()
         runningJob = null
-        _progress.value = _progress.value.copy(active = false, cancelled = true)
+        if (wasRunning) {
+            val cancelled = _progress.value.copy(active = false, cancelled = true)
+            _progress.value = cancelled
+            _completionEvents.tryEmit(cancelled)
+        }
     }
 
     /**
@@ -209,12 +229,14 @@ object RemoteAudioCache {
                         }
                     }
                 }
-                _progress.value = Progress(
+                val finished = Progress(
                     active = false,
                     completed = completed.get(),
                     total = targets.size,
                     failed = failed.get()
                 )
+                _progress.value = finished
+                _completionEvents.tryEmit(finished)
             } catch (cancelled: CancellationException) {
                 _progress.value = Progress(
                     active = false,
