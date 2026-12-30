@@ -915,8 +915,4 @@ internal fun migratedHomeItems(order: String, hidden: String, shortcuts: Boolean
 internal fun normalizeHomeSearchTarget(value: String): String =
     value.takeIf { it in setOf("local", "lx", "musicfree") } ?: "local"
 
-internal fun resolveHomeSearchTarget(librarySource: String, preference: String): String = when {
-    librarySource == SettingsManager.LIBRARY_SOURCE_NETEASE -> "netease"
-    com.ella.music.data.sourceplugin.isSourcePluginKey(librarySource) -> "sourceplugin"
-    else -> normalizeHomeSearchTarget(preference)
-}
+internal fun resolveHomeSearchTarget(librarySource: String, preference: String): String = "local"

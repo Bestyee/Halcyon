@@ -74,7 +74,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import com.ella.music.data.AllFilesAccess
 import com.ella.music.data.BottomBarGlassEffect
 import com.ella.music.data.BottomBarStyle
 import com.ella.music.data.SettingsManager
@@ -122,11 +121,6 @@ import com.ella.music.player.DesktopLyricService
 import com.ella.music.ui.player.PlayerScreen
 import com.ella.music.ui.player.AppNowPlayingFlowBackground
 import com.ella.music.ui.player.rememberAppNowPlayingArtwork
-import com.ella.music.ui.settings.BackupType
-import com.ella.music.ui.settings.WebDavCloudRestoreCoordinator
-import com.ella.music.ui.settings.availableBackupTypes
-import com.ella.music.ui.settings.hasPortableBackupAssets
-import com.ella.music.ui.settings.toWebDavRestoreTypes
 import com.ella.music.ui.search.LocalLibrarySearchDockState
 import com.ella.music.ui.search.rememberLibrarySearchDockState
 import com.ella.music.viewmodel.MainViewModel
@@ -214,10 +208,7 @@ fun EllaApp(
     }
     val currentRoute = if (navigationRoute == MAIN_PAGES_ROUTE) mainPageState.selectedRoute else navigationRoute
     val scope = rememberCoroutineScope()
-    val pendingWebDavRestore by WebDavCloudRestoreCoordinator.pending.collectAsState()
     val pendingAppUpgradeNotice by com.ella.music.data.AppUpgradeNotice.pending.collectAsState()
-    val webDavRestoreDefaults by settingsManager.webDavRestoreDefaultTypes.collectAsState(initial = "")
-    var webDavRestoreBusy by remember { mutableStateOf(false) }
     val mainActivity = context as? MainActivity
     val launchIntent = remember { activity?.intent }
     val currentProcessingIntent = remember { mutableStateOf(launchIntent) }
@@ -629,17 +620,6 @@ fun EllaApp(
         }.isSuccess
         if (!wizardAlreadyOpen) {
             navController.navigate(Screen.SettingsWizard.route)
-        }
-    }
-
-    val allFilesAccessLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) {
-        scope.launch {
-            settingsManager.setAllFilesAccessPromptHandled(true)
-            if (AllFilesAccess.isGranted(context)) {
-                mainViewModel.scanMusic()
-            }
         }
     }
 
@@ -1262,21 +1242,6 @@ fun EllaApp(
                 }
             }
 
-            AllFilesAccessPromptDialog(
-                show = showAllFilesAccessPrompt,
-                onDismiss = {
-                    showAllFilesAccessPrompt = false
-                    scope.launch { settingsManager.setAllFilesAccessPromptHandled(true) }
-                },
-                onConfirm = {
-                    showAllFilesAccessPrompt = false
-                    scope.launch { settingsManager.setAllFilesAccessPromptHandled(true) }
-                    runCatching {
-                        allFilesAccessLauncher.launch(AllFilesAccess.settingsIntent(context))
-                    }
-                }
-            )
-
             LocalPlaylistScanPromptDialog(
                 show = showLocalPlaylistScanPrompt,
                 onDismiss = {
@@ -1340,37 +1305,6 @@ fun EllaApp(
                 onLater = { com.ella.music.data.AppUpgradeNotice.acknowledge(context) }
             )
 
-            val cloudCandidate = pendingWebDavRestore
-            WebDavCloudRestorePromptDialog(
-                show = cloudCandidate != null,
-                restoring = webDavRestoreBusy,
-                onDismiss = {
-                    cloudCandidate ?: return@WebDavCloudRestorePromptDialog
-                    scope.launch { WebDavCloudRestoreCoordinator.dismiss(context, cloudCandidate) }
-                },
-                onRestore = {
-                    cloudCandidate ?: return@WebDavCloudRestorePromptDialog
-                    val availableTypes = cloudCandidate.root.availableBackupTypes(
-                        cloudCandidate.root.hasPortableBackupAssets()
-                    )
-                    val configuredTypes = webDavRestoreDefaults.toWebDavRestoreTypes().intersect(availableTypes)
-                    val selectedTypes = configuredTypes.ifEmpty {
-                        availableTypes.ifEmpty { BackupType.entries.toSet() }
-                    }
-                    webDavRestoreBusy = true
-                    scope.launch {
-                        runCatching {
-                            WebDavCloudRestoreCoordinator.restore(context, cloudCandidate, selectedTypes)
-                        }.onSuccess {
-                            mainViewModel.scanMusic()
-                            context.toast(R.string.settings_backup_restore_success)
-                        }.onFailure {
-                            context.toast(R.string.settings_backup_restore_failed, Toast.LENGTH_LONG)
-                        }
-                        webDavRestoreBusy = false
-                    }
-                }
-            )
             ShuffleAllShortcutConfirmationDialog(
                 show = pendingShuffleAllConfirmation,
                 onDismiss = { pendingShuffleAllConfirmation = false },

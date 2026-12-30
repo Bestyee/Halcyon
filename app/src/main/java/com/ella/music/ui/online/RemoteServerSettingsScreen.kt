@@ -31,11 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.ella.music.R
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.isInsecureHttpUrl
-import com.ella.music.data.remote.EmbyService
 import com.ella.music.data.remote.NavidromeService
 import com.ella.music.data.remote.RemoteMusicProvider
 import com.ella.music.data.remote.RemoteMusicSourceConfig
@@ -44,7 +44,6 @@ import com.ella.music.data.remote.isSubsonicLike
 import com.ella.music.ui.components.ConfirmDangerDialog
 import com.ella.music.ui.components.EllaSmallTopAppBar
 import com.ella.music.ui.components.ellaPageBackground
-import com.ella.music.ui.folder.WebDavTextField
 import com.ella.music.ui.settings.SettingsCardGroup
 import com.ella.music.ui.settings.rememberSettingsLazyListState
 import kotlinx.coroutines.launch
@@ -52,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.LaunchedEffect
@@ -245,7 +245,6 @@ fun RemoteServerEditorScreen(
     val scope = rememberCoroutineScope()
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val navidromeService = remember(context) { NavidromeService(context) }
-    val embyService = remember(context) { EmbyService(context) }
     val isSubsonicLike = provider.isSubsonicLike
     val providerName = stringResource(
         when (provider) {
@@ -333,23 +332,7 @@ fun RemoteServerEditorScreen(
                             RemoteMusicProvider.Lx -> error("Unsupported Subsonic-like provider: ${provider.id}")
                         }
                     } else {
-                        val login = embyService.login(trimmedUrl, user.trim(), password)
-                        val config = RemoteMusicSourceConfig(
-                            provider = provider,
-                            baseUrl = trimmedUrl,
-                            username = user.trim(),
-                            token = login.token,
-                            userId = login.userId,
-                            serverName = login.serverName
-                        )
-                        when (provider) {
-                            RemoteMusicProvider.Emby -> settingsManager.upsertEmbyServer(
-                                SavedRemoteServer(id = id, name = displayName, config = config)
-                            )
-                            RemoteMusicProvider.Lx,
-                            RemoteMusicProvider.Navidrome,
-                            RemoteMusicProvider.OpenSubsonic -> error("Unsupported provider for Emby login path: ${provider.id}")
-                        }
+                        error("Unsupported remote server provider: ${provider.id}")
                     }
                 }.onSuccess {
                     context.toast(context.getString(R.string.remote_source_saved_named, providerName))
@@ -495,4 +478,22 @@ fun RemoteServerEditorScreen(
             }
         }
     }
+}
+
+@Composable
+private fun WebDavTextField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    modifier: Modifier = Modifier.fillMaxWidth()
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        singleLine = true,
+        visualTransformation = visualTransformation,
+        modifier = modifier
+    )
 }

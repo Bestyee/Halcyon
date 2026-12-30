@@ -15,8 +15,6 @@ import com.ella.music.data.PlaylistImportMode
 import com.ella.music.data.PlaylistStore
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.PlaybackHistoryEntry
-import com.ella.music.data.netease.toPlaybackHistoryEntry
-import com.ella.music.data.sourceplugin.toPlaybackHistoryEntry
 import com.ella.music.data.PlaybackHistorySource
 import com.ella.music.data.PlaybackStatsStore
 import com.ella.music.data.SongPlaybackStats
@@ -71,11 +69,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val openSubsonicCollectionsStore = OpenSubsonicCollectionsStore.getInstance(application)
     private val playbackStatsStore = PlaybackStatsStore.getInstance(application)
     private val lastFmHistoryStore = LastFmHistoryStore.getInstance(application)
-    private val neteaseLinkResolver = MainNeteaseLinkResolver(
-        repository = repository,
-        songsForArtist = ::getSongsForArtist,
-        songsForAlbum = ::getSongsForAlbum
-    )
 
     val songs: StateFlow<List<Song>> = repository.songs
 
@@ -108,70 +101,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             existingHistory = localHistory
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-    private val neteaseLibraryStoreForHistory = com.ella.music.data.netease.NeteaseLibraryStore.getInstance(application)
-    /** Recent plays of the active account-source plugin (empty for every other source). */
-    @kotlinx.coroutines.ExperimentalCoroutinesApi
-    private val pluginRecentPlays: kotlinx.coroutines.flow.Flow<List<com.ella.music.data.sourceplugin.SourcePluginRecentPlay>> =
-        settingsManager.librarySource.flatMapLatest { source: String ->
-            if (!com.ella.music.data.sourceplugin.isSourcePluginKey(source)) flowOf(emptyList())
-            else com.ella.music.data.sourceplugin.SourcePluginRegistry.recentPlaysFor(getApplication<Application>(), source)
-        }
-    /** In a remote-account library the account's cloud history is merged in directly (#NetEase history). */
-    private val neteaseCloudHistory: kotlinx.coroutines.flow.Flow<List<PlaybackHistoryEntry>> = combine(
-        neteaseLibraryStoreForHistory.recentPlays,
-        pluginRecentPlays,
-        settingsManager.librarySource
-    ) { plays, pluginPlays, source ->
-        when {
-            source == SettingsManager.LIBRARY_SOURCE_NETEASE -> plays.map { it.toPlaybackHistoryEntry() }
-            com.ella.music.data.sourceplugin.isSourcePluginKey(source) ->
-                pluginPlays.map { it.toPlaybackHistoryEntry() }
-            else -> emptyList()
-        }
-    }
-    /** Cloud songs are not all in the favourites library; exposing them lets history rows resolve and play. */
-    val neteaseHistorySongs: StateFlow<List<Song>> = combine(
-        neteaseLibraryStoreForHistory.recentPlays,
-        pluginRecentPlays,
-        settingsManager.librarySource
-    ) { plays, pluginPlays, source ->
-        when {
-            source == SettingsManager.LIBRARY_SOURCE_NETEASE -> plays.map { it.song }.distinctBy { it.onlineId }
-            com.ella.music.data.sourceplugin.isSourcePluginKey(source) ->
-                pluginPlays.map { it.song }.distinctBy { it.onlineId }
-            else -> emptyList()
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val neteaseHistorySongs: StateFlow<List<Song>> = MutableStateFlow(emptyList())
 
-    fun refreshNeteaseHistory(force: Boolean = false) {
-        viewModelScope.launch {
-            val source = settingsManager.librarySource.first()
-            if (source == SettingsManager.LIBRARY_SOURCE_NETEASE) {
-                neteaseLibraryStoreForHistory.refreshRecentPlays(force)
-            } else if (com.ella.music.data.sourceplugin.isSourcePluginKey(source)) {
-                com.ella.music.data.sourceplugin.SourcePluginRegistry
-                    .libraryStoreForSource(getApplication(), source)?.refreshRecentPlays(force)
-            }
-        }
-    }
+    fun refreshNeteaseHistory(force: Boolean = false) {}
 
     /** Immediate sessions used by the home-page "recently played" list. */
     val recentPlaybackHistory: StateFlow<List<PlaybackHistoryEntry>> = combine(
         playbackStatsStore.recentHistory,
         lastFmHistoryStore.history,
         listeningHistorySource,
-        playbackStatsStore.hiddenRemoteHistoryEntryIds,
-        neteaseCloudHistory
-    ) { local, lastFm, source, hiddenRemoteEntryIds, netease ->
+        playbackStatsStore.hiddenRemoteHistoryEntryIds
+    ) { local, lastFm, source, hiddenRemoteEntryIds ->
         val remote = lastFm.map { it.toPlaybackHistoryEntry() }
             .filterNot { it.entryId in hiddenRemoteEntryIds }
-        val base = when (source) {
+        when (source) {
             ListeningHistorySource.Local -> local
             ListeningHistorySource.LastFm -> remote
             ListeningHistorySource.Combined -> mergePlaybackHistorySources(local, remote)
         }
-        val cloud = netease.filterNot { it.entryId in hiddenRemoteEntryIds }
-        if (cloud.isEmpty()) base else mergePlaybackHistorySources(base, cloud)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Qualified history: local sessions appear only after the configured #419 threshold. */
@@ -223,26 +170,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     suspend fun localSearchSnapshot() = repository.localSearchSnapshot()
 
-    @kotlinx.coroutines.ExperimentalCoroutinesApi
-    private val remoteLibraryPlaylists = settingsManager.librarySource.flatMapLatest { source: String ->
-        when {
-            source == SettingsManager.LIBRARY_SOURCE_NETEASE ->
-                com.ella.music.data.netease.NeteaseLibraryStore.getInstance(getApplication<Application>()).playlists
-            com.ella.music.data.sourceplugin.isSourcePluginKey(source) ->
-                com.ella.music.data.sourceplugin.SourcePluginRegistry.playlistsFor(getApplication<Application>(), source)
-            else -> flowOf(emptyList())
-        }
-    }
-    @kotlinx.coroutines.ExperimentalCoroutinesApi
     val playlists: StateFlow<List<UserPlaylist>> = combine(
         playlistStore.playlists,
-        openSubsonicCollectionsStore.playlists,
-        remoteLibraryPlaylists,
-        settingsManager.librarySource
-    ) { localPlaylists, remotePlaylists, onlinePlaylists, source ->
-        if (source == SettingsManager.LIBRARY_SOURCE_NETEASE ||
-            com.ella.music.data.sourceplugin.isSourcePluginKey(source)
-        ) onlinePlaylists else localPlaylists + remotePlaylists
+        openSubsonicCollectionsStore.playlists
+    ) { localPlaylists, remotePlaylists ->
+        localPlaylists + remotePlaylists
     }.stateIn(viewModelScope, SharingStarted.Eagerly, playlistStore.playlists.value)
     private val _libraryCacheLoaded = MutableStateFlow(false)
     val libraryCacheLoaded: StateFlow<Boolean> = _libraryCacheLoaded.asStateFlow()
@@ -368,9 +300,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val ownerJob = currentCoroutineContext()[Job]
         repository.startScanning()
         val summary = try {
-            if (source == SettingsManager.LIBRARY_SOURCE_SMB) withContext(Dispatchers.IO) {
-                com.ella.music.data.smb.SmbMetadataCache.trim(getApplication())
-            }
             repository.loadRemoteLibrary(source, forceRefresh = forceRefresh)
         } finally {
             if (scanJob === ownerJob) {
@@ -379,38 +308,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         openSubsonicCollectionsStore.refreshForLibrarySource(source)
-        refreshAccountLibraryStore(source)
         repository.emitScanSummary(summary)
         _libraryCacheLoaded.value = true
         preloadLibrarySearchSnapshot()
-        startWebDavMetadataHydrationIfNeeded(source)
     }
 
-    private suspend fun refreshAccountLibraryStore(source: String) {
-        if (source == SettingsManager.LIBRARY_SOURCE_NETEASE) {
-            try { com.ella.music.data.netease.NeteaseLibraryStore.getInstance(getApplication()).refresh(false) }
-            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-            catch (_: Exception) { /* Account settings exposes the sync error; preserve the last snapshot. */ }
-            com.ella.music.data.netease.NeteaseLibraryStore.getInstance(getApplication()).refreshRecentPlays()
-        } else if (com.ella.music.data.sourceplugin.isSourcePluginKey(source)) {
-            val store = com.ella.music.data.sourceplugin.SourcePluginRegistry
-                .libraryStoreForSource(getApplication(), source) ?: return
-            try { store.refresh(false) }
-            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-            catch (_: Exception) { /* Account settings exposes the sync error; preserve the last snapshot. */ }
-            store.refreshRecentPlays()
-        }
-    }
-
-    private fun startWebDavMetadataHydrationIfNeeded(source: String) {
-        webDavMetadataHydrationJob?.cancel()
-        webDavMetadataHydrationJob = null
-        if (source !in setOf(SettingsManager.LIBRARY_SOURCE_WEBDAV, SettingsManager.LIBRARY_SOURCE_SMB,
-                SettingsManager.LIBRARY_SOURCE_FTP, SettingsManager.LIBRARY_SOURCE_SFTP)) return
-        webDavMetadataHydrationJob = viewModelScope.launch(Dispatchers.IO) {
-            repository.trimRemoteMetadataCaches()
-        }
-    }
+    private fun startWebDavMetadataHydrationIfNeeded(source: String) {}
 
     fun fullRescanMusic() {
         scanMusic(fullRescan = true, deepRescan = true)
@@ -594,7 +497,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 repository.loadCachedLibrary()
             }
             openSubsonicCollectionsStore.refreshForLibrarySource(source)
-            refreshAccountLibraryStore(source)
             _libraryCacheLoaded.value = true
             preloadLibrarySearchSnapshot()
         }
@@ -682,11 +584,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return containsMetadataCategory(songs.value, type, name)
     }
 
-    suspend fun getNeteaseArtistUrlForArtist(artistName: String): String? =
-        neteaseLinkResolver.artistUrlForArtist(artistName)
+    suspend fun getNeteaseArtistUrlForArtist(artistName: String): String? = null
 
-    suspend fun getNeteaseAlbumUrlForAlbum(albumId: Long): String? =
-        neteaseLinkResolver.albumUrlForAlbum(albumId)
+    suspend fun getNeteaseAlbumUrlForAlbum(albumId: Long): String? = null
 
     fun getAlbumArtUri(albumId: Long) = repository.getAlbumArtUri(albumId)
 

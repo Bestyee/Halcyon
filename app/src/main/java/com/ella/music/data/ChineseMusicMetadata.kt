@@ -123,7 +123,7 @@ internal object ChineseMusicMetadata {
         artist(name, source, networkClient, allowAlternateScript = false)
 
     suspend fun album(source: AlbumInfoSource, album: Album?, songs: List<Song>, neteaseUrl: String?): String? = withContext(Dispatchers.IO) {
-        if (source == AlbumInfoSource.Netease) return@withContext NeteaseAlbumDescriptionFetcher.fetchDescription(album, songs, neteaseUrl)
+        if (source == AlbumInfoSource.Netease) return@withContext null
         val name = album?.name.orEmpty().ifBlank { songs.firstOrNull()?.album.orEmpty() }.trim()
         val artist = album?.artist.orEmpty().ifBlank { songs.firstOrNull()?.artist.orEmpty() }.trim()
         if (name.isBlank()) return@withContext null

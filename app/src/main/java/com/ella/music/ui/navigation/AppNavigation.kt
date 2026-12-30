@@ -38,18 +38,8 @@ import com.ella.music.ui.artist.ArtistListScreen
 import com.ella.music.ui.artist.ArtistScreen
 import com.ella.music.ui.category.MetadataCategoryDetailScreen
 import com.ella.music.ui.category.MetadataCategoryScreen
-import com.ella.music.ui.folder.FolderDetailScreen
-import com.ella.music.ui.folder.FolderPlaylistDetailScreen
-import com.ella.music.ui.folder.FolderPlaylistsScreen
-import com.ella.music.ui.folder.FolderScreen
-import com.ella.music.ui.folder.ScanSettingsScreen
-import com.ella.music.ui.folder.WebDavScreen
 import com.ella.music.ui.home.HomeScreen
 import com.ella.music.ui.home.LibraryScreen
-import com.ella.music.ui.online.MusicFreeOnlineScreen
-import com.ella.music.ui.online.MusicFreePluginSettingsScreen
-import com.ella.music.ui.online.LxOnlineScreen
-import com.ella.music.ui.online.LxSourceSettingsScreen
 import com.ella.music.ui.online.RemoteServerSettingsScreen
 import com.ella.music.ui.online.RemoteServerEditorScreen
 import com.ella.music.ui.playlist.PlaylistDetailScreen
@@ -311,28 +301,10 @@ internal fun AppNavigation(
 
     fun navigateRestorableTopLevel(route: String) {
         if (com.ella.music.MainPageNavigation.select(navController, route)) return
-        val resetFolder = com.ella.music.ui.folder.FolderHierarchySession.consumeRoot(route)
         navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = !resetFolder }
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
-            restoreState = !resetFolder
-        }
-    }
-
-    val closeFolderHierarchy: () -> Unit = {
-        com.ella.music.ui.folder.FolderHierarchySession.requestRoot()
-        listOf(
-            Screen.Folder.route,
-            Screen.Folder.baseRoute,
-            Screen.Folder.createRoute(false),
-            Screen.Folder.createRoute(true)
-        ).forEach { route -> runCatching { navController.clearBackStack(route) } }
-        if (!com.ella.music.MainPageNavigation.select(navController, Screen.Home.route)) {
-            navController.navigate(Screen.Home.route) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = false }
-                launchSingleTop = true
-                restoreState = false
-            }
+            restoreState = true
         }
     }
 
@@ -470,47 +442,6 @@ internal fun AppNavigation(
                     onBack = onMainPageBack,
                     onArtistClick = { artistName ->
                         navController.navigate(Screen.ArtistDetail.createRoute(artistName))
-                    }
-                )
-
-            }
-            Screen.Folder.route -> {
-                val fromDock = pageArguments?.getBoolean("fromDock") == true
-                FolderScreen(
-                    mainViewModel = mainViewModel,
-                    playerViewModel = playerViewModel,
-                    showBackButton = !(fromDock && isDockItem(SettingsManager.BOTTOM_DOCK_ITEM_FOLDER_TREE)),
-                    onBack = onMainPageBack,
-                    onNavigateToPlayer = onNavigateToPlayer,
-                    onNavigateToLibraryAnalysis = { navController.navigate(Screen.LibraryAnalysis.route) },
-                    onNavigateToScanSettings = { navController.navigate(Screen.ScanSettings.createRoute()) },
-                    onFolderClick = { folderPath ->
-                        navController.navigate(Screen.FolderDetail.createRoute(folderPath))
-                    },
-                    onClose = closeFolderHierarchy
-                )
-
-            }
-            Screen.ScanSettings.route -> {
-                val fromDock = pageArguments?.getBoolean("fromDock") == true
-                SettingsLevel3Or4Scope(closeSettings) {
-                    ScanSettingsScreen(
-                        mainViewModel = mainViewModel,
-                        showBackButton = !(fromDock && isDockItem(SettingsManager.BOTTOM_DOCK_ITEM_SCAN_SETTINGS)),
-                        onBack = onMainPageBack,
-                        highlightKey = pageArguments?.getString("highlight").orEmpty()
-                    )
-                }
-
-            }
-            Screen.FolderPlaylists.route -> {
-                FolderPlaylistsScreen(
-                    mainViewModel = mainViewModel,
-                    playerViewModel = playerViewModel,
-                    showBackButton = !fromPager,
-                    onBack = onMainPageBack,
-                    onOpenPlaylist = { playlistId ->
-                        navController.navigate(Screen.FolderPlaylistDetail.createRoute(playlistId))
                     }
                 )
 
@@ -823,28 +754,6 @@ internal fun AppNavigation(
         }
 
         navigationPage(
-            route = Screen.FolderPlaylistDetail.route,
-            arguments = listOf(navArgument("playlistId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val playlistId = java.net.URLDecoder.decode(
-                backStackEntry.arguments?.getString("playlistId").orEmpty(),
-                "UTF-8"
-            )
-            FolderPlaylistDetailScreen(
-                playlistId = playlistId,
-                mainViewModel = mainViewModel,
-                playerViewModel = playerViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToPlayer = onNavigateToPlayer,
-                onNavigateToFolder = { path ->
-                    navController.navigate(Screen.FolderDetail.createRoute(path))
-                },
-                onNavigateToAlbum = { albumId -> navController.navigate(Screen.AlbumDetail.createRoute(albumId)) },
-                onNavigateToArtist = { artistName -> navController.navigate(Screen.ArtistDetail.createRoute(artistName)) }
-            )
-        }
-
-        navigationPage(
             route = Screen.MetadataCategory.route,
             arguments = listOf(
                 navArgument("type") { type = NavType.StringType },
@@ -918,33 +827,6 @@ internal fun AppNavigation(
             )
         }
 
-        navigationPage(Screen.WebDav.route) {
-            WebDavScreen(
-                mainViewModel = mainViewModel,
-                playerViewModel = playerViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToPlayer = onNavigateToPlayer,
-                onNavigateToSmb = { navController.navigate(Screen.Smb.route) }
-            )
-        }
-        navigationPage(Screen.Smb.route) {
-            com.ella.music.ui.folder.SmbScreen(mainViewModel, playerViewModel,
-                onBack = { navController.popBackStack() }, onNavigateToPlayer = onNavigateToPlayer)
-        }
-        navigationPage(Screen.WebDavLibrary.route) {
-            com.ella.music.ui.settings.FileLibrarySettingsScreen(SettingsManager.LIBRARY_SOURCE_WEBDAV, mainViewModel,
-                onBack = { navController.popBackStack() }, onBrowse = { navController.navigate(Screen.WebDav.route) })
-        }
-        navigationPage(Screen.TransferLibrary.route,
-            arguments = listOf(navArgument("source") { type = NavType.StringType })) { entry ->
-            com.ella.music.ui.settings.TransferLibrarySettingsScreen(entry.arguments?.getString("source").orEmpty(), mainViewModel,
-                onBack = { navController.popBackStack() })
-        }
-        navigationPage(Screen.SmbLibrary.route) {
-            com.ella.music.ui.settings.FileLibrarySettingsScreen(SettingsManager.LIBRARY_SOURCE_SMB, mainViewModel,
-                onBack = { navController.popBackStack() }, onBrowse = { navController.navigate(Screen.Smb.route) })
-        }
-
         navigationPage(
             route = Screen.ArtistDetail.route,
             arguments = listOf(navArgument("artistName") { type = NavType.StringType })
@@ -965,33 +847,6 @@ internal fun AppNavigation(
                     navController.navigate(Screen.MetadataCategoryDetail.createRoute(type, name))
                 },
                 onNavigateToPlayer = onNavigateToPlayer
-            )
-        }
-
-        navigationPage(
-            route = Screen.FolderDetail.route,
-            arguments = listOf(navArgument("folderPath") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val folderPath = java.net.URLDecoder.decode(
-                backStackEntry.arguments?.getString("folderPath") ?: "",
-                "UTF-8"
-            )
-            FolderDetailScreen(
-                folderPath = folderPath,
-                mainViewModel = mainViewModel,
-                playerViewModel = playerViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToAlbum = { albumId ->
-                    navController.navigate(Screen.AlbumDetail.createRoute(albumId))
-                },
-                onNavigateToArtist = { artistName ->
-                    navController.navigate(Screen.ArtistDetail.createRoute(artistName))
-                },
-                onFolderClick = { childFolderPath ->
-                    navController.navigate(Screen.FolderDetail.createRoute(childFolderPath))
-                },
-                onNavigateToPlayer = onNavigateToPlayer,
-                onClose = closeFolderHierarchy
             )
         }
 
@@ -1331,71 +1186,6 @@ internal fun AppNavigation(
             LogScreen(
                 onBack = { navController.popBackStack() }
             )
-        }
-
-        navigationPage(Screen.MusicFreeOnline.route) {
-            MusicFreeOnlineScreen(
-                mainViewModel = mainViewModel,
-                playerViewModel = playerViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToPlayer = onNavigateToPlayer,
-                onNavigateToPluginSettings = { navController.navigate(Screen.MusicFreePlugins.route) },
-                onNavigateToAlbum = { navController.navigate(Screen.AlbumDetail.createRoute(it)) },
-                onNavigateToArtist = { navController.navigate(Screen.ArtistDetail.createRoute(it)) }
-            )
-        }
-        navigationPage(Screen.MusicFreePlugins.route) {
-            SettingsLevel3Or4Scope(closeSettings) {
-                MusicFreePluginSettingsScreen(onBack = { navController.popBackStack() })
-            }
-        }
-
-        navigationPage(Screen.NeteaseSearch.route) {
-            com.ella.music.ui.online.NeteaseSearchScreen(
-                mainViewModel, playerViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToAlbum = { navController.navigate(Screen.AlbumDetail.createRoute(it)) },
-                onNavigateToArtist = { navController.navigate(Screen.ArtistDetail.createRoute(it)) },
-                onNavigateToPlayer = onNavigateToPlayer
-            )
-        }
-        navigationPage(Screen.SourcePluginSearch.route) {
-            com.ella.music.ui.online.SourcePluginSearchScreen(
-                mainViewModel, playerViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToAlbum = { navController.navigate(Screen.AlbumDetail.createRoute(it)) },
-                onNavigateToArtist = { navController.navigate(Screen.ArtistDetail.createRoute(it)) },
-                onNavigateToPlayer = onNavigateToPlayer
-            )
-        }
-        navigationPage(Screen.SourcePluginSettings.route) {
-            SettingsLevel3Or4Scope(closeSettings) {
-                com.ella.music.ui.settings.SourcePluginSettingsScreen(
-                    onBack = { navController.popBackStack() },
-                    mainViewModel = mainViewModel
-                )
-            }
-        }
-        navigationPage(Screen.LxOnline.route) {
-            LxOnlineScreen(
-                mainViewModel = mainViewModel,
-                playerViewModel = playerViewModel,
-                providerOverride = RemoteMusicProvider.Lx,
-                titleOverride = "LX Music",
-                onBack = { navController.popBackStack() },
-                onNavigateToPlayer = onNavigateToPlayer,
-                onNavigateToSourceSettings = { navController.navigate(Screen.LxSourceSettings.route) },
-                onNavigateToAlbum = { albumId -> navController.navigate(Screen.AlbumDetail.createRoute(albumId)) },
-                onNavigateToArtist = { artistName -> navController.navigate(Screen.ArtistDetail.createRoute(artistName)) }
-            )
-        }
-
-        navigationPage(Screen.LxSourceSettings.route) {
-            SettingsLevel3Or4Scope(closeSettings) {
-                LxSourceSettingsScreen(
-                    onBack = { navController.popBackStack() }
-                )
-            }
         }
 
         navigationPage(Screen.Analytics.route) { backStackEntry ->

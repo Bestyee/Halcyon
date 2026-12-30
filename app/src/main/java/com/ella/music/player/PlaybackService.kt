@@ -30,18 +30,11 @@ import com.ella.music.R
 import com.ella.music.MainActivity
 import com.ella.music.data.AppLogStore
 import com.ella.music.data.SettingsManager
-import com.ella.music.data.LxSourceConfig
-import com.ella.music.data.MusicFreePluginConfig
 import com.ella.music.data.PlaylistStore
-import com.ella.music.data.decodeNeteaseKey
+import com.ella.music.data.allowUserConfiguredCleartext
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.primaryEndMs
-import com.ella.music.data.neteaseShareSongUrl
-import com.ella.music.data.netease.NETEASE_SCHEME
-import com.ella.music.data.netease.NeteasePlaybackProvider
 import com.ella.music.data.repository.MusicRepository
-import com.ella.music.data.webdav.WebDavClient
-import com.ella.music.data.webdav.WebDavConfig
 import com.ella.music.dsp.TenBandEqualizer
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
@@ -65,26 +58,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import android.os.Bundle
-
-internal data class NeteasePlaybackReloadConfig(
-    val provider: NeteasePlaybackProvider,
-    val quality: String,
-    val lxSource: LxSourceConfig? = null,
-    val musicFreePlugin: MusicFreePluginConfig? = null
-)
-
-/** Inactive providers and unrelated plugin edits must not restart the audible song. */
-internal fun neteasePlaybackReloadConfig(
-    provider: NeteasePlaybackProvider,
-    officialQuality: String,
-    onlineQuality: String,
-    lxSource: LxSourceConfig?,
-    musicFreePlugin: MusicFreePluginConfig?
-): NeteasePlaybackReloadConfig = when (provider) {
-    NeteasePlaybackProvider.Official -> NeteasePlaybackReloadConfig(provider, officialQuality)
-    NeteasePlaybackProvider.Lx -> NeteasePlaybackReloadConfig(provider, onlineQuality, lxSource = lxSource)
-    NeteasePlaybackProvider.MusicFree -> NeteasePlaybackReloadConfig(provider, onlineQuality, musicFreePlugin = musicFreePlugin)
-}
 
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
@@ -234,7 +207,6 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         )
-        var webDavConfig = currentWebDavConfig(settingsManager)
         appShuffleEnabled = loadAppShuffleEnabled()
         previousButtonAction = runBlocking(Dispatchers.IO) {
             settingsManager.previousButtonAction.first()
@@ -249,7 +221,13 @@ class PlaybackService : MediaLibraryService() {
         bluetoothAutoPlayEnabled = runBlocking(Dispatchers.IO) {
             settingsManager.bluetoothAutoPlay.first()
         }
-        val playbackHttpClient = WebDavClient.newAuthenticatedOkHttpClient { webDavConfig }
+        val playbackHttpClient = okhttp3.OkHttpClient.Builder()
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .allowUserConfiguredCleartext()
+            .build()
         val httpDataSourceFactory = OkHttpDataSource.Factory(playbackHttpClient)
         serviceScope.launch {
             settingsManager.previousButtonAction.collect { action ->
@@ -319,23 +297,6 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         serviceScope.launch {
-            combine(
-                settingsManager.webDavUrl,
-                settingsManager.webDavUsername,
-                settingsManager.webDavPassword,
-                settingsManager.webDavCustomHeaders
-            ) { url, username, password, customHeaders ->
-                WebDavConfig(
-                    url = url,
-                    username = username,
-                    password = password,
-                    customHeaders = customHeaders
-                )
-            }.collect { config ->
-                webDavConfig = config
-            }
-        }
-        serviceScope.launch {
             settingsManager.usbDacMode.collect { _ ->
                 usbAudioController.applyUsbRoutingIfEnabled()
             }
@@ -345,47 +306,8 @@ class PlaybackService : MediaLibraryService() {
                 usbAudioController.applyUsbRoutingIfEnabled()
             }
         }
-        com.ella.music.data.netease.NeteaseStreamCache.qualityPreference =
-            runBlocking(Dispatchers.IO) { settingsManager.neteaseQuality.first() }
-        serviceScope.launch {
-            settingsManager.neteaseQuality.collect { quality ->
-                com.ella.music.data.netease.NeteaseStreamCache.qualityPreference = quality
-            }
-        }
-        serviceScope.launch {
-            settingsManager.neteasePlaybackProvider.collect { provider ->
-                com.ella.music.data.netease.NeteaseLibraryStore.getInstance(this@PlaybackService)
-                    .setPlaybackProvider(com.ella.music.data.netease.NeteasePlaybackProvider.fromId(provider))
-            }
-        }
-        val resolvingDataSourceFactory = androidx.media3.datasource.ResolvingDataSource.Factory(
-            com.ella.music.data.ftp.TransferLibraryDataSourceFactory(this,
-                com.ella.music.data.smb.SmbDataSourceFactory(this, DefaultDataSource.Factory(this, httpDataSourceFactory)))
-        ) { dataSpec ->
-            if (dataSpec.uri.scheme == "halcyon-netease") {
-                val id = dataSpec.uri.lastPathSegment.orEmpty()
-                val url = runBlocking(Dispatchers.IO) {
-                    com.ella.music.data.netease.NeteaseLibraryStore.getInstance(this@PlaybackService).streamUrl(id)
-                }
-                dataSpec.withUri(android.net.Uri.parse(url))
-            } else dataSpec
-        }
-        // NetEase streams go through an on-disk cache keyed by song + quality (replays cost no data).
-        val dataSourceFactory = com.ella.music.data.netease.NeteaseStreamCache.dataSourceFactory(this, resolvingDataSourceFactory)
-        val pluginPlaybackClient = okhttp3.OkHttpClient.Builder()
-            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-            .addInterceptor(com.ella.music.data.AppNetworkLoggingInterceptor("PluginPlayback"))
-            .build()
-        val scopedMediaSourceFactory = com.ella.music.data.musicfree.MusicFreeMediaSourceFactory(
-            this, DefaultMediaSourceFactory(dataSourceFactory), pluginPlaybackClient
-        )
-        val pluginMediaSourceFactory = com.ella.music.data.sourceplugin.SourcePluginMediaSourceFactory(
-            this, scopedMediaSourceFactory
-        )
-        val mediaSourceFactory = com.ella.music.data.netease.NeteasePlaybackMediaSourceFactory(
-            this, pluginMediaSourceFactory
-        )
+        val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
 
         val decoderMode = runBlocking(Dispatchers.IO) {
             decoderModeOverride.value ?: settingsManager.decoderMode.first()
@@ -554,31 +476,6 @@ class PlaybackService : MediaLibraryService() {
                 computeCrossfadeTransitionHints(source, target, sourceDurationMs, fadeMs)
             }
         )
-        var currentCrossfadeDurationMs = 0
-        serviceScope.launch {
-            val selectedMusicFreePlugin = combine(
-                settingsManager.musicFreePlugins,
-                settingsManager.selectedMusicFreePluginId
-            ) { plugins, selectedId ->
-                plugins.firstOrNull { it.id == selectedId } ?: plugins.firstOrNull()
-            }
-            combine(
-                settingsManager.neteasePlaybackProvider,
-                settingsManager.neteaseQuality,
-                settingsManager.onlinePlaybackQuality,
-                settingsManager.selectedLxSource,
-                selectedMusicFreePlugin
-            ) { provider, officialQuality, onlineQuality, lxSource, musicFreePlugin ->
-                neteasePlaybackReloadConfig(
-                    NeteasePlaybackProvider.fromId(provider), officialQuality, onlineQuality,
-                    lxSource, musicFreePlugin
-                )
-            }.distinctUntilChanged().drop(1).collect {
-                if (sessionPlayer.deviceInfo.playbackType != DeviceInfo.PLAYBACK_TYPE_REMOTE) {
-                    refreshNeteasePlaybackRoutes(localPlayer, currentCrossfadeDurationMs)
-                }
-            }
-        }
         serviceScope.launch {
             settingsManager.karaokeAccompanimentEnabled.collect { enabled ->
                 karaokeAccompanimentProcessor.enabled = enabled
@@ -589,7 +486,6 @@ class PlaybackService : MediaLibraryService() {
             combine(settingsManager.crossfadeEnabled, settingsManager.crossfadeDurationMs) { enabled, durationMs ->
                 if (enabled) durationMs else 0
             }.collect { durationMs ->
-                currentCrossfadeDurationMs = durationMs
                 crossfadePlaybackCoordinator?.setDuration(durationMs)
             }
         }
@@ -787,14 +683,12 @@ class PlaybackService : MediaLibraryService() {
                     PlaybackAudioSession.clear()
                     PlaybackAudioOutputState.clear()
                     PlaybackAudioOutputState.updateBackend("Chromecast")
-                    currentCrossfadeDurationMs = 0
                     crossfadePlaybackCoordinator?.setDuration(0)
                 } else {
                     PlaybackAudioSession.update(localPlayer.activePlayer.audioSessionId)
                     PlaybackAudioOutputState.updateBackend(localOutputBackend)
                     serviceScope.launch {
-                        currentCrossfadeDurationMs = settingsManager.crossfadeDurationMs.first()
-                        crossfadePlaybackCoordinator?.setDuration(currentCrossfadeDurationMs)
+                        crossfadePlaybackCoordinator?.setDuration(settingsManager.crossfadeDurationMs.first())
                     }
                 }
             }
@@ -863,54 +757,6 @@ class PlaybackService : MediaLibraryService() {
 
         Log.i(TAG, "PlaybackService created")
         AppLogStore.info(this, TAG, "PlaybackService created")
-    }
-
-    private fun refreshNeteasePlaybackRoutes(localPlayer: SwitchableLocalPlayer, crossfadeDurationMs: Int) {
-        fun isDeferredScheme(item: MediaItem): Boolean {
-            val scheme = item.localConfiguration?.uri?.scheme
-            return scheme == NETEASE_SCHEME || scheme == com.ella.music.data.sourceplugin.SOURCE_PLUGIN_SCHEME
-        }
-        val previousPlayer = localPlayer.activePlayer
-        if ((0 until previousPlayer.mediaItemCount).none { isDeferredScheme(previousPlayer.getMediaItemAt(it)) }) return
-
-        val coordinator = crossfadePlaybackCoordinator
-        // Cancel both an audible transition and its preloaded transport before capturing the
-        // authoritative primary. The local player may have been promoted since service creation.
-        coordinator?.setDuration(0)
-        try {
-            val player = localPlayer.activePlayer
-            val queue = List(player.mediaItemCount) { player.getMediaItemAt(it) }
-            val currentIndex = player.currentMediaItemIndex
-            val positionMs = player.currentPosition.coerceAtLeast(0L)
-            val playWhenReady = player.playWhenReady
-            val wasPrepared = player.playbackState != Player.STATE_IDLE
-            val refreshCurrent = queue.getOrNull(currentIndex)?.let(::isDeferredScheme) == true
-            // A fresh tag changes LocalConfiguration equality, preventing Media3 from reusing
-            // the old DeferredNeteaseMediaSource while preserving song and queue entry identity.
-            val routeRevision = Any()
-            var index = 0
-            while (index < queue.size) {
-                if (!isDeferredScheme(queue[index])) {
-                    index++
-                    continue
-                }
-                val start = index
-                while (index < queue.size && isDeferredScheme(queue[index])) index++
-                player.replaceMediaItems(start, index, queue.subList(start, index).map {
-                    it.buildUpon().setTag(routeRevision).build()
-                })
-            }
-            if (refreshCurrent) {
-                player.seekTo(currentIndex, positionMs)
-                if (wasPrepared || playWhenReady) player.prepare()
-            }
-            player.playWhenReady = playWhenReady
-            AppLogStore.info(this, TAG, "NetEase playback source refreshed without changing queue identity")
-        } catch (error: Exception) {
-            AppLogStore.warn(this, TAG, "Failed to refresh NetEase playback source: ${error.message}")
-        } finally {
-            coordinator?.setDuration(crossfadeDurationMs)
-        }
     }
 
     /**
@@ -1442,21 +1288,12 @@ class PlaybackService : MediaLibraryService() {
     }
 
     internal fun xiaomiMediaIslandShareParams(song: Song): String? {
-        if (song.onlineSource == "netease" && (song.onlineId.toLongOrNull() ?: 0L) > 0L) {
-            return song.toXiaomiMediaIslandShareParams(neteaseShareSongUrl(song.onlineId))
-        }
-        val tagInfo = musicRepository.getCachedSongTagInfo(song)
-            ?: musicRepository.getSongTagInfo(song)
-        val shareContent = decodeNeteaseKey(tagInfo.neteaseKey)
-            ?.musicId
-            ?.takeIf { it.isNotBlank() }
-            ?.let(::neteaseShareSongUrl)
-            ?: listOf(song.title.trim(), song.artist.trim())
-                .filter(String::isNotBlank)
-                .joinToString(" - ")
-                .ifBlank { song.fileName.trim() }
-                .takeIf(String::isNotBlank)
-                ?: return null
+        val shareContent = listOf(song.title.trim(), song.artist.trim())
+            .filter(String::isNotBlank)
+            .joinToString(" - ")
+            .ifBlank { song.fileName.trim() }
+            .takeIf(String::isNotBlank)
+            ?: return null
         return song.toXiaomiMediaIslandShareParams(shareContent)
     }
 
@@ -1567,17 +1404,6 @@ class PlaybackService : MediaLibraryService() {
     private fun loadAppRepeatMode(): Int =
         getSharedPreferences(PLAYBACK_PREFS, MODE_PRIVATE)
             .getInt(KEY_APP_REPEAT, Player.REPEAT_MODE_OFF)
-
-    private fun currentWebDavConfig(settingsManager: SettingsManager): WebDavConfig {
-        return runBlocking(Dispatchers.IO) {
-            WebDavConfig(
-                url = settingsManager.webDavUrl.first(),
-                username = settingsManager.webDavUsername.first(),
-                password = settingsManager.webDavPassword.first(),
-                customHeaders = settingsManager.webDavCustomHeaders.first()
-            )
-        }
-    }
 
     private fun Int.decoderModeLabel(): String = when (this) {
         0 -> "system"

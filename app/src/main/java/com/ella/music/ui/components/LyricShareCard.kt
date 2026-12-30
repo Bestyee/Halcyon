@@ -363,15 +363,4 @@ private fun lyricShareFooter(context: Context, customInfo: String): String {
  * local file's 163 key. Other songs get no QR code. Reads only cached tag info (no file I/O here);
  * the share picker warms that cache in the background before building the card.
  */
-internal fun shareCardNeteaseSongId(context: Context, song: Song?): String {
-    song ?: return ""
-    val online = song.onlineId.trim().takeIf { song.onlineSource == "netease" }
-    val fromKey = if (online == null) {
-        com.ella.music.data.repository.MusicRepository.getInstance(context).peekSongTagInfo(song)
-            ?.neteaseKey
-            ?.let { key -> com.ella.music.data.decodeNeteaseKey(key) }
-            ?.musicId
-            ?.trim()
-    } else null
-    return (online ?: fromKey)?.takeIf { id -> id.isNotEmpty() && id.all(Char::isDigit) }.orEmpty()
-}
+internal fun shareCardNeteaseSongId(context: Context, song: Song?): String = ""

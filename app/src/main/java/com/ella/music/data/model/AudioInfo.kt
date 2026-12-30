@@ -1,11 +1,5 @@
 package com.ella.music.data.model
 
-import com.ella.music.data.decodeNeteaseKey
-import com.ella.music.data.neteaseAlbumUrl
-import com.ella.music.data.neteaseArtistUrl
-import com.ella.music.data.neteaseMvUrl
-import com.ella.music.data.neteaseSongUrl
-
 data class AudioInfo(
     val format: String,
     val bitRate: Int = 0,
@@ -46,7 +40,6 @@ data class SongTagInfo(
             .cleanDisplayComment()
             .takeIf { it.isNotBlank() }
             ?.takeUnless { it.looksLikeNeteaseKey() || it == neteaseKey.cleanDisplayComment() || it.looksLikeSourceGarbageComment() }
-            ?: decodeNeteaseKey(neteaseKey)?.comment?.cleanDisplayComment()?.takeIf { it.isNotBlank() }
             .orEmpty()
 }
 
@@ -92,25 +85,6 @@ fun Song.searchableTagValues(tagInfo: SongTagInfo = SongTagInfo()): Sequence<Str
     yieldNonBlank(tagInfo.copyright)
     yieldNonBlank(tagInfo.customTagText)
     yieldRatingValues(tagInfo.rating)
-
-    decodeNeteaseKey(tagInfo.neteaseKey)?.let { key ->
-        yieldNonBlank(key.musicId)
-        yieldNonBlank(key.musicName)
-        yieldNonBlank(key.mvId)
-        key.aliases.forEach { yieldNonBlank(it) }
-        key.translatedNames.forEach { yieldNonBlank(it) }
-        yieldNonBlank(key.albumId)
-        yieldNonBlank(key.albumName)
-        yieldNonBlank(key.comment)
-        if (key.musicId.isNotBlank()) yield(neteaseSongUrl(key.musicId))
-        if (key.mvId.isNotBlank()) yield(neteaseMvUrl(key.mvId))
-        if (key.albumId.isNotBlank()) yield(neteaseAlbumUrl(key.albumId))
-        key.artists.forEach { artist ->
-            yieldNonBlank(artist.id)
-            yieldNonBlank(artist.name)
-            if (artist.id.isNotBlank()) yield(neteaseArtistUrl(artist.id))
-        }
-    }
 }
 
 private val LYRIC_METADATA_TAGS = setOf(

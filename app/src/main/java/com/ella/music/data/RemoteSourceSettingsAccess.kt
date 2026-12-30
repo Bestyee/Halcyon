@@ -56,7 +56,6 @@ import com.ella.music.data.SettingsManager.Companion.KEY_WEBDAV_CUSTOM_HEADERS
 import com.ella.music.data.SettingsManager.Companion.KEY_WEBDAV_URL
 import com.ella.music.data.SettingsManager.Companion.KEY_WEBDAV_USERNAME
 import com.ella.music.data.remote.RemoteMusicProvider
-import com.ella.music.data.webdav.WebDavHeader
 import org.json.JSONArray
 import org.json.JSONObject
 import com.ella.music.data.remote.RemoteMusicSourceConfig
@@ -94,7 +93,6 @@ interface RemoteSourceSettingsAccess {
     val webDavUrl: Flow<String>
     val webDavUsername: Flow<String>
     val webDavPassword: Flow<String>
-    val webDavCustomHeaders: Flow<List<WebDavHeader>>
     val webDavLastUrl: Flow<String>
     val webDavBackupUrl: Flow<String>
     val webDavBackupPath: Flow<String>
@@ -131,7 +129,6 @@ interface RemoteSourceSettingsAccess {
     suspend fun setMcpServerEnabled(enabled: Boolean)
     suspend fun setWebMusicServerEnabled(enabled: Boolean)
     suspend fun setLibrarySource(source: String)
-    suspend fun setWebDavConfig(url: String, username: String, password: String, customHeaders: List<WebDavHeader> = emptyList())
     suspend fun setWebDavLastUrl(url: String)
     suspend fun clearWebDavConfig()
     suspend fun setWebDavBackupUrl(url: String)
@@ -166,31 +163,21 @@ interface RemoteSourceSettingsAccess {
 }
 
 internal class RemoteSourceSettingsAccessImpl(private val context: Context) : RemoteSourceSettingsAccess {
-    override val onlinePlaybackQuality = context.dataStore.data.map { com.ella.music.data.OnlinePlaybackQuality.normalize(it[SettingsManager.KEY_ONLINE_PLAYBACK_QUALITY]) }
-    override suspend fun setOnlinePlaybackQuality(value: String) { context.dataStore.edit { it[SettingsManager.KEY_ONLINE_PLAYBACK_QUALITY] = com.ella.music.data.OnlinePlaybackQuality.normalize(value) } }
-    override val neteaseDownloadQuality = context.dataStore.data.map {
-        com.ella.music.data.netease.NeteaseQuality.fromId(it[SettingsManager.KEY_NETEASE_DOWNLOAD_QUALITY].orEmpty()).id
-    }
+    override val onlinePlaybackQuality = context.dataStore.data.map { it[SettingsManager.KEY_ONLINE_PLAYBACK_QUALITY] ?: "auto" }
+    override suspend fun setOnlinePlaybackQuality(value: String) { context.dataStore.edit { it[SettingsManager.KEY_ONLINE_PLAYBACK_QUALITY] = value } }
+    override val neteaseDownloadQuality = context.dataStore.data.map { it[SettingsManager.KEY_NETEASE_DOWNLOAD_QUALITY] ?: "standard" }
     override val neteaseMvResolution = context.dataStore.data.map { it[SettingsManager.KEY_NETEASE_MV_RESOLUTION]?.takeIf { v -> v in listOf(240, 480, 720, 1080) } ?: 720 }
     override val neteaseMvDownloadResolution = context.dataStore.data.map { it[SettingsManager.KEY_NETEASE_MV_DOWNLOAD_RESOLUTION]?.takeIf { v -> v in listOf(240, 480, 720, 1080) } ?: 720 }
-    override suspend fun setNeteaseDownloadQuality(value: String) { context.dataStore.edit { it[SettingsManager.KEY_NETEASE_DOWNLOAD_QUALITY] = com.ella.music.data.netease.NeteaseQuality.fromId(value).id } }
+    override suspend fun setNeteaseDownloadQuality(value: String) { context.dataStore.edit { it[SettingsManager.KEY_NETEASE_DOWNLOAD_QUALITY] = value } }
     override suspend fun setNeteaseMvResolution(value: Int) { context.dataStore.edit { it[SettingsManager.KEY_NETEASE_MV_RESOLUTION] = value } }
     override suspend fun setNeteaseMvDownloadResolution(value: Int) { context.dataStore.edit { it[SettingsManager.KEY_NETEASE_MV_DOWNLOAD_RESOLUTION] = value } }
-    override val neteaseQuality: Flow<String> = context.dataStore.data.map {
-        com.ella.music.data.netease.NeteaseQuality.fromId(it[SettingsManager.KEY_NETEASE_QUALITY].orEmpty()).id
-    }
-    override val neteasePlaybackProvider: Flow<String> = context.dataStore.data.map {
-        com.ella.music.data.netease.NeteasePlaybackProvider.fromId(it[SettingsManager.KEY_NETEASE_PLAYBACK_PROVIDER]).id
-    }
+    override val neteaseQuality: Flow<String> = context.dataStore.data.map { it[SettingsManager.KEY_NETEASE_QUALITY] ?: "standard" }
+    override val neteasePlaybackProvider: Flow<String> = context.dataStore.data.map { it[SettingsManager.KEY_NETEASE_PLAYBACK_PROVIDER] ?: "official" }
     override suspend fun setNeteasePlaybackProvider(value: String) {
-        context.dataStore.edit {
-            it[SettingsManager.KEY_NETEASE_PLAYBACK_PROVIDER] = com.ella.music.data.netease.NeteasePlaybackProvider.fromId(value).id
-        }
+        context.dataStore.edit { it[SettingsManager.KEY_NETEASE_PLAYBACK_PROVIDER] = value }
     }
     override suspend fun setNeteaseQuality(quality: String) {
-        context.dataStore.edit {
-            it[SettingsManager.KEY_NETEASE_QUALITY] = com.ella.music.data.netease.NeteaseQuality.fromId(quality).id
-        }
+        context.dataStore.edit { it[SettingsManager.KEY_NETEASE_QUALITY] = quality }
     }
 
 
@@ -202,9 +189,6 @@ internal class RemoteSourceSettingsAccessImpl(private val context: Context) : Re
     override val webDavUrl: Flow<String> = context.dataStore.data.map { it[KEY_WEBDAV_URL] ?: "" }
     override val webDavUsername: Flow<String> = context.dataStore.data.map { it[KEY_WEBDAV_USERNAME] ?: "" }
     override val webDavPassword: Flow<String> = context.dataStore.data.map { it[KEY_WEBDAV_PASSWORD] ?: "" }
-    override val webDavCustomHeaders: Flow<List<WebDavHeader>> = context.dataStore.data.map {
-        it[KEY_WEBDAV_CUSTOM_HEADERS].orEmpty().toWebDavCustomHeaders()
-    }
     override val webDavLastUrl: Flow<String> = context.dataStore.data.map { it[KEY_WEBDAV_LAST_URL] ?: "" }
     override val webDavBackupUrl: Flow<String> = context.dataStore.data.map { it[KEY_WEBDAV_BACKUP_URL] ?: "" }
     override val webDavBackupPath: Flow<String> = context.dataStore.data.map { it[KEY_WEBDAV_BACKUP_PATH] ?: "" }
@@ -340,21 +324,6 @@ internal class RemoteSourceSettingsAccessImpl(private val context: Context) : Re
         context.dataStore.edit { it[KEY_LIBRARY_SOURCE] = normalized }
     }
 
-    override suspend fun setWebDavConfig(
-        url: String,
-        username: String,
-        password: String,
-        customHeaders: List<WebDavHeader>
-    ) {
-        context.dataStore.edit {
-            it[KEY_WEBDAV_URL] = url.trim()
-            it[KEY_WEBDAV_USERNAME] = username
-            it[KEY_WEBDAV_PASSWORD] = password
-            it[KEY_WEBDAV_CUSTOM_HEADERS] = customHeaders.toWebDavCustomHeadersJson()
-            it[KEY_WEBDAV_LAST_URL] = url.trim()
-        }
-    }
-
     override suspend fun setWebDavLastUrl(url: String) {
         context.dataStore.edit {
             if (url.isBlank()) it.remove(KEY_WEBDAV_LAST_URL) else it[KEY_WEBDAV_LAST_URL] = url.trim()
@@ -383,62 +352,13 @@ internal class RemoteSourceSettingsAccessImpl(private val context: Context) : Re
         }
     }
 
-    override suspend fun setLxSource(url: String, name: String, script: String) {
-        context.dataStore.edit {
-            val source = LxSourceConfig(
-                id = url.toLxSourceId(script),
-                url = url.trim(),
-                name = name.ifBlank { context.getString(R.string.settings_default_lx_source_name) },
-                script = script
-            )
-            val sources = it.lxSources().filterNot { existing -> existing.id == source.id } + source
-            it[KEY_LX_SOURCES_JSON] = sources.toLxSourcesJson()
-            it[KEY_LX_SELECTED_SOURCE_ID] = source.id
-            it[KEY_LX_SOURCE_URL] = source.url
-            it[KEY_LX_SOURCE_NAME] = source.name
-            it[KEY_LX_SOURCE_SCRIPT] = source.script
-        }
-    }
+    override suspend fun setLxSource(url: String, name: String, script: String) {}
 
-    override suspend fun clearLxSource() {
-        context.dataStore.edit {
-            it.remove(KEY_LX_SOURCES_JSON)
-            it.remove(KEY_LX_SELECTED_SOURCE_ID)
-            it.remove(KEY_LX_SOURCE_URL)
-            it.remove(KEY_LX_SOURCE_NAME)
-            it.remove(KEY_LX_SOURCE_SCRIPT)
-        }
-    }
+    override suspend fun clearLxSource() {}
 
-    override suspend fun selectLxSource(id: String) {
-        context.dataStore.edit { prefs ->
-            val source = prefs.lxSources().firstOrNull { it.id == id } ?: return@edit
-            prefs[KEY_LX_SELECTED_SOURCE_ID] = source.id
-            prefs[KEY_LX_SOURCE_URL] = source.url
-            prefs[KEY_LX_SOURCE_NAME] = source.name
-            prefs[KEY_LX_SOURCE_SCRIPT] = source.script
-        }
-    }
+    override suspend fun selectLxSource(id: String) {}
 
-    override suspend fun removeLxSource(id: String) {
-        context.dataStore.edit { prefs ->
-            val sources = prefs.lxSources().filterNot { it.id == id }
-            if (sources.isEmpty()) {
-                prefs.remove(KEY_LX_SOURCES_JSON)
-                prefs.remove(KEY_LX_SELECTED_SOURCE_ID)
-                prefs.remove(KEY_LX_SOURCE_URL)
-                prefs.remove(KEY_LX_SOURCE_NAME)
-                prefs.remove(KEY_LX_SOURCE_SCRIPT)
-            } else {
-                val selected = sources.firstOrNull { it.id == prefs[KEY_LX_SELECTED_SOURCE_ID] } ?: sources.first()
-                prefs[KEY_LX_SOURCES_JSON] = sources.toLxSourcesJson()
-                prefs[KEY_LX_SELECTED_SOURCE_ID] = selected.id
-                prefs[KEY_LX_SOURCE_URL] = selected.url
-                prefs[KEY_LX_SOURCE_NAME] = selected.name
-                prefs[KEY_LX_SOURCE_SCRIPT] = selected.script
-            }
-        }
-    }
+    override suspend fun removeLxSource(id: String) {}
 
     override suspend fun setSelectedLxSearchPlatform(platform: String) {
         context.dataStore.edit {
@@ -608,53 +528,5 @@ internal class RemoteSourceSettingsAccessImpl(private val context: Context) : Re
         }
     }
 
-    private fun Preferences.lxSources(): List<LxSourceConfig> {
-        val defaultName = context.getString(R.string.settings_default_lx_source_name)
-        val parsed = parseLxSourcesJson(this[KEY_LX_SOURCES_JSON].orEmpty(), defaultName)
-        if (parsed.isNotEmpty()) return parsed
-
-        val legacyUrl = this[KEY_LX_SOURCE_URL].orEmpty()
-        val legacyScript = this[KEY_LX_SOURCE_SCRIPT].orEmpty()
-        if (legacyUrl.isBlank() && legacyScript.isBlank()) return emptyList()
-
-        return listOf(
-            LxSourceConfig(
-                id = legacyUrl.toLxSourceId(legacyScript),
-                url = legacyUrl,
-                name = this[KEY_LX_SOURCE_NAME].orEmpty().ifBlank { defaultName },
-                script = legacyScript
-            )
-        )
-    }
-}
-
-
-internal fun String.toWebDavCustomHeaders(): List<WebDavHeader> {
-    val raw = trim()
-    if (raw.isEmpty()) return emptyList()
-    return runCatching {
-        val array = JSONArray(raw)
-        buildList {
-            for (i in 0 until array.length()) {
-                val obj = array.optJSONObject(i) ?: continue
-                val name = obj.optString("name").trim()
-                if (name.isBlank()) continue
-                add(WebDavHeader(name = name, value = obj.optString("value")))
-            }
-        }
-    }.getOrDefault(emptyList())
-}
-
-internal fun List<WebDavHeader>.toWebDavCustomHeadersJson(): String {
-    val array = JSONArray()
-    forEach { header ->
-        val name = header.name.trim()
-        if (name.isBlank()) return@forEach
-        array.put(
-            JSONObject()
-                .put("name", name)
-                .put("value", header.value)
-        )
-    }
-    return array.toString()
+    private fun Preferences.lxSources(): List<LxSourceConfig> = emptyList()
 }

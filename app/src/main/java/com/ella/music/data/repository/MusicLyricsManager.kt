@@ -10,8 +10,6 @@ import com.ella.music.data.parser.EllaLyricsParser
 import com.ella.music.data.parser.LrcParser
 import com.ella.music.data.remote.NavidromeService
 import com.ella.music.data.remote.RemoteMusicProvider
-import com.ella.music.data.webdav.WebDavClient
-import com.ella.music.data.webdav.WebDavItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -210,48 +208,12 @@ internal class MusicLyricsManager(
 
     private suspend fun loadExternalLyricsByFormat(song: Song, effectivePath: String, preferTtml: Boolean, ignoreHeaderTags: Boolean = false): List<LyricLine>? {
         val content = findExternalLyricContentByFormat(effectivePath, preferTtml)
-            // Same-basename sidecars reachable only through SAF (USB trees, or picker-granted
-            // folders whose SAF-created files are hidden from raw paths without all-files access).
             ?: com.ella.music.data.lyrics.LyricsSidecarStorage.readViaDocuments(context, effectivePath, preferTtml)
-            ?: findWebDavExternalLyricContent(song, preferTtml)
             ?: return null
         val parsed = LrcParser.parse(content, ignoreHeaderTags)
         val lyrics = parsed.lyrics.takeIf { it.isNotEmpty() } ?: return null
         return lyrics.takeIf { lines -> lines.any { it.isTtml } == preferTtml }
     }
-
-    private suspend fun findWebDavExternalLyricContent(song: Song, preferTtml: Boolean): String? =
-        withContext(Dispatchers.IO) {
-            if (!song.isWebDavRemoteSong()) return@withContext null
-            val config = loadWebDavConfig(settingsManager) ?: return@withContext null
-            val parentUrl = runCatching {
-                val uri = URI(song.path)
-                val parentPath = uri.path.orEmpty().substringBeforeLast('/', missingDelimiterValue = "")
-                URI(uri.scheme, uri.userInfo, uri.host, uri.port, "$parentPath/", null, null).toString()
-            }.getOrNull() ?: return@withContext null
-            val extensions = if (preferTtml) listOf("ttml") else listOf("lrc", "elrc")
-            val songName = song.fileName.substringBeforeLast('.').ifBlank {
-                URI(song.path).path.orEmpty().substringAfterLast('/').substringBeforeLast('.')
-            }
-            val sidecar = runCatching {
-                WebDavClient.list(config, parentUrl, includeNonAudioFiles = true)
-                    .asSequence()
-                    .filter { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in extensions }
-                    .sortedWith(compareBy<WebDavItem> { extensions.indexOf(it.name.substringAfterLast('.', "").lowercase()) }.thenBy { it.name })
-                    .firstOrNull {
-                        val sidecarStem = it.name.substringBeforeLast('.')
-                        sidecarStem.equals(songName, ignoreCase = true) ||
-                            sidecarStem.startsWith(songName, ignoreCase = true) ||
-                            songName.startsWith(sidecarStem, ignoreCase = true)
-                    }
-            }.getOrNull() ?: return@withContext null
-            val extension = sidecar.name.substringAfterLast('.', "txt").lowercase()
-            val cacheFile = File(remoteSidecarLyricsDir, "${song.path.sha256()}_${sidecar.url.sha256()}.$extension")
-            if (!cacheFile.exists() || cacheFile.length() <= 0L) {
-                runCatching { WebDavClient.downloadToFile(sidecar.url, config, cacheFile) }.getOrNull() ?: return@withContext null
-            }
-            readTextIfExists(cacheFile.absolutePath)
-        }
 
     private fun loadEmbeddedLyricsByFormat(
         song: Song, effectivePath: String, preferTtml: Boolean, ignoreHeaderTags: Boolean
@@ -281,9 +243,7 @@ internal class MusicLyricsManager(
 
     private suspend fun fetchOnlineLyrics(song: Song, ignoreHeaderTags: Boolean): List<LyricLine>? {
         song.onlineLyrics.takeIf(String::isNotBlank)?.let { raw ->
-            parseRemoteLyrics(raw, ignoreHeaderTags)?.let {
-                return com.ella.music.data.netease.mergeOnlineLyricCompanions(it, song.onlineLyricTranslation, song.onlineLyricPronunciation)
-            }
+            parseRemoteLyrics(raw, ignoreHeaderTags)?.let { return it }
         }
         if (
             song.onlineSource == RemoteMusicProvider.Navidrome.id ||
@@ -301,43 +261,7 @@ internal class MusicLyricsManager(
                     ?.let { return it }
             }
         }
-        if (song.onlineId.isBlank() && song.onlineSource.isBlank()) return null
-        val script = settingsManager.lxSourceScript.first()
-        if (song.onlineSource.isNotBlank()) {
-            val onlineSong = com.ella.music.data.lx.LxOnlineSong(
-                song = song,
-                source = song.onlineSource,
-                songmid = song.onlineId,
-                quality = "128k",
-                coverUrl = song.coverUrl
-            )
-            runCatching {
-                com.ella.music.data.lx.LxOnlineService(context).fetchLyrics(onlineSong, script)
-            }.getOrNull()
-                ?.let { raw -> parseRemoteLyrics(raw, ignoreHeaderTags) }
-                ?.let { return it }
-        }
-        if (song.onlineSource != "kw" || song.onlineId.isBlank()) return null
-        val request = Request.Builder()
-            .url("https://www.kuwo.cn/newh5/singles/songinfoandlrc?musicId=${song.onlineId}")
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Halcyon/1.0")
-            .build()
-        return runCatching {
-            httpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val root = JSONObject(response.body?.string().orEmpty())
-                val list = root.optJSONObject("data")?.optJSONArray("lrclist") ?: return@use null
-                val rawLines = List(list.length()) { index ->
-                    val item = list.getJSONObject(index)
-                    val timeMs = ((item.optString("time").toDoubleOrNull() ?: 0.0) * 1000).toLong()
-                    LyricLine(timeMs = timeMs, text = item.optString("lineLyric").trim())
-                }.filter { it.text.isNotBlank() }
-                rawLines.takeIf { it.isNotEmpty() }
-            }
-        }.getOrElse {
-            Log.w("MusicRepo", "Failed to fetch online lyrics for ${song.title}", it)
-            null
-        }
+        return null
     }
 
     private fun parseRemoteLyrics(raw: String, ignoreHeaderTags: Boolean): List<LyricLine>? {

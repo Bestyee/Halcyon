@@ -83,7 +83,6 @@ import com.ella.music.ui.components.directionalSortModeDropdownItems
 import com.ella.music.ui.components.ellaPageBackground
 import com.ella.music.ui.components.rememberLibrarySelectionState
 import com.ella.music.ui.components.rememberSongDeleteResultHandler
-import com.ella.music.ui.folder.folderDisplayName
 import com.ella.music.ui.settings.findComponentActivity
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -238,7 +237,7 @@ fun MetadataCategoryDetailScreen(
     val defaultCategoryTitle = type.categoryTitle()
     val pageTitle = remember(type, name, songs, folderRootName, defaultCategoryTitle) {
         when {
-            type == "folder" -> name.folderDisplayName(folderRootName)
+            type == "folder" -> name.trimEnd('/').substringAfterLast('/').ifBlank { folderRootName }
             customCategoryTagKey(type) == "ALBUM" -> {
                 songs.firstOrNull()?.album?.takeIf(String::isNotBlank)
                     ?: name.substringBefore(" · ").ifBlank { defaultCategoryTitle }

@@ -10,7 +10,6 @@ import android.util.Log
 import android.util.LruCache
 import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.isHttpAudioSource
-import com.ella.music.data.looksLikeNeteaseKeyValue
 import com.lonx.audiotag.model.AudioPicture
 import com.lonx.audiotag.rw.AudioTagReader as LyricoReader
 import com.lonx.audiotag.rw.AudioTagWriter as LyricoWriter
@@ -644,5 +643,5 @@ private fun String.extractNeteaseKeyCandidate(): String? {
             ?.cleanTagValue()
         if (!value.isNullOrBlank()) return value
     }
-    return if (text.looksLikeNeteaseKeyValue()) text else null
+    return null
 }

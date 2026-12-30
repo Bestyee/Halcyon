@@ -33,10 +33,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ella.music.LocalMainPageActive
 import com.ella.music.R
-import com.ella.music.ui.folder.songsForFolderPlaylist
 import com.ella.music.data.BottomBarStyle
 import com.ella.music.data.SettingsManager
-import com.ella.music.data.decodeNeteaseKey
 import com.ella.music.data.artistNamesForSong
 import com.ella.music.data.matchesArtistName
 import com.ella.music.data.model.hasLyricMetadata
@@ -48,7 +46,6 @@ import com.ella.music.ui.components.ellaPageBackground
 import com.ella.music.ui.components.rememberLibrarySelectionState
 import com.ella.music.ui.components.rememberSongDeleteRequester
 import com.ella.music.ui.components.toast
-import com.ella.music.ui.folder.toFolderSettingList
 import com.ella.music.ui.navigation.Screen
 import com.ella.music.ui.player.buildDynamicCoverNameIndex
 import com.ella.music.ui.player.hasSearchableLocalMusicVideo
@@ -122,7 +119,7 @@ fun LibrarySearchScreen(
     val dynamicCoverCustomFolders by settingsManager.dynamicCoverCustomFolders.collectAsState(initial = emptyList())
     val musicVideoCustomFolders by settingsManager.musicVideoCustomFolders.collectAsState(initial = emptyList())
     val scanExcludeFolders by settingsManager.scanExcludeFolders.collectAsState(initial = "")
-    val blockedFolders = remember(scanExcludeFolders) { scanExcludeFolders.toFolderSettingList() }
+    val blockedFolders = emptyList<String>()
     val searchDock = LocalLibrarySearchDockState.current
     val useDockSearchBar = searchDock != null
     val bottomBarStyle by settingsManager.bottomBarStyle.collectAsState(
@@ -234,7 +231,7 @@ fun LibrarySearchScreen(
                         context = context,
                         musicVideoCustomFolders = musicVideoCustomFolders
                     ),
-                    hasOnlineMusicVideo = (decodeNeteaseKey(tagInfo.neteaseKey)?.mvId?.toLongOrNull() ?: 0L) > 0L,
+                    hasOnlineMusicVideo = false,
                     hasDynamicCover = song.matchesDynamicCoverIndex(dynamicCoverTokens)
                 )
                 if (flags.size == 1 || flags.size % 24 == 0) {
@@ -639,7 +636,7 @@ fun LibrarySearchScreen(
             includeAlbumArtist = showAlbumArtists
         )
         is SearchActionTarget.PlaylistTarget -> mainViewModel.playlistSongs(target.playlist)
-        is SearchActionTarget.FolderPlaylistTarget -> songs.songsForFolderPlaylist(target.playlist.folders)
+        is SearchActionTarget.FolderPlaylistTarget -> emptyList()
         is SearchActionTarget.CategoryTarget -> mainViewModel.getSongsForMetadataCategory(target.type, target.item.name)
     }
 

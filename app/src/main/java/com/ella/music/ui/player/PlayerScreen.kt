@@ -421,7 +421,6 @@ fun PlayerScreen(
     val tagInfo = songPresentation.tagInfo
     val songAnnotation = songPresentation.annotation
     val displayAnnotation = if (playerSettings.showSongAnnotation) songAnnotation else ""
-    val neteaseInfo = songPresentation.neteaseInfo
     val lyricVideoShareEnabled = remember(song?.path, song?.mimeType, audioInfo?.format, audioInfo?.sampleRate, audioInfo?.bitDepth) {
         !isLyricVideoShareUnsupported(song, audioInfo)
     }
@@ -969,7 +968,6 @@ fun PlayerScreen(
                         embeddedCover = embeddedCover,
                         paletteBitmap = paletteBitmap,
                         tagInfo = tagInfo,
-                        neteaseInfo = neteaseInfo,
                         librarySongs = librarySongs,
                         albumArtForAlbum = mainViewModel::getAlbumArtUri,
                         artistCoverFolderUri = artistCoverFolderUri,

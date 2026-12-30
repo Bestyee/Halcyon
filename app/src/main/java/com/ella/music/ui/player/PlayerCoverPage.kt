@@ -1109,7 +1109,6 @@ internal fun CoverPlayerPage(
                             useAppleIcons = appleMusicUseAppleFavorite,
                             onClick = onToggleFavorite
                         )
-                        if (!centerTitle) PlayerCommentHeaderAction(song = song, useAppleIcons = appleMusicUseAppleFavorite)
                         PlayerHeaderAction(
                             kind = PlayerHeaderActionKind.More,
                             useAppleIcons = appleMusicUseAppleFavorite,
@@ -1636,7 +1635,6 @@ internal fun CoverPlayerPage(
                             selected = isFavorite,
                             onClick = onToggleFavorite
                         )
-                        if (!centerTitle) PlayerCommentHeaderAction(song = song)
                         PlayerHeaderAction(
                             kind = PlayerHeaderActionKind.More,
                             onClick = onToggleMenu
@@ -2061,7 +2059,6 @@ internal fun CoverPlayerPage(
                             selected = isFavorite,
                             onClick = onToggleFavorite
                         )
-                        if (!centerTitle) PlayerCommentHeaderAction(song = song)
                         PlayerHeaderAction(
                             kind = PlayerHeaderActionKind.More,
                             onClick = onToggleMenu
@@ -2342,7 +2339,6 @@ internal fun CoverPlayerPage(
                             selected = isFavorite,
                             onClick = onToggleFavorite
                         )
-                        PlayerCommentHeaderAction(song = song)
                         PlayerHeaderAction(
                             kind = PlayerHeaderActionKind.More,
                             onClick = onToggleMenu
@@ -3394,7 +3390,6 @@ internal fun CoverPlayerPage(
                                 useAppleIcons = appleMusicUseAppleFavorite,
                                 onClick = onToggleFavorite
                             )
-                            if (!centerTitle) PlayerCommentHeaderAction(song = song, useAppleIcons = appleMusicUseAppleFavorite)
                             PlayerHeaderAction(
                                 kind = PlayerHeaderActionKind.More,
                                 useAppleIcons = appleMusicUseAppleFavorite,
@@ -3946,7 +3941,6 @@ internal fun CoverPlayerPage(
                                 selected = isFavorite,
                                 onClick = onToggleFavorite
                             )
-                            if (!centerTitle) PlayerCommentHeaderAction(song = song)
                             PlayerHeaderAction(kind = PlayerHeaderActionKind.More, onClick = onToggleMenu)
                         }
 
@@ -4605,7 +4599,6 @@ internal fun PlayerCoverTitleRow(
             onClick = onToggleFavorite
         )
         onToggleMenu?.let { onClick ->
-            if (!centerTitle) PlayerCommentHeaderAction(song = song)
             PlayerHeaderAction(
                 kind = PlayerHeaderActionKind.More,
                 onClick = onClick

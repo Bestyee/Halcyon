@@ -85,7 +85,6 @@ import com.ella.music.ui.components.SideIndexListEndPadding
 import com.ella.music.ui.components.SortDropdownMenu
 import com.ella.music.ui.components.directionalSortDropdownItems
 import com.ella.music.ui.components.ellaPageBackground
-import com.ella.music.ui.folder.toFolderSettingList
 import com.ella.music.ui.listmodel.SortDirection
 import com.ella.music.ui.settings.findComponentActivity
 import top.yukonga.miuix.kmp.basic.Icon
@@ -108,10 +107,6 @@ import com.ella.music.ui.components.EllaMiuixBottomSheet
 import com.ella.music.ui.components.createPlaylistOrShowDuplicateToast
 import com.ella.music.ui.components.requestPinnedEllaShortcut
 import com.ella.music.ui.components.shareLocalSongs
-import com.ella.music.ui.folder.FolderActionSheet
-import com.ella.music.ui.folder.FolderBlockDialog
-import com.ella.music.ui.folder.LinkToFolderPlaylistSheet
-import com.ella.music.ui.folder.normalizeFolderPath
 import com.ella.music.ui.navigation.Screen
 import com.ella.music.ui.components.ellaLayerBackdrop
 import com.ella.music.ui.components.toast
@@ -143,8 +138,6 @@ fun MetadataCategoryScreen(
     val sortMode = availableSortModes.getOrElse(sortIndex) { MetadataCategorySortMode.Name }
     val sortedItems by rememberBackgroundBrowseCalculation(emptyList<MetadataCategoryItem>(), resolvedItems, type, sortMode) { resolvedItems.sortedForCategory(type, sortMode) }
     val playlists by mainViewModel.playlists.collectAsState()
-    val scanExcludeFolders by mainViewModel.settingsManager.scanExcludeFolders.collectAsState(initial = "")
-    val blockedFolders = remember(scanExcludeFolders) { scanExcludeFolders.toFolderSettingList() }
     val pinnedCategoryKeys by mainViewModel.settingsManager
         .pinnedKeysFlow("category:$type")
         .collectAsState(initial = emptyList())
@@ -589,14 +582,12 @@ fun MetadataCategoryScreen(
 
     categoryMenuItem?.let { item ->
         val isPinned = item.name in pinnedCategoryKeys
-        if (type == "folder") {
-            val folderTitle = item.name.substringAfterLast('/').ifBlank { item.name }
-            FolderActionSheet(
-                title = stringResource(R.string.player_more_actions),
-                isPinned = isPinned,
-                onDismiss = { categoryMenuItem = null },
-                onTogglePin = {
-                    categoryMenuItem = null
+        com.ella.music.ui.components.LibraryEntityActionSheet(
+            show = true,
+            title = stringResource(R.string.player_more_actions),
+            onDismissRequest = { categoryMenuItem = null },
+            actions = listOf(
+                com.ella.music.ui.components.LibraryEntityActions.pin(isPinned = isPinned) {
                     scope.launch {
                         if (isPinned) {
                             gridState.preserveScrollPositionAcrossReorder {
@@ -606,23 +597,20 @@ fun MetadataCategoryScreen(
                             mainViewModel.settingsManager.setPinned("category:$type", item.name, true)
                         }
                     }
+                    categoryMenuItem = null
                 },
-                onShare = {
+                com.ella.music.ui.components.LibraryEntityActions.share {
                     val selectedSongs = mainViewModel.getSongsForMetadataCategory(type, item.name)
                     shareLocalSongs(context, selectedSongs)
                     categoryMenuItem = null
                 },
-                onAssociate = {
-                    associateFolderPaths = listOf(item.name)
-                    categoryMenuItem = null
-                },
-                onAddToPlaylist = {
+                com.ella.music.ui.components.LibraryEntityActions.addToPlaylist {
                     scope.launch {
                         playlistPickerSongs = mainViewModel.detailSortedSongsForMetadataCategory(type, item.name)
                     }
                     categoryMenuItem = null
                 },
-                onAddToQueue = {
+                com.ella.music.ui.components.LibraryEntityActions.addToQueue {
                     scope.launch {
                         val selectedSongs = mainViewModel.detailSortedSongsForMetadataCategory(type, item.name)
                         playerViewModel.addToPlaylist(
@@ -635,7 +623,7 @@ fun MetadataCategoryScreen(
                     }
                     categoryMenuItem = null
                 },
-                onPlayNext = {
+                com.ella.music.ui.components.LibraryEntityActions.playNext {
                     scope.launch {
                         val selectedSongs = mainViewModel.detailSortedSongsForMetadataCategory(type, item.name)
                         playerViewModel.playNext(
@@ -648,161 +636,39 @@ fun MetadataCategoryScreen(
                     }
                     categoryMenuItem = null
                 },
-                onAddShortcut = {
+                com.ella.music.ui.components.LibraryEntityActions.desktopShortcut {
                     val ok = requestPinnedEllaShortcut(
                         context = context,
-                        id = "folder_${item.name.tagIdentityKey()}",
-                        label = folderTitle,
-                        route = Screen.FolderDetail.createRoute(item.name)
+                        id = "category_${type}_${item.name.tagIdentityKey()}",
+                        label = item.name,
+                        route = Screen.MetadataCategoryDetail.createRoute(type, item.name)
                     )
-                    context.toast(if (ok) context.getString(R.string.playlist_shortcut_requested, folderTitle) else context.getString(R.string.playlist_shortcut_unsupported))
+                    context.toast(if (ok) context.getString(R.string.playlist_shortcut_requested, item.name) else context.getString(R.string.playlist_shortcut_unsupported))
                     categoryMenuItem = null
                 },
-                onBlock = {
-                    folderToBlock = item.name.normalizeFolderPath()
+                * (if (type in ARTIST_IMAGE_CATEGORY_TYPES) listOf(
+                    com.ella.music.ui.components.LibraryEntityActions.searchImage {
+                        com.ella.music.ArtistImageSearchActivity.open(context, item.name)
+                        categoryMenuItem = null
+                    }
+                ) else emptyList()).toTypedArray(),
+                * if (batchFieldSpecs(type).isNotEmpty()) listOf(
+                    com.ella.music.ui.components.LibraryEntityAction(
+                        title = stringResource(R.string.category_batch_edit),
+                        icon = com.ella.music.ui.components.ActionMenuCommonIcons.edit,
+                        onClick = { batchCategory = item.name; categoryMenuItem = null }
+                    )
+                ).toTypedArray() else emptyArray(),
+                com.ella.music.ui.components.LibraryEntityActions.deletePermanently {
+                    pendingDeleteSongs = mainViewModel.getSongsForMetadataCategory(type, item.name)
                     categoryMenuItem = null
                 }
             )
-        } else {
-            com.ella.music.ui.components.LibraryEntityActionSheet(
-                show = true,
-                title = stringResource(R.string.player_more_actions),
-                onDismissRequest = { categoryMenuItem = null },
-                actions = listOf(
-                    com.ella.music.ui.components.LibraryEntityActions.pin(isPinned = isPinned) {
-                        scope.launch {
-                            if (isPinned) {
-                                gridState.preserveScrollPositionAcrossReorder {
-                                    mainViewModel.settingsManager.setPinned("category:$type", item.name, false)
-                                }
-                            } else {
-                                mainViewModel.settingsManager.setPinned("category:$type", item.name, true)
-                            }
-                        }
-                        categoryMenuItem = null
-                    },
-                    com.ella.music.ui.components.LibraryEntityActions.share {
-                        val selectedSongs = mainViewModel.getSongsForMetadataCategory(type, item.name)
-                        shareLocalSongs(context, selectedSongs)
-                        categoryMenuItem = null
-                    },
-                    com.ella.music.ui.components.LibraryEntityActions.addToPlaylist {
-                        scope.launch {
-                            playlistPickerSongs = mainViewModel.detailSortedSongsForMetadataCategory(type, item.name)
-                        }
-                        categoryMenuItem = null
-                    },
-                    com.ella.music.ui.components.LibraryEntityActions.addToQueue {
-                        scope.launch {
-                            val selectedSongs = mainViewModel.detailSortedSongsForMetadataCategory(type, item.name)
-                            playerViewModel.addToPlaylist(
-                                selectedSongs,
-                                playbackSourcesForSongs(
-                                    listOf(CategoryResumeKeys.metadata(type, item.name) to selectedSongs)
-                                )
-                            )
-                            context.toast(R.string.song_more_added_to_queue)
-                        }
-                        categoryMenuItem = null
-                    },
-                    com.ella.music.ui.components.LibraryEntityActions.playNext {
-                        scope.launch {
-                            val selectedSongs = mainViewModel.detailSortedSongsForMetadataCategory(type, item.name)
-                            playerViewModel.playNext(
-                                selectedSongs,
-                                playbackSourcesForSongs(
-                                    listOf(CategoryResumeKeys.metadata(type, item.name) to selectedSongs)
-                                )
-                            )
-                            context.toast(R.string.song_more_added_to_play_next)
-                        }
-                        categoryMenuItem = null
-                    },
-                    com.ella.music.ui.components.LibraryEntityActions.desktopShortcut {
-                        val ok = requestPinnedEllaShortcut(
-                            context = context,
-                            id = "category_${type}_${item.name.tagIdentityKey()}",
-                            label = item.name,
-                            route = Screen.MetadataCategoryDetail.createRoute(type, item.name)
-                        )
-                        context.toast(if (ok) context.getString(R.string.playlist_shortcut_requested, item.name) else context.getString(R.string.playlist_shortcut_unsupported))
-                        categoryMenuItem = null
-                    },
-                    // #725 §3: search-image and batch-edit sit above permanent delete.
-                    * (if (type in ARTIST_IMAGE_CATEGORY_TYPES) listOf(
-                        com.ella.music.ui.components.LibraryEntityActions.searchImage {
-                            com.ella.music.ArtistImageSearchActivity.open(context, item.name)
-                            categoryMenuItem = null
-                        }
-                    ) else emptyList()).toTypedArray(),
-                    * if (batchFieldSpecs(type).isNotEmpty()) listOf(
-                        com.ella.music.ui.components.LibraryEntityAction(
-                            title = stringResource(R.string.category_batch_edit),
-                            icon = com.ella.music.ui.components.ActionMenuCommonIcons.edit,
-                            onClick = { batchCategory = item.name; categoryMenuItem = null }
-                        )
-                    ).toTypedArray() else emptyArray(),
-                    com.ella.music.ui.components.LibraryEntityActions.deletePermanently {
-                        pendingDeleteSongs = mainViewModel.getSongsForMetadataCategory(type, item.name)
-                        categoryMenuItem = null
-                    }
-                )
-            )
-        }
+        )
     }
 
     if (com.ella.music.data.metadataCategoryEditKey(type) != null) {
         MetadataCategoryBatchSheet(type, batchCategory, mainViewModel) { batchCategory = null }
-    }
-
-    associateFolderPaths?.let { sourceFolders ->
-        LinkToFolderPlaylistSheet(
-            show = true,
-            songs = librarySongs,
-            selectedFolderCount = sourceFolders.size,
-            folderPlaylists = folderPlaylists,
-            onDismiss = { associateFolderPaths = null },
-            onLink = { targets ->
-                scope.launch {
-                    targets.forEach { target ->
-                        mainViewModel.settingsManager.upsertFolderPlaylist(
-                            target.id,
-                            target.name,
-                            (target.folders + sourceFolders).distinctBy { it.lowercase() }
-                        )
-                    }
-                    context.toast(if (targets.size == 1) {
-                            context.getString(R.string.folder_playlist_associate_done, targets.first().name)
-                        } else {
-                            context.getString(R.string.folder_playlist_associate_multi_done, targets.size)
-                        })
-                }
-                associateFolderPaths = null
-            },
-            onCreatePlaylist = { name ->
-                scope.launch { mainViewModel.settingsManager.upsertFolderPlaylist(null, name, sourceFolders) }
-                associateFolderPaths = null
-            }
-        )
-    }
-
-    folderToBlock?.let { folderPath ->
-        FolderBlockDialog(
-            folderPath = folderPath,
-            onDismiss = { folderToBlock = null },
-            onBlock = {
-                scope.launch {
-                    val normalizedPath = folderPath.normalizeFolderPath()
-                    mainViewModel.settingsManager.setScanExcludeFolders(
-                        (blockedFolders + normalizedPath)
-                            .distinctBy { it.normalizeFolderPath().lowercase(Locale.ROOT) }
-                            .joinToString("；")
-                    )
-                    mainViewModel.scanMusic()
-                }
-                folderToBlock = null
-            }
-        )
     }
 
     SongBatchEditSheetHost(batchEditSongs, mainViewModel) { batchEditSongs = null }

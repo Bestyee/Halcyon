@@ -71,7 +71,7 @@ import com.ella.music.ui.components.requestPinnedEllaShortcut
 import com.ella.music.ui.components.shareLocalSongs
 import com.ella.music.ui.components.ellaPageBackground
 import com.ella.music.ui.components.toFastIndexSection
-import com.ella.music.ui.folder.musicSortKey
+import com.ella.music.ui.listmodel.musicSortKey
 import com.ella.music.ui.navigation.Screen
 import com.ella.music.ui.settings.findComponentActivity
 import com.ella.music.viewmodel.MainViewModel
@@ -93,8 +93,7 @@ fun PlaylistScreen(
     val context = LocalContext.current
     val playlists by mainViewModel.playlists.collectAsState()
     val librarySource by mainViewModel.settingsManager.librarySource.collectAsState(initial = "")
-    val neteaseLibrary = librarySource == com.ella.music.data.SettingsManager.LIBRARY_SOURCE_NETEASE ||
-        com.ella.music.data.sourceplugin.isSourcePluginKey(librarySource)
+    val neteaseLibrary = false
     val librarySongs by mainViewModel.songs.collectAsState()
     val playbackStats by mainViewModel.playbackStats.collectAsState()
     val libraryCacheLoaded by mainViewModel.libraryCacheLoaded.collectAsState()

@@ -149,7 +149,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
     )
-    private val lazyOnlineQueueController = PlayerLazyOnlineQueueController(viewModelScope, playerManager)
     private val playbackSettingsBridge = PlayerPlaybackSettingsBridge(
         application = application,
         scope = viewModelScope,
@@ -219,10 +218,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 ?.mapTo(mutableSetOf()) { it.key }
                 ?: emptySet()
         },
-        openSubsonicCollectionsStore.favoriteSongKeys,
-        com.ella.music.data.netease.NeteaseLibraryStore.getInstance(application).favorites
-    ) { localFavorites, remoteFavorites, neteaseFavorites ->
-        localFavorites + remoteFavorites + neteaseFavorites.map { it.playlistIdentityKey() }
+        openSubsonicCollectionsStore.favoriteSongKeys
+    ) { localFavorites, remoteFavorites ->
+        localFavorites + remoteFavorites
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, playlistStore.favoriteSongKeys())
 
@@ -453,7 +451,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         initLyricOpeningTemplate()
         playbackSettingsBridge.initBluetoothAutoPlay()
         playbackSettingsBridge.initExternalPlaybackSync()
-        lazyOnlineQueueController.observePlaybackEnd()
     }
 
     private fun initLyricon() {
@@ -1610,7 +1607,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         songSources: Map<String, String>? = null,
         startPlayback: Boolean = true
     ) {
-        lazyOnlineQueueController.clear()
         if (!songSources.isNullOrEmpty()) {
             com.ella.music.data.PlaybackSourceNavigation.recordSongSources(songSources)
         }
@@ -1648,7 +1644,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         val randomStartIndex = if (!preserveOrder && songs.size > 1 && startIndex == 0) songs.indices.random()
         else startIndex.coerceIn(songs.indices)
-        lazyOnlineQueueController.clear()
         if (!songSources.isNullOrEmpty()) {
             com.ella.music.data.PlaybackSourceNavigation.recordSongSources(songSources)
         }
@@ -1669,31 +1664,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         CategoryResumeStore.getInstance(getApplication()).record(categoryKey, song)
     }
 
-    fun setLazyOnlinePlaylist(
-        songs: List<Song>,
-        startIndex: Int,
-        resolvedStartSong: Song,
-        resolver: suspend (Song) -> Song
-    ) {
-        activeResumeCategoryKey = null
-        _playbackSourceKey.value = null
-        com.ella.music.data.PlaybackSourceNavigation.updateSource(null)
-        playerManager.setQueueLocked(false)
-        lazyOnlineQueueController.setQueue(
-            songs = songs,
-            startIndex = startIndex,
-            resolvedStartSong = resolvedStartSong,
-            resolver = resolver
-        )
-    }
-
     fun playSong(song: Song) {
         playerManager.playSong(song)
     }
 
     /** Plays a home-history item as an independent selection, not as any browse category. */
     fun playSongUncategorized(song: Song) {
-        lazyOnlineQueueController.clear()
         activeResumeCategoryKey = null
         _playbackSourceKey.value = null
         val navigation = com.ella.music.data.PlaybackSourceNavigation
@@ -1714,10 +1690,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun skipToNext() {
         val wasPaused = !playWhenReady.value
         val shouldPlayOnSwitch = wasPaused && pausedSwitchMode == SettingsManager.PAUSED_SWITCH_MODE_PLAY
-        val targetPlayState = if (wasPaused) shouldPlayOnSwitch else playWhenReady.value
-        if (!lazyOnlineQueueController.playOffset(1, shouldPlay = targetPlayState)) {
-            playerManager.skipToNext(autoPlayIfPaused = shouldPlayOnSwitch)
-        }
+        playerManager.skipToNext(autoPlayIfPaused = shouldPlayOnSwitch)
     }
 
     fun skipToPrevious() {
@@ -1728,10 +1701,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         manualSeekAfterPreviousButton = false
-        val targetPlayState = if (wasPaused) shouldPlayOnSwitch else playWhenReady.value
-        if (!lazyOnlineQueueController.playOffset(-1, shouldPlay = targetPlayState)) {
-            playerManager.skipToPrevious(autoPlayIfPaused = shouldPlayOnSwitch)
-        }
+        playerManager.skipToPrevious(autoPlayIfPaused = shouldPlayOnSwitch)
     }
 
     /**
@@ -1743,10 +1713,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         manualSeekAfterPreviousButton = false
         val wasPaused = !playWhenReady.value
         val shouldPlayOnSwitch = wasPaused && pausedSwitchMode == SettingsManager.PAUSED_SWITCH_MODE_PLAY
-        val targetPlayState = if (wasPaused) shouldPlayOnSwitch else playWhenReady.value
-        if (!lazyOnlineQueueController.playOffset(-1, shouldPlay = targetPlayState)) {
-            playerManager.skipToPrevious(autoPlayIfPaused = shouldPlayOnSwitch)
-        }
+        playerManager.skipToPrevious(autoPlayIfPaused = shouldPlayOnSwitch)
     }
 
     private fun shouldReplayCurrentFromPreviousButton(): Boolean {
@@ -1871,7 +1838,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun addToPlaylist(songs: List<Song>, songSources: Map<String, String>? = null) {
         if (queueLocked.value) return
-        lazyOnlineQueueController.clear()
         val sourceAwareSongs = songs.withPlaybackSources(
             songSources = songSources,
             fallbackSource = com.ella.music.data.PlaybackSourceNavigation.activeScreen()
@@ -1887,7 +1853,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun playNext(songs: List<Song>, songSources: Map<String, String>? = null) {
         if (queueLocked.value) return
-        lazyOnlineQueueController.clear()
         val sourceAwareSongs = songs.withPlaybackSources(
             songSources = songSources,
             fallbackSource = com.ella.music.data.PlaybackSourceNavigation.activeScreen()
@@ -1942,30 +1907,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun livePositionMs(): Long = playerManager.livePositionMs()
 
     fun playQueueIndex(index: Int, startPlayback: Boolean = true) {
-        if (!lazyOnlineQueueController.playIndex(index, shouldPlay = startPlayback)) playerManager.playQueueIndex(index, startPlayback)
+        playerManager.playQueueIndex(index, startPlayback)
     }
 
     fun removeFromPlaylist(index: Int) {
         if (queueLocked.value) return
-        lazyOnlineQueueController.clear()
         playerManager.removeFromPlaylist(index)
     }
 
     fun movePlaylistItem(fromIndex: Int, toIndex: Int) {
         if (queueLocked.value) return
-        lazyOnlineQueueController.clear()
         playerManager.movePlaylistItem(fromIndex, toIndex)
     }
 
     fun randomizePlaylistOrder(): Boolean {
         if (queueLocked.value) return false
-        lazyOnlineQueueController.clear()
         return playerManager.randomizePlaylistOrder()
     }
 
     fun clearPlaylist() {
         if (queueLocked.value) return
-        lazyOnlineQueueController.clear()
         playerManager.clearPlaylist()
     }
 
@@ -2145,25 +2106,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun toggleCurrentSongFavorite() {
         val song = currentSong.value ?: return
         viewModelScope.launch {
-            if (song.onlineSource == SettingsManager.LIBRARY_SOURCE_NETEASE) {
-                runCatching { com.ella.music.data.netease.NeteaseLibraryStore.getInstance(getApplication()).toggleFavorite(song) }
-                    .onFailure { error ->
-                        if (error is CancellationException) throw error
-                        getApplication<Application>().toast(com.ella.music.R.string.netease_sync_failed)
-                    }
-            } else if (com.ella.music.data.sourceplugin.isSourcePluginKey(song.onlineSource)) {
-                val store = com.ella.music.data.sourceplugin.SourcePluginRegistry
-                    .libraryStore(getApplication(), com.ella.music.data.sourceplugin.sourcePluginKeyOf(song.onlineSource))
-                if (store != null) {
-                    runCatching { store.toggleFavorite(song) }
-                        .onFailure { error ->
-                            if (error is CancellationException) throw error
-                            getApplication<Application>().toast(com.ella.music.R.string.netease_sync_failed)
-                        }
-                } else {
-                    playlistStore.toggleFavorite(song)
-                }
-            } else if (openSubsonicCollectionsStore.isManagedFavorite(song)) {
+            if (openSubsonicCollectionsStore.isManagedFavorite(song)) {
                 runCatching { openSubsonicCollectionsStore.toggleFavorite(song) }
             } else {
                 playlistStore.toggleFavorite(song)

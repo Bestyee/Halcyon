@@ -292,10 +292,6 @@ androidComponents {
 }
 
 dependencies {
-    implementation(libs.smbj)
-    implementation(libs.commons.net)
-    implementation(libs.jsch)
-    implementation(libs.bcprov)
     implementation(libs.opencc4j)
     implementation(libs.androidx.appcompat)
     // Installs the bundled baseline profile (src/main/baseline-prof.txt) so ART AOT-compiles

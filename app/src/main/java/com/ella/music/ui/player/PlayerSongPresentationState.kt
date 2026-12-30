@@ -10,8 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.ella.music.data.NeteaseKeyInfo
-import com.ella.music.data.decodeNeteaseKey
 import com.ella.music.data.isHttpAudioSource
 import com.ella.music.data.isMediaStoreAlbumArtworkUri
 import com.ella.music.data.model.AudioInfo
@@ -30,8 +28,7 @@ internal data class PlayerSongPresentationState(
     val lyricPalette: PlayerPalette,
     val audioInfo: AudioInfo?,
     val tagInfo: SongTagInfo?,
-    val annotation: String,
-    val neteaseInfo: NeteaseKeyInfo?
+    val annotation: String
 )
 
 @Composable
@@ -91,15 +88,8 @@ internal fun rememberPlayerSongPresentationState(
         }
         loaded
     }
-    val neteaseInfo = remember(tagInfo?.neteaseKey) { decodeNeteaseKey(tagInfo?.neteaseKey.orEmpty()) }
-    val annotation = remember(tagInfo?.displayComment, neteaseInfo?.aliases) {
-        neteaseInfo
-            ?.aliases
-            .orEmpty()
-            .mapNotNull { it.trim().takeIf(String::isNotBlank) }
-            .distinct()
-            .joinToString(" · ")
-            .ifBlank { tagInfo?.displayComment.orEmpty() }
+    val annotation = remember(tagInfo?.displayComment) {
+        tagInfo?.displayComment.orEmpty()
     }
 
     return PlayerSongPresentationState(
@@ -109,8 +99,7 @@ internal fun rememberPlayerSongPresentationState(
         lyricPalette = palettePair.second,
         audioInfo = audioInfo,
         tagInfo = tagInfo,
-        annotation = annotation,
-        neteaseInfo = neteaseInfo
+        annotation = annotation
     )
 }
 
@@ -121,12 +110,8 @@ internal fun rememberPlayerAudioInfo(
     playerViewModel: PlayerViewModel
 ): AudioInfo? {
     val songKey = remember(song) { song?.presentationIdentityKey() }
-    // NetEase resolves its stream (and therefore the served quality) after the song becomes current,
-    // so the badge must follow the served level instead of the one-shot "Audio" placeholder.
-    val neteaseStreams by com.ella.music.data.netease.NeteaseLibraryStore.getInstance(context).streamInfo.collectAsState()
-    val neteaseStreamKey = if (song?.onlineSource == com.ella.music.data.SettingsManager.LIBRARY_SOURCE_NETEASE) neteaseStreams[song.onlineId] else null
     val audioInfo = androidx.compose.runtime.key(songKey) {
-        val loaded by produceState<AudioInfo?>(initialValue = null, songKey, neteaseStreamKey) {
+        val loaded by produceState<AudioInfo?>(initialValue = null, songKey) {
             value = withContext(Dispatchers.IO) { song?.let(playerViewModel::getAudioInfo) }
         }
         loaded

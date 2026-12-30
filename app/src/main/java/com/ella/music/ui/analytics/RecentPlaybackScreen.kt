@@ -5,7 +5,6 @@ package com.ella.music.ui.analytics
 import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.dragSelectList
 import com.ella.music.ui.components.dragSelectGrid
-import com.ella.music.data.netease.toNeteaseHistorySong
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 
 import androidx.compose.foundation.layout.Box
@@ -108,10 +107,6 @@ import com.ella.music.ui.components.createPlaylistOrShowDuplicateToast
 import com.ella.music.ui.components.ellaPageBackground
 import com.ella.music.ui.components.rememberSongDeleteRequester
 import com.ella.music.ui.components.requestPinnedEllaShortcut
-import com.ella.music.ui.folder.FolderPlaylistEditorSheet
-import com.ella.music.ui.folder.FolderPlaylistFolderSortMode
-import com.ella.music.ui.folder.LinkToFolderPlaylistSheet
-import com.ella.music.ui.folder.songsForFolderPlaylist
 import com.ella.music.ui.components.CreatePlaylistAndAddSheet
 import com.ella.music.ui.navigation.Screen
 import com.ella.music.ui.playlist.CreatePlaylistDialog
@@ -358,13 +353,6 @@ fun RecentPlaybackScreen(
     var editorDraftFolders by remember { mutableStateOf<Set<String>>(emptySet()) }
     var editorPinnedFolders by remember { mutableStateOf<Set<String>>(emptySet()) }
     val requestDeleteSongs = rememberSongDeleteRequester(mainViewModel)
-    val availableFolders = remember(songs) {
-        songs.map { it.path.substringBeforeLast('/', missingDelimiterValue = "") }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sorted()
-    }
-    val folderEditorSortMode = FolderPlaylistFolderSortMode.Name
     val txtExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val target = exportPlaylistTarget
         if (uri == null || target == null) return@rememberLauncherForActivityResult
@@ -1091,77 +1079,6 @@ fun RecentPlaybackScreen(
         )
     }
 
-    associateFolderPaths?.let { sourceFolders ->
-        LinkToFolderPlaylistSheet(
-            show = true,
-            songs = songs,
-            selectedFolderCount = sourceFolders.size,
-            folderPlaylists = folderPlaylists,
-            onDismiss = { associateFolderPaths = null },
-            onLink = { targets ->
-                scope.launch {
-                    targets.forEach { target ->
-                        val mergedFolders = (target.folders + sourceFolders).distinctBy { it.lowercase() }
-                        mainViewModel.settingsManager.upsertFolderPlaylist(
-                            playlistId = target.id,
-                            name = target.name,
-                            folders = mergedFolders
-                        )
-                    }
-                    context.toast(if (targets.size == 1) {
-                            context.getString(R.string.folder_playlist_associate_done, targets.first().name)
-                        } else {
-                            context.getString(R.string.folder_playlist_associate_multi_done, targets.size)
-                        })
-                }
-                associateFolderPaths = null
-            },
-            onCreatePlaylist = { name ->
-                scope.launch { mainViewModel.settingsManager.upsertFolderPlaylist(null, name, sourceFolders) }
-                associateFolderPaths = null
-            }
-        )
-    }
-
-    FolderPlaylistEditorSheet(
-        show = showFolderPlaylistEditor,
-        target = folderPlaylistEditorTarget,
-        availableFolders = availableFolders,
-        songs = songs,
-        coverModel = folderPlaylistEditorTarget?.let { fp ->
-            songs.songsForFolderPlaylist(fp.folders).firstOrNull()?.let { song ->
-                song.coverUrl.takeIf { it.isNotBlank() } ?: mainViewModel.getAlbumArtUri(song.albumId)
-            }
-        },
-        draftName = editorDraftName,
-        onDraftNameChange = { editorDraftName = it },
-        selectedFolders = editorDraftFolders,
-        onSelectedFoldersChange = { editorDraftFolders = it },
-        pinnedFolders = editorPinnedFolders,
-        onPinnedFoldersChange = { editorPinnedFolders = it },
-        editorSort = folderEditorSortMode,
-        onEditorSortChange = { },
-        onDismiss = { showFolderPlaylistEditor = false },
-        onSave = { target, name, folders ->
-            scope.launch {
-                val safeName = name.trim()
-                val nameExists = folderPlaylists.any { playlist ->
-                    playlist.id != target?.id && playlist.name.trim().equals(safeName, ignoreCase = true)
-                }
-                if (nameExists) {
-                    context.toast(R.string.playlist_name_exists)
-                    return@launch
-                }
-                val saved = mainViewModel.settingsManager.upsertFolderPlaylist(target?.id, name, folders)
-                if (saved == null) {
-                    context.toast(R.string.folder_playlist_save_failed)
-                } else {
-                    showFolderPlaylistEditor = false
-                }
-            }
-        }
-    )
-
     if (musicVideoArtistChoices.isNotEmpty()) {
         EllaMiuixBottomSheet(
             show = true,
@@ -1584,12 +1501,7 @@ private fun RecentPlaybackRowCard(
             val context = LocalContext.current
             val mvUri = remember(row.mediaUri) { android.net.Uri.parse(row.mediaUri) }
             val onlineMvId = mvUri.lastPathSegment.takeIf { mvUri.scheme == "halcyon-netease-mv" }
-            // Online MVs have no local file to grab a frame from; use the MV's own cover image.
-            val onlineCover by produceState<String?>(null, onlineMvId) {
-                value = onlineMvId?.let { id ->
-                    runCatching { com.ella.music.data.netease.CatClawNeteaseClient(context).musicVideoCover(id) }.getOrNull()
-                }
-            }
+            val onlineCover: String? = null
             val preview by produceState<android.graphics.Bitmap?>(null, row.mediaUri) {
                 value = if (onlineMvId != null) null
                 else withContext(Dispatchers.IO) { context.readMusicVideoPreviewFrame(mvUri) }
@@ -1674,9 +1586,6 @@ private class RecentSongLookup(songs: List<Song>) {
         val metaKey = metadataKey(entry.title, entry.artist, entry.album)
         return (if (metaKey.isNotEmpty()) songsByMeta[metaKey] else null)
             ?: songsById[entry.songId]
-            // NetEase listens outside the library: rebuild the online song so the row shows its
-            // cover, opens the more menu and plays.
-            ?: entry.toNeteaseHistorySong()
     }
 
     companion object {
@@ -1747,9 +1656,7 @@ internal fun buildRecentPlaybackRowsForResolved(
                     val refs = playlists.find { it.id == id }?.songs.orEmpty()
                     refs.map { libraryByKey[it.key] ?: libraryById[it.id] ?: it.toSong() }
                 }
-                RecentPlaybackTab.FolderPlaylists -> folderPlaylists.find { it.id == id }?.let {
-                    allSongs.songsForFolderPlaylist(it.folders)
-                }.orEmpty()
+                RecentPlaybackTab.FolderPlaylists -> emptyList()
                 RecentPlaybackTab.Folder -> allSongs.filter {
                     it.folderPathValue().equals(id, true) || (nestedFolder && it.folderPathValue().startsWith("${id.trimEnd('/')}/", true))
                 }
@@ -1932,10 +1839,7 @@ private fun resolveRecentRowSongs(
             val playlist = playlists.find { it.id == row.entityId }
             if (playlist != null) mainViewModel.playlistSongs(playlist).ifEmpty { fallback } else fallback
         }
-        RecentPlaybackTab.FolderPlaylists -> {
-            val fp = folderPlaylists.find { it.id == row.entityId }
-            if (fp != null) allSongs.songsForFolderPlaylist(fp.folders).ifEmpty { fallback } else fallback
-        }
+        RecentPlaybackTab.FolderPlaylists -> fallback
         RecentPlaybackTab.Artist ->
             mainViewModel.getSongsForArtist(row.entityId).ifEmpty { fallback }
         RecentPlaybackTab.Album -> when {

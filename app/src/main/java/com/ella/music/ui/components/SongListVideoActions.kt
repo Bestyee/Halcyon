@@ -7,10 +7,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.ella.music.data.SettingsManager
-import com.ella.music.data.decodeNeteaseKey
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.SongTagInfo
-import com.ella.music.data.neteaseMvUrl
 import com.ella.music.ui.player.DynamicCoverSource
 import com.ella.music.ui.player.musicVideoSource
 import kotlinx.coroutines.Dispatchers
@@ -65,20 +63,7 @@ internal fun rememberSongListVideoActions(
                         musicVideoCustomFolders = videoFolders
                     )
                 } else null
-                val onlineUrl = if (localSource == null && showOnline) {
-                    val pluginId = com.ella.music.data.sourceplugin.sourcePluginKeyOf(song.onlineSource)
-                    when {
-                        pluginId.isNotBlank() && song.onlineMvId.isNotBlank() ->
-                            com.ella.music.data.sourceplugin.SourcePluginRegistry.config(context, pluginId)
-                                ?.takeIf { it.hasCapability("mv") }
-                                ?.let { "halcyon-plugin-mv://$pluginId/${android.net.Uri.encode(song.onlineMvId)}" }
-                        else ->
-                            (song.onlineMvId.takeIf { song.onlineSource == "netease" && it.isNotBlank() }
-                                ?: decodeNeteaseKey(loadSongTagInfo?.invoke(song)?.neteaseKey.orEmpty())?.mvId)
-                                ?.takeIf { it.toLongOrNull()?.let { id -> id > 0L } == true }
-                                ?.let(::neteaseMvUrl)
-                    }
-                } else null
+                val onlineUrl: String? = null
                 SongListVideoActions(localSource, onlineUrl)
             }
         }

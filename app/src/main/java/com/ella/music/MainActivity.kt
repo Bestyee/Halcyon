@@ -413,11 +413,6 @@ class MainActivity : ComponentActivity() {
                                 televisionFocusRequester = televisionFocusRequester.takeIf { televisionDevice }
                             )
                         }
-                        // Global NetEase sheets must compose after the opaque app root. Miuix
-                        // sheets are inline overlay content now; hosting them before the root
-                        // leaves album/MV native comments hidden underneath it (#829).
-                        com.ella.music.ui.player.NeteaseWebSheetHost()
-                        com.ella.music.ui.player.NeteaseNativeCommentsHost(monetSong)
                     }
                 }
             }

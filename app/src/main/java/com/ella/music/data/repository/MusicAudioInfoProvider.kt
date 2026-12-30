@@ -8,8 +8,10 @@ import com.ella.music.data.metadata.AudioTagRepository
 import com.ella.music.data.metadata.WavMetadataReader
 import com.ella.music.data.model.AudioInfo
 import com.ella.music.data.model.Song
-import com.ella.music.data.scanner.MusicScanner
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 /**
  * Extracts and caches per-song audio quality info (format / bit rate / sample rate / bit depth /
@@ -20,10 +22,9 @@ import java.util.concurrent.ConcurrentHashMap
  * WebDAV header-cache resolution behavior stays identical.
  */
 internal class MusicAudioInfoProvider(
-    private val scanner: MusicScanner,
     private val audioTagRepository: AudioTagRepository,
     private val metadataPathResolver: (Song) -> String,
-    /** Live quality for streaming sources whose virtual path cannot be probed (NetEase). Never cached. */
+    /** Live quality for streaming sources whose virtual path cannot be probed. Never cached. */
     private val onlineStreamInfo: (Song) -> AudioInfo? = { null },
     qualityCacheFile: java.io.File? = null
 ) {
@@ -47,7 +48,20 @@ internal class MusicAudioInfoProvider(
         val cacheKey = "${song.metadataCacheKey()}:rg=$safeMode"
         replayGainCache[cacheKey]?.let { return it }
         if (replayGainMissingCache.contains(cacheKey)) return null
-        val gain = scanner.extractReplayGain(metadataPathResolver(song), safeMode)
+        val path = metadataPathResolver(song)
+        val gain = runCatching {
+            val file = File(path)
+            if (!file.exists()) null
+            else runBlocking(Dispatchers.IO) {
+                val tags = audioTagRepository.readTags(path)
+                val raw = when (safeMode) {
+                    SettingsManager.REPLAY_GAIN_TRACK -> tags?.replayGainTrackGain
+                    SettingsManager.REPLAY_GAIN_ALBUM -> tags?.replayGainAlbumGain
+                    else -> tags?.replayGainTrackGain ?: tags?.replayGainAlbumGain
+                }
+                raw?.let { Regex("""[+-]?\d+(?:\.\d+)?""").find(it)?.value?.toFloatOrNull() }
+            }
+        }.getOrNull()
         if (gain == null) {
             replayGainCache.remove(cacheKey)
             replayGainMissingCache.add(cacheKey)

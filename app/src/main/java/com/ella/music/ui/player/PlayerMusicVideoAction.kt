@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.ella.music.MusicVideoLauncher
 import com.ella.music.data.SettingsManager
-import com.ella.music.data.decodeNeteaseKey
 import com.ella.music.data.model.Song
 import com.ella.music.data.repository.MusicRepository
 import kotlinx.coroutines.Dispatchers
@@ -68,18 +67,7 @@ internal fun rememberPlayerMusicVideoTarget(
                     musicVideoCustomFolders = videoFolders
                 )
             }.getOrNull()
-            val mvId = if (localSource != null) {
-                ""
-            } else {
-                (knownNeteaseMvId ?: if (current.onlineSource == "netease") {
-                    current.onlineMvId
-                } else {
-                    runCatching {
-                        decodeNeteaseKey(MusicRepository.getInstance(context).getSongTagInfo(current).neteaseKey)?.mvId
-                    }.getOrNull().orEmpty()
-                }).takeIf { (it.toLongOrNull() ?: 0L) > 0L }.orEmpty()
-            }
-            PlayerMusicVideoTarget(localSource, mvId)
+            PlayerMusicVideoTarget(localSource, "")
         }
     }
     return target

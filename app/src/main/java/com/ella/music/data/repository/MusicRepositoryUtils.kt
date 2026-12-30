@@ -6,12 +6,8 @@ import com.ella.music.data.SettingsManager
 import com.ella.music.data.dolbyAtmosVariant
 import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.isHttpAudioSource
-import com.ella.music.data.looksLikeNeteaseKeyValue
 import com.ella.music.data.model.Song
 import com.ella.music.data.metadata.AudioTagInfo
-import com.ella.music.data.webdav.WebDavClient
-import com.ella.music.data.webdav.WebDavConfig
-import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -49,12 +45,9 @@ internal fun Song.coverDataCacheKey(): String =
 internal fun Song.searchSnapshotKey(): String =
     "${id}|${path.sha256()}"
 
-internal fun Song.isWebDavRemoteSong(): Boolean =
-    path.isHttpAudioSource() && onlineSource.isBlank()
+internal fun Song.isWebDavRemoteSong(): Boolean = false
 
-internal fun Song.isFileLibraryRemoteSong(): Boolean = isWebDavRemoteSong() ||
-    path.startsWith("smb://", true) || path.startsWith("ftp://", true) ||
-    path.startsWith("ftps://", true) || path.startsWith("sftp://", true)
+internal fun Song.isFileLibraryRemoteSong(): Boolean = false
 
 internal fun Song.webDavCacheExtension(): String =
     fileName.substringAfterLast('.', path.substringBefore('?').substringBefore('#').substringAfterLast('.', "audio"))
@@ -92,37 +85,15 @@ internal fun Song.effectiveLocalPathForMetadataBlocking(
 ): String {
     if (path.isContentAudioSource()) return path
     RemoteAudioCache.localFileIfCached(this)?.let { return it.absolutePath }
-    if (path.startsWith("smb://", true)) return com.ella.music.data.smb.SmbMetadataCache.metadataFile(
-        settingsManager.applicationContext, this)?.absolutePath ?: path
-    if (path.startsWith("ftp://", true) || path.startsWith("ftps://", true) || path.startsWith("sftp://", true))
-        return com.ella.music.data.ftp.TransferMetadataCache.metadataFile(settingsManager.applicationContext, this)?.absolutePath ?: path
     if (!path.isHttpAudioSource()) return path
     val fullCache = webDavFullCacheFile(remoteAudioCacheDir)
     if (fullCache.exists() && fullCache.length() > 0L) return fullCache.absolutePath
     val headerCache = webDavHeaderCacheFile(remoteMetadataHeaderCacheDir)
-    if (headerCache.exists() && headerCache.length() > 0L) {
-        val usable = when {
-            !isWebDavRemoteSong() -> true
-            isLikelyFlacAudio() -> WebDavClient.isFlacMetadataCacheUsable(headerCache, fileSize)
-            supportsSparseWebDavMetadataWindow() -> fileSize <= 0L || headerCache.length() >= fileSize
-            else -> false
-        }
-        if (usable) return headerCache.absolutePath
-    }
-    if (isWebDavRemoteSong()) {
-        // Synchronous UI/tag readers must never start WebDAV network work. The cancellable
-        // prefetch/playback path populates the cache in the background.
-        return path
-    } else {
-        downloadHttpMetadataHeader(this, httpClient, remoteMetadataHeaderCacheDir)?.let { return it.absolutePath }
-    }
+    if (headerCache.exists() && headerCache.length() > 0L) return headerCache.absolutePath
+    downloadHttpMetadataHeader(this, httpClient, remoteMetadataHeaderCacheDir)?.let { return it.absolutePath }
     if (!allowFullDownload) return path
     return runCatching {
-        if (isWebDavRemoteSong()) {
-            path
-        } else {
-            downloadHttpToFile(path, httpClient, fullCache)?.absolutePath ?: path
-        }
+        downloadHttpToFile(path, httpClient, fullCache)?.absolutePath ?: path
     }.getOrElse {
         android.util.Log.w("MusicRepo", "Failed to cache remote metadata file for $path", it)
         path
@@ -132,31 +103,7 @@ internal fun Song.effectiveLocalPathForMetadataBlocking(
 internal fun Song.hasUsableWebDavMetadataCache(
     remoteAudioCacheDir: File,
     remoteMetadataHeaderCacheDir: File
-): Boolean {
-    if (!isWebDavRemoteSong()) return false
-    val fullCache = webDavFullCacheFile(remoteAudioCacheDir)
-    if (fullCache.exists() && fullCache.length() > 0L &&
-        (fileSize <= 0L || fullCache.length() == fileSize)
-    ) return true
-    val headerCache = webDavHeaderCacheFile(remoteMetadataHeaderCacheDir)
-    if (!headerCache.exists() || headerCache.length() <= 0L) return false
-    return when {
-        isLikelyFlacAudio() -> WebDavClient.isFlacMetadataCacheUsable(headerCache, fileSize)
-        supportsSparseWebDavMetadataWindow() -> fileSize <= 0L || headerCache.length() >= fileSize
-        else -> false
-    }
-}
-
-internal suspend fun loadWebDavConfig(settingsManager: SettingsManager): WebDavConfig? {
-    val url = settingsManager.webDavUrl.first().trim()
-    if (url.isBlank()) return null
-    return WebDavConfig(
-        url = url,
-        username = settingsManager.webDavUsername.first(),
-        password = settingsManager.webDavPassword.first(),
-        customHeaders = settingsManager.webDavCustomHeaders.first()
-    )
-}
+): Boolean = false
 
 internal fun downloadHttpMetadataHeader(song: Song, httpClient: OkHttpClient, cacheDir: File): File? {
     val target = song.webDavHeaderCacheFile(cacheDir)
@@ -334,7 +281,7 @@ internal fun Map<String, List<String>>.flattenForSearch(): String =
                 yield(key)
                 values.forEach { value ->
                     val text = value.trim()
-                    if (text.isNotBlank() && !text.looksLikeNeteaseKeyValue()) yield(text)
+                    if (text.isNotBlank()) yield(text)
                 }
             }
         }

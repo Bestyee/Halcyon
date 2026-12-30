@@ -3,7 +3,6 @@
 package com.ella.music.ui.home
 
 import com.ella.music.ui.components.EllaIcons
-import com.ella.music.data.netease.toNeteaseHistorySong
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -111,21 +110,9 @@ fun HomeScreen(
     val librarySource by settingsManager.librarySource.collectAsState(initial = SettingsManager.LIBRARY_SOURCE_LOCAL)
     var showLibrarySourceMenu by remember { mutableStateOf(false) }
     var showNeteaseAccount by remember { mutableStateOf(false) }
-    val installedSourcePlugins by com.ella.music.data.sourceplugin.SourcePluginRegistry
-        .plugins(context).collectAsState(initial = emptyList())
     val librarySourceOptions = listOf(
-        SettingsManager.LIBRARY_SOURCE_LOCAL to stringResource(R.string.settings_library_source_local),
-        SettingsManager.LIBRARY_SOURCE_NETEASE to stringResource(R.string.netease_title),
-        SettingsManager.LIBRARY_SOURCE_NAVIDROME to stringResource(R.string.remote_source_navidrome),
-        SettingsManager.LIBRARY_SOURCE_OPENSUBSONIC to stringResource(R.string.remote_source_opensubsonic),
-        SettingsManager.LIBRARY_SOURCE_EMBY to stringResource(R.string.remote_source_emby),
-        SettingsManager.LIBRARY_SOURCE_WEBDAV to stringResource(R.string.webdav_library_title),
-        SettingsManager.LIBRARY_SOURCE_SMB to stringResource(R.string.smb_title),
-        SettingsManager.LIBRARY_SOURCE_FTP to stringResource(R.string.ftp_library_title),
-        SettingsManager.LIBRARY_SOURCE_SFTP to stringResource(R.string.sftp_library_title)
-    ) + installedSourcePlugins.map {
-        com.ella.music.data.sourceplugin.sourcePluginSourceKey(it.id) to it.name
-    }
+        SettingsManager.LIBRARY_SOURCE_NAVIDROME to stringResource(R.string.remote_source_navidrome)
+    )
     val initialSettings = remember(settingsManager) {
         runBlocking(Dispatchers.IO) {
             HomeInitialSettings(
@@ -213,7 +200,7 @@ fun HomeScreen(
                     song.title.equals(entry.title, ignoreCase = true) &&
                         song.artist.equals(entry.artist, ignoreCase = true) &&
                         song.album.equals(entry.album, ignoreCase = true)
-                } ?: entry.toNeteaseHistorySong()
+                }
             }
             .distinctBy { it.id to it.path }
             .take(5)
@@ -231,12 +218,6 @@ fun HomeScreen(
     }
 
     val homeBackdrop = rememberLayerBackdrop()
-    if (showNeteaseAccount) {
-        com.ella.music.ui.online.NeteaseAccountScreen(
-            onDismiss = { showNeteaseAccount = false },
-            mainViewModel = mainViewModel
-        )
-    }
     val dashboardScrollState = rememberScrollState()
     Scaffold(
         modifier = Modifier.fillMaxSize(),

@@ -1686,18 +1686,6 @@ class SettingsManager(private val context: Context) :
     /** #815 ⑥-③: floating desktop lyric visual style (classic / 凝彩 / 绘光 / 商籁). */
     val desktopLyricStyle get() = desktopLyricSettings.desktopLyricStyle
     suspend fun setDesktopLyricStyle(style: Int) = desktopLyricSettings.setDesktopLyricStyle(style)
-    internal fun transferLibraryConfig(source: String): Flow<com.ella.music.data.ftp.TransferLibraryConfig> {
-        require(source in setOf(LIBRARY_SOURCE_FTP, LIBRARY_SOURCE_SFTP))
-        val key = if (source == LIBRARY_SOURCE_SFTP) KEY_SFTP_CONFIG else KEY_FTP_CONFIG
-        return context.dataStore.data.map { com.ella.music.data.ftp.TransferLibraryConfig.parse(it[key].orEmpty()) }
-    }
-    internal suspend fun setTransferLibraryConfig(source: String, config: com.ella.music.data.ftp.TransferLibraryConfig) {
-        require(source in setOf(LIBRARY_SOURCE_FTP, LIBRARY_SOURCE_SFTP))
-        val location = com.ella.music.data.ftp.TransferLocation.parse(config.url)
-        require((source == LIBRARY_SOURCE_SFTP) == (location.scheme == "sftp"))
-        val key = if (source == LIBRARY_SOURCE_SFTP) KEY_SFTP_CONFIG else KEY_FTP_CONFIG
-        context.dataStore.edit { it[key] = config.copy(url = location.url()).json() }
-    }
     val metadataEditorKeepModifiedTime: Flow<Boolean> =
         context.dataStore.data.map { it[KEY_METADATA_EDITOR_KEEP_MODIFIED_TIME] ?: false }
     suspend fun setMetadataEditorKeepModifiedTime(value: Boolean) {
@@ -1847,9 +1835,6 @@ class SettingsManager(private val context: Context) :
                 is String -> payload.put(key.name, value)
             }
         }
-        com.ella.music.data.netease.NeteaseLinks.exportBackup(context).let { links ->
-            links.keys().forEach { key -> payload.put(key, links.opt(key)) }
-        }
         AuxiliarySettingsBackup.export(context).let { auxiliary ->
             auxiliary.keys().forEach { key -> payload.put(key, auxiliary.opt(key)) }
         }
@@ -1883,7 +1868,6 @@ class SettingsManager(private val context: Context) :
             }
         }
         refreshPinnedStateAfterRestore(restoredPreferences, payload.keys().asSequence().filter { it.startsWith("pinned_") }.toSet())
-        com.ella.music.data.netease.NeteaseLinks.restoreBackup(context, payload)
         AuxiliarySettingsBackup.restore(context, payload)
     }
 
@@ -1901,7 +1885,6 @@ class SettingsManager(private val context: Context) :
             payload = JSONObject(),
             restoreDeviceLocalAssets = true
         ) { name, type -> schema[name] = type }
-        schema.putAll(com.ella.music.data.netease.NeteaseLinks.backupSchema())
         schema.putAll(AuxiliarySettingsBackup.schema())
         return schema
     }

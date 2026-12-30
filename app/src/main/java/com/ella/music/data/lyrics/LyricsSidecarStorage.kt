@@ -5,7 +5,6 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
-import com.ella.music.data.AllFilesAccess
 import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.isFileUriAudioSource
 import com.ella.music.data.isHttpAudioSource
@@ -127,7 +126,6 @@ internal object LyricsSidecarStorage {
                 )
             }
         }
-        if (AllFilesAccess.isGranted(context)) return null
         val localPath = if (path.isFileUriAudioSource()) {
             Uri.parse(path).path ?: return null
         } else {

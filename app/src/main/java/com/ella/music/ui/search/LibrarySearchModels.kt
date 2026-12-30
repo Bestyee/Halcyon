@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.saveable.Saver
 import com.ella.music.R
 import com.ella.music.data.SettingsManager
-import com.ella.music.data.decodeNeteaseKey
 import com.ella.music.data.model.Album
 import com.ella.music.data.model.Artist
 import com.ella.music.data.model.LyricLine
@@ -298,12 +297,6 @@ internal fun Song.directSearchMatches(
         addMatch(SearchSongMatchType.Artist, artist, target)
         addMatch(SearchSongMatchType.Album, album, target)
         addMatch(SearchSongMatchType.FileName, fileName, target)
-        decodeNeteaseKey(tagInfo?.neteaseKey.orEmpty())?.let { key ->
-            key.translatedNames.forEach { translatedName ->
-                addMatch(SearchSongMatchType.TranslatedName, translatedName, target)
-            }
-            key.aliases.forEach { alias -> addMatch(SearchSongMatchType.Alias, alias, target) }
-        }
         tagInfo?.displayComment?.let { addMatch(SearchSongMatchType.Comment, it, target) }
         tagInfo?.customTags
             .orEmpty()

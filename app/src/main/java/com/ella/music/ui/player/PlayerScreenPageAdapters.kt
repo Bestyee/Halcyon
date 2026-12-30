@@ -14,7 +14,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.ella.music.R
-import com.ella.music.data.NeteaseKeyInfo
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.model.AudioInfo
 import com.ella.music.data.model.LyricLine
@@ -386,16 +385,8 @@ internal fun CoverPageContent(
                 onMenuExpandedChange(false)
                 val current = song
                 if (current != null) {
-                    when {
-                        current.onlineSource == "netease" ->
-                            com.ella.music.data.netease.NeteaseDownloadService.enqueue(context, current)
-                        com.ella.music.data.sourceplugin.sourcePluginKeyOf(current.onlineSource).isNotBlank() ->
-                            com.ella.music.data.sourceplugin.SourcePluginDownloadService.enqueue(context, current)
-                        else -> {
-                            enqueuePlayerDownload(context, current)
-                            context.toast(R.string.player_download_started)
-                        }
-                    }
+                    enqueuePlayerDownload(context, current)
+                    context.toast(R.string.player_download_started)
                 }
             },
             onLandscape = {
@@ -742,7 +733,6 @@ internal fun DetailPageContent(
     embeddedCover: Bitmap?,
     paletteBitmap: Bitmap?,
     tagInfo: SongTagInfo?,
-    neteaseInfo: NeteaseKeyInfo?,
     librarySongs: List<Song>,
     albumArtForAlbum: (Long) -> Any?,
     artistCoverFolderUri: String,
@@ -768,23 +758,11 @@ internal fun DetailPageContent(
     drawBackground: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    var neteaseCommentsSongId by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    var commentsSnapshot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.ella.music.data.model.Song?>(null) }
-    val commentsSong = commentsSnapshot ?: song
-    if (commentsSong != null) {
-        NeteaseCommentsSheet(
-            show = neteaseCommentsSongId != null,
-            song = commentsSong,
-            onDismiss = { neteaseCommentsSongId = null; commentsSnapshot = null },
-            songIdOverride = neteaseCommentsSongId
-        )
-    }
     PlayerDetailPage(
         song = song,
         embeddedCover = embeddedCover,
         paletteBitmap = paletteBitmap,
         tagInfo = tagInfo,
-        neteaseInfo = neteaseInfo,
         librarySongs = librarySongs,
         albumArtForAlbum = albumArtForAlbum,
         artistCoverFolderUri = artistCoverFolderUri,
@@ -814,35 +792,6 @@ internal fun DetailPageContent(
         onProducer = { name -> onNavigateToMetadataCategory("producer", name) },
         onYear = { year -> onNavigateToMetadataCategory("year", year) },
         onGenre = { genre -> onNavigateToMetadataCategory("genre", genre) },
-        onNeteaseSong = {
-            neteaseInfo?.musicId?.takeIf { it.isNotBlank() }?.let {
-                com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.Song, it)
-            }
-        },
-        onNeteaseComments = {
-            neteaseInfo?.musicId?.takeIf { it.isNotBlank() }?.let { id ->
-                if (com.ella.music.data.netease.NeteaseLinks.commentsOpenExternally(context)) {
-                    com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.Comment, id)
-                } else {
-                    commentsSnapshot = song
-                    neteaseCommentsSongId = id
-                }
-            }
-        },
-        onNeteaseArtistWiki = { id ->
-            com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.ArtistWiki, id)
-        },
-        onNeteaseMusicVideo = {
-            neteaseInfo?.mvId?.let { com.ella.music.MusicVideoLauncher.openNetease(context, song, it) }
-        },
-        onNeteaseArtist = { id ->
-            com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.Artist, id)
-        },
-        onNeteaseAlbum = {
-            neteaseInfo?.albumId?.takeIf { it.isNotBlank() }?.let {
-                com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.Album, it)
-            }
-        },
         musicVideoEnabled = musicVideoEnabled,
         musicVideoCustomFolders = musicVideoCustomFolders,
         dynamicCoverCustomFolders = dynamicCoverCustomFolders,

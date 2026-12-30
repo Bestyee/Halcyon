@@ -32,13 +32,6 @@ import com.ella.music.data.libraryCustomTags
 import com.ella.music.data.metadata.AudioTagRepository
 import com.ella.music.data.metadata.LyricoAudioTagReaderWriter
 import com.ella.music.data.metadata.WavMetadataReader
-import com.ella.music.data.scanner.MediaStoreAudioItem
-import com.ella.music.data.scanner.MusicScanner
-import com.ella.music.data.scanner.TwoStageScanCoordinator
-import com.ella.music.data.scanner.TwoStageScanEvent
-import com.ella.music.data.webdav.WebDavClient
-import com.ella.music.data.webdav.WebDavConfig
-import com.ella.music.data.smb.toLibrarySong
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -49,7 +42,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import com.ella.music.data.remote.EmbyService
 import com.ella.music.data.remote.NavidromeService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -111,7 +103,6 @@ class MusicRepository(private val context: Context) {
         val hasBoth: Boolean get() = hasTtml && hasPlain
     }
 
-    private val scanner = MusicScanner(context)
     private val audioTagRepository = AudioTagRepository(
         primary = LyricoAudioTagReaderWriter(context)
     )
@@ -198,21 +189,9 @@ class MusicRepository(private val context: Context) {
 
     private val tagInfoCache = ConcurrentHashMap<String, SongTagInfo>()
     private val audioInfoProvider = MusicAudioInfoProvider(
-        scanner,
         audioTagRepository,
         metadataPathResolver = { song -> song.effectiveLocalPathForMetadata() },
-        qualityCacheFile = File(context.filesDir, "audio_quality_cache.json"),
-        onlineStreamInfo = { song ->
-            when {
-                song.onlineSource == SettingsManager.LIBRARY_SOURCE_NETEASE && song.onlineId.isNotBlank() ->
-                    com.ella.music.data.netease.NeteaseLibraryStore.getInstance(context).audioInfoFor(song.onlineId)
-                song.onlineId.isNotBlank() ->
-                    com.ella.music.data.sourceplugin.SourcePluginRegistry
-                        .libraryStore(context, com.ella.music.data.sourceplugin.sourcePluginKeyOf(song.onlineSource))
-                        ?.audioInfoFor(song.onlineId)
-                else -> null
-            }
-        }
+        qualityCacheFile = File(context.filesDir, "audio_quality_cache.json")
     )
     private val tagWriter = MusicTagWriter(
         context,
@@ -232,275 +211,20 @@ class MusicRepository(private val context: Context) {
         filesystemFallbackFolders: List<String> = includeFolders,
         filterVideoFiles: Boolean = true,
         refreshMediaStore: Boolean = false
-    ): MusicScanSummary = withContext(Dispatchers.IO) {
-        currentCoroutineContext().ensureActive()
-        val generation = beginLibrarySnapshotLoad()
-        refreshFolderAlbumSetting()
+    ): MusicScanSummary = loadRemoteLibrary(SettingsManager.LIBRARY_SOURCE_NAVIDROME, forceRefresh = true)
 
-        val mode = if (includeFolders.isEmpty()) "media_library" else "custom_folders"
-        val previousSongs = libraryCacheStore.readLocalScanBaselineSongs().ifEmpty { _songs.value }
-        AppLogStore.info(
-            context,
-            "MusicScanner",
-            "Start scan mode=$mode minDuration=${minDurationMs}ms include=${includeFolders.size} fallbackFolders=${filesystemFallbackFolders.size} exclude=${excludeFolders.size} fullRescan=$fullRescan deepRescan=$deepRescan deepMetadataEnabled=$deepMetadataEnabled",
-            AppLogType.LIBRARY
-        )
-        // A complete scan must always rebuild tags, even when the normal-scan full-tag option is
-        // off. Otherwise a long press only re-enumerates MediaStore and can retain stale metadata.
-        val effectiveDeepRescan = fullRescan || (deepRescan && deepMetadataEnabled)
-        if (effectiveDeepRescan) {
-            clearScanMetadataCaches()
-            if (fullRescan) snapshotManager.clearLibraryCache()
-        }
-
-        var finalSummary: MusicScanSummary? = null
-
-        TwoStageScanCoordinator.scan(
-            context = context,
-            scanner = scanner,
-            minDurationMs = minDurationMs,
-            includeFolders = includeFolders,
-            excludeFolders = excludeFolders,
-            filesystemFallbackFolders = filesystemFallbackFolders,
-            filterVideoFiles = filterVideoFiles,
-            refreshMediaStore = refreshMediaStore,
-            deepMetadataEnabled = effectiveDeepRescan,
-            forceClearCache = fullRescan,
-            previousSongs = previousSongs,
-            folderNameAsAlbumWhenMissing = folderNameAsAlbumWhenMissingEnabled,
-            enrichSong = { song -> song.withRepositoryTags() }
-        ).collect { event ->
-            when (event) {
-                is TwoStageScanEvent.Started -> {
-                    scanProgressState.start()
-                }
-                is TwoStageScanEvent.QuickProgress -> {
-                    scanProgressState.update(event.scanned)
-                }
-                is TwoStageScanEvent.QuickCompleted -> {
-                    if (!isCurrentLibrarySnapshotLoad(generation)) return@collect
-                    val songs = event.songs
-                    val preservePreviousLibrary = !fullRescan && songs.isEmpty() && previousSongs.isNotEmpty()
-                    val resolvedQuickSongs = if (preservePreviousLibrary) previousSongs else songs
-                    val albums = resolvedQuickSongs.toAlbums()
-                    if (!publishLibrarySnapshot(generation, resolvedQuickSongs)) return@collect
-                    scanProgressState.update(resolvedQuickSongs.size)
-                    libraryCacheStore.saveLibraryCacheTo(
-                        libraryCacheStore.libraryCacheFile,
-                        resolvedQuickSongs,
-                        albums
-                    )
-                    AppLogStore.info(
-                        context,
-                        "MusicScanner",
-                        "Stage 1 (Quick) completed: found=${resolvedQuickSongs.size} in ${event.timeMs}ms",
-                        AppLogType.LIBRARY
-                    )
-                }
-                is TwoStageScanEvent.EnrichBatchCompleted -> {
-                    if (!isCurrentLibrarySnapshotLoad(generation)) return@collect
-                    val currentSongs = _songs.value
-                    val batchMap = event.enrichedBatch.associateBy { it.path }
-                    val updatedSongs = currentSongs.map { song -> batchMap[song.path] ?: song }
-                    if (!publishLibrarySnapshot(generation, updatedSongs)) return@collect
-                    scanProgressState.update(event.processed)
-                }
-                is TwoStageScanEvent.EnrichProgress -> {
-                    scanProgressState.update(event.processed)
-                }
-                is TwoStageScanEvent.FullyCompleted -> {
-                    if (!isCurrentLibrarySnapshotLoad(generation)) return@collect
-                    val preservePreviousLibrary = !fullRescan && event.allSongs.isEmpty() && previousSongs.isNotEmpty()
-                    val resolvedSongs = if (preservePreviousLibrary) previousSongs else event.allSongs
-                    if (preservePreviousLibrary) {
-                        AppLogStore.warn(
-                            context,
-                            "MusicScanner",
-                            "Ignoring unexpected empty incremental scan and preserving ${previousSongs.size} cached songs",
-                            type = AppLogType.LIBRARY
-                        )
-                    }
-                    val albums = resolvedSongs.toAlbums()
-                    if (!publishLibrarySnapshot(generation, resolvedSongs)) return@collect
-                    val clearedRatingSnapshots = snapshotManager.clearMissingFileSnapshots(resolvedSongs.map { it.path }.toSet())
-                    libraryCacheStore.saveLibraryCacheTo(
-                        libraryCacheStore.libraryCacheFile,
-                        resolvedSongs,
-                        albums
-                    )
-                    libraryCacheStore.saveLocalScanBaseline(resolvedSongs, albums)
-
-                    val summary = if (preservePreviousLibrary) {
-                        MusicScanSummary(total = resolvedSongs.size)
-                    } else {
-                        buildFullScanSummary(previousSongs, resolvedSongs, fullRescan = fullRescan)
-                            .copy(total = resolvedSongs.size)
-                    }
-                    finalSummary = summary
-                    AppLogStore.info(
-                        context,
-                        "MusicScanner",
-                        "Scan finished mode=$mode songs=${resolvedSongs.size} albums=${albums.size} added=${summary.added} removed=${summary.deleted} updated=${summary.updated} ratingSnapshotsCleared=$clearedRatingSnapshots preservedPrevious=$preservePreviousLibrary totalTime=${event.totalTimeMs}ms cacheHits=${event.cacheHits} enriched=${event.enrichedCount}",
-                        AppLogType.LIBRARY
-                    )
-                }
-                is TwoStageScanEvent.Error -> {
-                    AppLogStore.warn(
-                        context,
-                        "MusicScanner",
-                        "TwoStageScan error: ${event.message}",
-                        type = AppLogType.LIBRARY
-                    )
-                }
-            }
-        }
-        finalSummary ?: MusicScanSummary(total = _songs.value.size)
-    }
-
-    /**
-     * Scan USB folders via SAF and merge the results into the current library.
-     */
     suspend fun scanUsbFolders(
         usbUris: List<android.net.Uri>,
         minDurationMs: Long = 0,
         deepMetadata: Boolean = false
-    ): MusicScanSummary {
-        currentCoroutineContext().ensureActive()
-        if (usbUris.isEmpty()) return MusicScanSummary(total = _songs.value.size)
-        if (settingsManager.librarySource.first() != SettingsManager.LIBRARY_SOURCE_LOCAL) {
-            return MusicScanSummary(total = _songs.value.size)
-        }
-        val generation = librarySnapshotGeneration.get()
-        val existingSongs = _songs.value
-        val existingPaths = existingSongs.map { it.path }.toSet()
-        val usbSongs = mutableListOf<Song>()
-        for (uri in usbUris) {
-            val accessible = scanner.isUsbUriAccessible(uri)
-            if (!accessible) {
-                AppLogStore.info(
-                    context,
-                    "MusicScanner",
-                    "USB URI not accessible, skipping: $uri",
-                    AppLogType.LIBRARY
-                )
-                continue
-            }
-            val found = scanner.scanUsbFolder(
-                treeUri = uri,
-                minDurationMs = minDurationMs,
-                deepMetadata = deepMetadata
-            ) { count -> scanProgressState.update(count) }
-            usbSongs.addAll(found.filter { it.path !in existingPaths })
-        }
-        if (usbSongs.isNotEmpty()) {
-        currentCoroutineContext().ensureActive()
-        val merged = existingSongs + usbSongs
-            if (!publishLibrarySnapshot(generation, merged)) {
-                return MusicScanSummary(total = _songs.value.size)
-            }
-            libraryCacheStore.saveLibraryCacheTo(
-                libraryCacheStore.libraryCacheFile,
-                merged,
-                merged.toAlbums()
-            )
-            AppLogStore.info(
-                context,
-                "MusicScanner",
-                "USB scan finished: ${usbSongs.size} new songs from ${usbUris.size} folders, total=${merged.size}",
-                AppLogType.LIBRARY
-            )
-            return MusicScanSummary(total = merged.size, added = usbSongs.size)
-        }
-        return MusicScanSummary(total = _songs.value.size)
-    }
+    ): MusicScanSummary = MusicScanSummary(total = _songs.value.size)
 
-    /**
-     * Refreshes (re-scans) the songs within the given [folders] and **merges** the results into
-     * the current library, rather than replacing the entire library. This is used by the
-     * "文件夹歌单" (folder playlist) refresh action: only songs under the playlist's folders are
-     * re-scanned for metadata/cover updates, and any newly-discovered songs in those folders are
-     * added. Songs elsewhere in the library are left untouched.
-     *
-     * @return a summary of the refresh (added/updated counts).
-     */
     suspend fun refreshFolders(
         folders: List<String>,
         minDurationMs: Long = 0,
         deepMetadata: Boolean = true,
         filterVideoFiles: Boolean = true
-    ): MusicScanSummary = withContext(Dispatchers.IO) {
-        val normalizedFolders = folders.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (normalizedFolders.isEmpty()) return@withContext MusicScanSummary(total = _songs.value.size)
-
-        val previousSummarySongs = libraryCacheStore.readLocalScanBaselineSongs()
-        val existingSongs = _songs.value
-        val existingByPath = existingSongs.associateBy { it.path }
-        val existingPaths = existingByPath.keys
-
-        // Scan only the specified folders via two-stage concurrent coordinator
-        var scannedSongs: List<Song> = emptyList()
-        TwoStageScanCoordinator.scan(
-            context = context,
-            scanner = scanner,
-            minDurationMs = minDurationMs,
-            includeFolders = normalizedFolders,
-            excludeFolders = emptyList(),
-            filesystemFallbackFolders = normalizedFolders,
-            filterVideoFiles = filterVideoFiles,
-            deepMetadataEnabled = deepMetadata,
-            forceClearCache = false,
-            previousSongs = existingSongs,
-            folderNameAsAlbumWhenMissing = folderNameAsAlbumWhenMissingEnabled,
-            enrichSong = { song -> song.withRepositoryTags() }
-        ).collect { event ->
-            when (event) {
-                is TwoStageScanEvent.QuickProgress -> scanProgressState.update(event.scanned)
-                is TwoStageScanEvent.EnrichProgress -> scanProgressState.update(event.processed)
-                is TwoStageScanEvent.FullyCompleted -> scannedSongs = event.allSongs
-                else -> Unit
-            }
-        }
-
-        val scannedByPath = scannedSongs.associateBy { it.path }
-
-        // Build the merged library: keep all existing songs, but replace/update those whose path
-        // falls within the scanned folders, and add any brand-new songs found.
-        val merged = existingSongs.mapTo(ArrayList(existingSongs.size)) { existing ->
-            val scanned = scannedByPath[existing.path]
-            if (scanned != null) {
-                scanned
-            } else {
-                existing
-            }
-        }
-        // Add songs that are in the scanned folders but not already in the library.
-        val newPathSongs = scannedSongs.filter { it.path !in existingPaths }
-        if (newPathSongs.isNotEmpty()) {
-            merged.addAll(newPathSongs)
-        }
-
-        val clearedRatingSnapshots = snapshotManager.clearMissingFileSnapshots(merged.map { it.path }.toSet())
-        val normalizedFolderFilters = normalizedFolders.mapNotNull { it.normalizedLocalFolderPath() }
-        val previousFolderSongs = previousSummarySongs.filter { song ->
-            song.path.isAllowedByLocalFolderFilters(normalizedFolderFilters, excludeFolders = emptyList())
-        }
-        val currentFolderSongs = merged.filter { song ->
-            song.path.isAllowedByLocalFolderFilters(normalizedFolderFilters, excludeFolders = emptyList())
-        }
-        val summary = buildLibraryDeltaSummary(previousFolderSongs, currentFolderSongs).copy(total = merged.size)
-        val albums = merged.toAlbums()
-        _songs.value = merged
-        _albums.value = albums
-        libraryCacheStore.saveLibraryCache(merged, albums)
-        libraryCacheStore.saveLocalScanBaseline(merged, albums)
-        AppLogStore.info(
-            context,
-            "MusicScanner",
-            "Folder refresh finished: folders=${normalizedFolders.size} scanned=${scannedSongs.size} added=${summary.added} updated=${summary.updated} total=${merged.size}",
-            AppLogType.LIBRARY
-        )
-        summary
-    }
+    ): MusicScanSummary = MusicScanSummary(total = _songs.value.size)
 
     private fun buildFullScanSummary(
         previousSongs: List<Song>,
@@ -667,9 +391,7 @@ class MusicRepository(private val context: Context) {
             return publishLibrarySnapshot(generation, cached)
         }
 
-        if (source != SettingsManager.LIBRARY_SOURCE_NETEASE &&
-            !com.ella.music.data.sourceplugin.isSourcePluginKey(source) &&
-            !forceRefresh && applyCache()) {
+        if (!forceRefresh && applyCache()) {
             return@withContext MusicScanSummary(total = _songs.value.size)
         }
         if (!isCurrentLibrarySnapshotLoad(generation)) {
@@ -677,64 +399,22 @@ class MusicRepository(private val context: Context) {
         }
 
         val remoteSongs = runCatching {
-            when {
-                source == SettingsManager.LIBRARY_SOURCE_NETEASE -> {
-                    com.ella.music.data.netease.NeteaseLibraryStore.getInstance(context).refresh(forceRefresh)
-                }
-                com.ella.music.data.sourceplugin.isSourcePluginKey(source) -> {
-                    val store = com.ella.music.data.sourceplugin.SourcePluginRegistry.libraryStoreForSource(context, source)
-                        ?: return@runCatching null
-                    store.refresh(forceRefresh)
-                }
-                source == SettingsManager.LIBRARY_SOURCE_NAVIDROME -> {
+            when (source) {
+                SettingsManager.LIBRARY_SOURCE_NAVIDROME -> {
                     val config = settingsManager.navidromeConfig.first()
                     if (!config.isConfigured) return@runCatching null
                     NavidromeService(context).listSongs(config) { page ->
-                        // Publish partial pages so a multi-hour sync shows songs instead of a blank library.
                         val partial = page.map { it.song }
                         publishLibrarySnapshot(generation, partial)
                     }.map { it.song }
                 }
-                source == SettingsManager.LIBRARY_SOURCE_OPENSUBSONIC -> {
+                SettingsManager.LIBRARY_SOURCE_OPENSUBSONIC -> {
                     val config = settingsManager.openSubsonicConfig.first()
                     if (!config.isConfigured) return@runCatching null
                     NavidromeService(context).listSongs(config) { page ->
                         val partial = page.map { it.song }
                         publishLibrarySnapshot(generation, partial)
                     }.map { it.song }
-                }
-                source == SettingsManager.LIBRARY_SOURCE_EMBY -> {
-                    val config = settingsManager.embyConfig.first()
-                    if (!config.isConfigured) return@runCatching null
-                    EmbyService(context).listSongs(config).map { it.song }
-                }
-                source == SettingsManager.LIBRARY_SOURCE_WEBDAV -> {
-                    val config = loadWebDavConfig(settingsManager) ?: return@runCatching null
-                    listWebDavLibrarySongs(config, forceRefresh = forceRefresh) { publishLibrarySnapshot(generation, it) }
-                }
-                source == SettingsManager.LIBRARY_SOURCE_FTP || source == SettingsManager.LIBRARY_SOURCE_SFTP -> {
-                    if (settingsManager.transferLibraryConfig(source).first().url.isBlank()) return@runCatching null
-                    val account = com.ella.music.data.ftp.transferAccount(context, source)
-                    com.ella.music.data.ftp.transferSession(account).use { session ->
-                        com.ella.music.data.remote.scanRemoteFileLibrary(account.root.url(), list = { url ->
-                            session.list(com.ella.music.data.ftp.TransferLocation.parse(url)).map { entry ->
-                                com.ella.music.data.remote.RemoteFileLibraryEntry(entry.location.url(), entry.directory,
-                                    entry.takeIf { !it.directory && WebDavClient.isAudioFile(it.name) }?.toSong())
-                            }
-                        }, onSongs = { publishLibrarySnapshot(generation, it) })
-                    }
-                }
-                source == SettingsManager.LIBRARY_SOURCE_SMB -> {
-                    if (settingsManager.smbUrl.first().isBlank()) return@runCatching null
-                    val account = com.ella.music.data.smb.smbAccount(context)
-                    com.ella.music.data.smb.SmbSession(account).use { session ->
-                        com.ella.music.data.remote.scanRemoteFileLibrary(account.root.url(), list = { url ->
-                            session.list(com.ella.music.data.smb.SmbLocation.parse(url)).map { entry ->
-                                com.ella.music.data.remote.RemoteFileLibraryEntry(entry.location.url(), entry.directory,
-                                    entry.takeIf { !it.directory && WebDavClient.isAudioFile(it.name) }?.toLibrarySong())
-                            }
-                        }, onSongs = { publishLibrarySnapshot(generation, it) })
-                    }
                 }
                 else -> return@withContext MusicScanSummary(total = _songs.value.size)
             }
@@ -768,74 +448,12 @@ class MusicRepository(private val context: Context) {
         buildLibraryDeltaSummary(previousSongs, remoteSongs)
     }
 
-    private suspend fun listWebDavLibrarySongs(config: WebDavConfig, forceRefresh: Boolean, onSongs: (List<Song>) -> Unit): List<Song> {
-        if (forceRefresh) WebDavClient.clearListCache()
-        val songs = com.ella.music.data.remote.scanRemoteFileLibrary(WebDavClient.normalizeFileUrl(config.url.trim()),
-            list = { url -> WebDavClient.list(config, url, forceRefresh = forceRefresh).map { item ->
-                com.ella.music.data.remote.RemoteFileLibraryEntry(WebDavClient.normalizeFileUrl(item.url), item.isDirectory,
-                    item.takeIf { !it.isDirectory && WebDavClient.isAudioFile(it.name) }?.toWebDavLibrarySong())
-            } }, onSongs = onSongs)
-        return if (songs.size <= WEBDAV_EAGER_METADATA_LIMIT) {
-            songs.map { it.withRepositoryTags(allowFullDownload = false) }
-        } else {
-            songs.map { song ->
-                if (song.hasUsableWebDavMetadataCache(remoteAudioCacheDir, remoteMetadataHeaderCacheDir)) {
-                    song.withRepositoryTags(allowFullDownload = false)
-                } else {
-                    song.withFinalLibraryFallbacks()
-                }
-            }
-        }
-    }
-
-    private fun com.ella.music.data.webdav.WebDavItem.toWebDavLibrarySong(): Song {
-        val playbackUrl = WebDavClient.normalizeFileUrl(url)
-        val fileName = name.ifBlank { playbackUrl.substringBefore('?').substringBefore('#').substringAfterLast('/') }
-        val title = fileName.substringBeforeLast('.', fileName).ifBlank { fileName }
-        val parentAlbum = runCatching {
-            java.net.URI(playbackUrl).path
-                .trimEnd('/')
-                .substringBeforeLast('/', "")
-                .substringAfterLast('/')
-                .ifBlank { "WebDAV" }
-        }.getOrDefault("WebDAV")
-        return Song(
-            id = stableRemoteSongId("webdav:$playbackUrl"),
-            title = title,
-            artist = "",
-            album = parentAlbum,
-            albumId = 0L,
-            duration = 0L,
-            path = playbackUrl,
-            fileName = fileName,
-            fileSize = size,
-            mimeType = mimeType.substringBefore(';').trim().lowercase(),
-            dateAdded = System.currentTimeMillis(),
-            dateModified = 0L
-        )
-    }
-
-    private fun stableRemoteSongId(key: String): Long {
-        val value = key.hashCode().toLong()
-        return if (value == Long.MIN_VALUE) 1L else kotlin.math.abs(value).takeIf { it != 0L } ?: 1L
-    }
-
-    private suspend fun neteaseLyricsSong(song: Song): Song {
-        if (song.onlineSource == SettingsManager.LIBRARY_SOURCE_NETEASE) {
-            return com.ella.music.data.netease.NeteaseLibraryStore.getInstance(context).lyrics(song)
-        }
-        val pluginStore = com.ella.music.data.sourceplugin.SourcePluginRegistry
-            .libraryStore(context, com.ella.music.data.sourceplugin.sourcePluginKeyOf(song.onlineSource))
-        if (pluginStore != null) return pluginStore.lyrics(song)
-        return song
-    }
-
     suspend fun getLyrics(
         song: Song,
         sourceMode: Int = SettingsManager.LYRIC_SOURCE_AUTO
-    ): List<LyricLine> = lyricsManager.getLyrics(neteaseLyricsSong(song), sourceMode)
+    ): List<LyricLine> = lyricsManager.getLyrics(song, sourceMode)
 
-    suspend fun reloadLyrics(song: Song, sourceMode: Int): List<LyricLine> = lyricsManager.reloadLyrics(neteaseLyricsSong(song), sourceMode)
+    suspend fun reloadLyrics(song: Song, sourceMode: Int): List<LyricLine> = lyricsManager.reloadLyrics(song, sourceMode)
 
     suspend fun getLyricFormatAvailability(song: Song): LyricFormatAvailability = lyricsManager.getLyricFormatAvailability(song)
 
@@ -1365,12 +983,6 @@ class MusicRepository(private val context: Context) {
         com.ella.music.ui.analytics.invalidateLibraryAnalysisCache(context)
         tagInfoCache.removeKeysMatching { it.startsWith(metadataPrefix) || it.startsWith("${song.id}:") }
         audioTagRepository.clear(song.effectiveLocalPathForMetadataBlocking(settingsManager, httpClient, remoteAudioCacheDir, remoteMetadataHeaderCacheDir))
-        if (song.isWebDavRemoteSong()) {
-            val headerCache = song.webDavHeaderCacheFile(remoteMetadataHeaderCacheDir)
-            headerCache.delete()
-            WebDavClient.clearFlacMetadataCacheMarker(headerCache)
-            song.webDavFullCacheFile(remoteAudioCacheDir).delete()
-        }
     }
 
     fun clearRemoteMetadataCache() {
@@ -1396,8 +1008,6 @@ class MusicRepository(private val context: Context) {
                 remoteAudioCacheDir.mkdirs()
             }
             RemoteAudioCache.clearAll()
-            com.ella.music.data.netease.NeteaseStreamCache.clear(context)
-            com.ella.music.data.netease.NeteaseLibraryStore.getInstance(context).clearServedQuality()
         }.onFailure {
             Log.w("MusicRepo", "Failed to clear remote audio cache", it)
         }
@@ -1409,155 +1019,16 @@ class MusicRepository(private val context: Context) {
     }
 
     suspend fun resolveSongForPlayback(song: Song): Song = withContext(Dispatchers.IO) {
-        // Media3 resolves this stable URI at each open, including queue advance and seek.
-        if (song.onlineSource == SettingsManager.LIBRARY_SOURCE_NETEASE) return@withContext song
-        if (com.ella.music.data.sourceplugin.isSourcePluginKey(song.onlineSource)) return@withContext song
-        try {
-            val fileSource = when {
-                song.path.startsWith("smb://", true) -> SettingsManager.LIBRARY_SOURCE_SMB
-                song.path.startsWith("sftp://", true) -> SettingsManager.LIBRARY_SOURCE_SFTP
-                song.path.startsWith("ftp://", true) || song.path.startsWith("ftps://", true) -> SettingsManager.LIBRARY_SOURCE_FTP
-                song.isWebDavRemoteSong() -> SettingsManager.LIBRARY_SOURCE_WEBDAV
-                else -> null
-            }
-            val hadMetadata = fileSource == null || song.effectiveLocalPathForMetadata() != song.path
-            if (RemoteAudioCache.localFileIfCached(song) == null) when (fileSource) {
-                SettingsManager.LIBRARY_SOURCE_SMB -> com.ella.music.data.smb.SmbMetadataCache.metadataFile(context, song, allowNetwork = true)
-                SettingsManager.LIBRARY_SOURCE_FTP, SettingsManager.LIBRARY_SOURCE_SFTP ->
-                    com.ella.music.data.ftp.TransferMetadataCache.metadataFile(context, song, allowNetwork = true)
-                SettingsManager.LIBRARY_SOURCE_WEBDAV -> {
-                    try { song.ensureWebDavMetadataCached(allowFullDownload = false) }
-                    finally { com.ella.music.data.remote.RemoteMetadataCachePolicy.trim(remoteMetadataHeaderCacheDir,
-                        song.webDavHeaderCacheFile(remoteMetadataHeaderCacheDir).takeIf { it.isFile }) }
-                }
-            }
-            val resolved = song.withRepositoryTags()
-            if (fileSource != null) {
-                val snapshot = _songs.value
-                val index = snapshot.indexOfFirst { it.path == song.path }
-                if (index >= 0 && snapshot[index] != resolved && _songs.value === snapshot) {
-                    val enriched = snapshot.toMutableList().apply { set(index, resolved) }
-                    _songs.value = enriched
-                    val albums = enriched.toAlbums()
-                    _albums.value = albums
-                    libraryCacheStore.saveLibraryCacheTo(libraryCacheStore.remoteLibraryCacheFile(fileSource), enriched, albums)
-                }
-            }
-            if (!hadMetadata && song.effectiveLocalPathForMetadata() != song.path) _webDavMetadataRevision.value += 1L
-            resolved
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            Log.w("MusicRepo", "Failed to resolve playback song for ${song.path}", error)
-            song
-        }
+        song
     }
 
     fun trimRemoteMetadataCaches() {
-        for (name in listOf("smb_metadata", "ftp_metadata", "webdav_metadata_headers")) {
-            com.ella.music.data.remote.RemoteMetadataCachePolicy.trim(File(context.cacheDir, name))
-        }
+        com.ella.music.data.remote.RemoteMetadataCachePolicy.trim(File(context.cacheDir, "webdav_metadata_headers"))
     }
 
     private fun Song.effectiveLocalPathForMetadata(allowFullDownload: Boolean = false): String {
         RemoteAudioCache.localFileIfCached(this)?.let { return it.absolutePath }
-        if (path.startsWith("ftp://", true) || path.startsWith("ftps://", true) || path.startsWith("sftp://", true))
-            return com.ella.music.data.ftp.TransferMetadataCache.metadataFile(context, this)?.absolutePath ?: path
-        if (path.startsWith("smb://", true)) return com.ella.music.data.smb.SmbMetadataCache.metadataFile(context, this)?.absolutePath ?: path
-        if (path.isContentAudioSource()) return path
-        if (!isWebDavRemoteSong()) return path
-        val fullCache = webDavFullCacheFile(remoteAudioCacheDir)
-        if (fullCache.exists() && fullCache.length() > 0L) return fullCache.absolutePath
-        val headerCache = webDavHeaderCacheFile(remoteMetadataHeaderCacheDir)
-        if (headerCache.exists() && headerCache.length() > 0L) {
-            val usable = when {
-                isLikelyFlacAudio() -> WebDavClient.isFlacMetadataCacheUsable(headerCache, fileSize)
-                supportsSparseWebDavMetadataWindow() -> fileSize <= 0L || headerCache.length() >= fileSize
-                else -> false
-            }
-            if (usable) return headerCache.absolutePath
-        }
         return path
-    }
-
-    private suspend fun Song.ensureWebDavMetadataCached(allowFullDownload: Boolean) {
-        if (!isWebDavRemoteSong()) return
-        val lock = webDavMetadataLocks.getOrPut(path) { Mutex() }
-        lock.withLock {
-            val fullCache = webDavFullCacheFile(remoteAudioCacheDir)
-            val fullCacheIsUsable = fullCache.exists() && fullCache.length() > 0L &&
-                (fileSize <= 0L || fullCache.length() == fileSize)
-            if (fullCacheIsUsable) return@withLock
-
-            val headerCache = webDavHeaderCacheFile(remoteMetadataHeaderCacheDir)
-            val flacAudio = isLikelyFlacAudio()
-            val sparseWindowSupported = supportsSparseWebDavMetadataWindow()
-            if (!flacAudio && fileSize > com.ella.music.data.remote.RemoteMetadataCachePolicy.MAX_WINDOW_BYTES) return@withLock
-            if (!flacAudio && !sparseWindowSupported && headerCache.exists()) {
-                // Never pass an old partial/sparse cache for DSF/APE/DTS/etc. to native TagLib.
-                // These formats need a complete file for reliable parsing.
-                headerCache.delete()
-                WebDavClient.clearFlacMetadataCacheMarker(headerCache)
-                if (!allowFullDownload) return@withLock
-            }
-            val headerCacheIsUsable = headerCache.exists() && headerCache.length() > 0L &&
-                if (flacAudio) {
-                    WebDavClient.isFlacMetadataCacheUsable(headerCache, fileSize)
-                } else if (sparseWindowSupported) {
-                    fileSize <= 0L || headerCache.length() >= fileSize
-                } else {
-                    false
-                }
-            if (headerCacheIsUsable) return@withLock
-
-            val config = loadWebDavConfig(settingsManager) ?: return@withLock
-            val attemptKey = "$path:$fileSize"
-            if (fileSize > 0L && (flacAudio || sparseWindowSupported) && webDavMetadataWindowAttempts.add(attemptKey)) {
-                val window = try {
-                    if (flacAudio) {
-                        WebDavClient.downloadFlacMetadataPrefixToFileCancellable(
-                            url = path,
-                            config = config,
-                            target = headerCache,
-                            remoteSize = fileSize
-                        )
-                    } else {
-                        WebDavClient.downloadMetadataWindowToFileCancellable(
-                            url = path,
-                            config = config,
-                            target = headerCache,
-                            remoteSize = fileSize
-                        )
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Throwable) {
-                    Log.w("MusicRepo", "Failed to cache WebDAV metadata window for ${path.webDavSafeLogUrl()}", error)
-                    null
-                }
-                if (window != null) return@withLock
-            }
-
-            if (!flacAudio && !sparseWindowSupported) {
-                if (!allowFullDownload) return@withLock
-                WebDavClient.downloadToFile(path, config, fullCache)
-                return@withLock
-            }
-
-            // A partial head cache is still useful for non-FLAC tags when the server has no Range
-            // support. FLAC must keep the contiguous-prefix marker, otherwise an old sparse or
-            // truncated cache would be handed to the tag reader as if it were complete.
-            if (!flacAudio && headerCache.exists() && headerCache.length() > 0L) return@withLock
-            val header = WebDavClient.downloadHeaderToFileCancellable(path, config, headerCache)
-            if (!flacAudio) {
-                if (header != null || !allowFullDownload) return@withLock
-                WebDavClient.downloadToFile(path, config, fullCache)
-            } else {
-                if (header != null && WebDavClient.isFlacMetadataCacheUsable(header, fileSize)) return@withLock
-                if (!allowFullDownload) return@withLock
-                WebDavClient.downloadToFile(path, config, fullCache)
-            }
-        }
     }
 
     private fun List<Song>.toAlbums(): List<Album> {
@@ -1787,10 +1258,7 @@ class MusicRepository(private val context: Context) {
     }
 
     private fun Song.librarySyncKey(): String =
-        com.ella.music.data.scanner.MediaStoreLibraryIndexer.mediaStoreLibrarySyncKey(id, path)
-
-    private fun MediaStoreAudioItem.librarySyncKey(): String =
-        com.ella.music.data.scanner.MediaStoreLibraryIndexer.mediaStoreLibrarySyncKey(id, path)
+        if (id > 0L) "id:$id" else "path:$path"
 
     private fun Song.scanSummaryKey(): String = path.ifBlank { librarySyncKey() }
 

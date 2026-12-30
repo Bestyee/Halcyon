@@ -735,13 +735,9 @@ fun AlbumDetailScreen(
                 AlbumHeader(
                     album = album,
                     albumCoverModel = albumPreviewModel,
-                    hasNeteaseAlbum = !neteaseAlbumUrl.isNullOrBlank(),
-                    onNeteaseAlbumClick = { neteaseAlbumUrl?.let { com.ella.music.data.netease.NeteaseLinks.openWebUrl(context, it) } },
-                    onNeteaseCommentsClick = {
-                        neteaseAlbumUrl?.let(com.ella.music.data.netease.NeteaseLinks::parseWebUrl)?.second?.let {
-                            com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.AlbumComment, it)
-                        }
-                    },
+                    hasNeteaseAlbum = false,
+                    onNeteaseAlbumClick = {},
+                    onNeteaseCommentsClick = {},
                     onAlbumArtistClick = {
                         val albumArtist = album?.albumArtist?.takeIf { it.isNotBlank() }
                             ?: return@AlbumHeader

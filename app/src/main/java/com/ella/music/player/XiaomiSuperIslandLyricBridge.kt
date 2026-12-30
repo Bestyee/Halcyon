@@ -664,9 +664,6 @@ internal class XiaomiSuperIslandLyricBridge(
     }
 
     private fun shareContent(song: Song, lyric: String, format: Int): String {
-        if (song.onlineSource == "netease" && (song.onlineId.toLongOrNull() ?: 0L) > 0L) {
-            return com.ella.music.data.neteaseShareSongUrl(song.onlineId)
-        }
         val title = song.title.ifBlank { song.fileName.ifBlank { "未知歌曲" } }
         val artist = song.artist.ifBlank { "未知歌手" }
         return when (format) {

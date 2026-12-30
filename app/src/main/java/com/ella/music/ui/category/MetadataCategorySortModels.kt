@@ -13,7 +13,7 @@ import com.ella.music.data.model.Album
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.formatPlaybackDuration
 import com.ella.music.ui.components.toFastIndexSection
-import com.ella.music.ui.folder.musicSortKey
+import com.ella.music.ui.listmodel.musicSortKey
 import com.ella.music.ui.listmodel.SortDirection
 import com.ella.music.ui.listmodel.releaseDateSortKeyOrNull
 import com.ella.music.ui.listmodel.sortedByReleaseDate

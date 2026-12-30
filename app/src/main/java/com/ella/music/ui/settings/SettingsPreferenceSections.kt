@@ -160,46 +160,6 @@ internal fun SettingsLibrarySourceSection(
     onOpenSourcePlugins: (() -> Unit)? = null,
     mainViewModel: com.ella.music.viewmodel.MainViewModel? = null
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val settingsManager = remember { SettingsManager.getInstance(context) }
-    val librarySource by settingsManager.librarySource.collectAsStateSeeded(initial = "")
-    var showNeteaseAccount by remember { mutableStateOf(false) }
-    val installedSourcePlugins by com.ella.music.data.sourceplugin.SourcePluginRegistry
-        .plugins(context).collectAsStateSeeded(initial = emptyList())
-    var pluginAccountTarget by remember {
-        mutableStateOf<com.ella.music.data.sourceplugin.SourcePluginConfig?>(null)
-    }
-    pluginAccountTarget?.let { target ->
-        com.ella.music.ui.online.SourcePluginAccountSheet(
-            target, onDismiss = { pluginAccountTarget = null }, mainViewModel = mainViewModel
-        )
-    }
-    val neteaseSearchRequest = SettingsSearchFocus.request
-    LaunchedEffect(neteaseSearchRequest) {
-        if (neteaseSearchRequest?.sheet == "netease_quality") showNeteaseAccount = true
-    }
-    if (showNeteaseAccount) {
-        com.ella.music.ui.online.NeteaseAccountScreen(onDismiss = { showNeteaseAccount = false }, mainViewModel = mainViewModel)
-    }
-    val librarySourceOptions = listOf(
-        SettingsManager.LIBRARY_SOURCE_LOCAL to stringResource(R.string.settings_library_source_local),
-        SettingsManager.LIBRARY_SOURCE_NETEASE to stringResource(R.string.netease_title),
-        SettingsManager.LIBRARY_SOURCE_NAVIDROME to stringResource(R.string.remote_source_navidrome),
-        SettingsManager.LIBRARY_SOURCE_OPENSUBSONIC to stringResource(R.string.remote_source_opensubsonic),
-        SettingsManager.LIBRARY_SOURCE_EMBY to stringResource(R.string.remote_source_emby),
-        SettingsManager.LIBRARY_SOURCE_WEBDAV to stringResource(R.string.webdav_library_title),
-        SettingsManager.LIBRARY_SOURCE_SMB to stringResource(R.string.smb_title),
-        SettingsManager.LIBRARY_SOURCE_FTP to stringResource(R.string.ftp_library_title),
-        SettingsManager.LIBRARY_SOURCE_SFTP to stringResource(R.string.sftp_library_title)
-    ) + installedSourcePlugins.map {
-        com.ella.music.data.sourceplugin.sourcePluginSourceKey(it.id) to it.name
-    }
-    val librarySourceEntries = librarySourceOptions.map { DropdownItem(title = it.second) }
-    val selectedLibrarySourceIndex = librarySourceOptions
-        .indexOfFirst { it.first == librarySource }
-        .takeIf { it >= 0 } ?: 0
-
     SmallTitle(text = stringResource(R.string.settings_library_source))
 
     SettingsCardGroup(highlight = highlightKey == "library_source") {

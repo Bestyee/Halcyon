@@ -26,24 +26,7 @@ import kotlin.math.sqrt
 
 /** Resolves the playable URI once so every decode attempt reads the same source. */
 private suspend fun resolveWaveformSource(context: Context, song: Song): android.net.Uri? {
-    val source = song.playbackUri()
-    return when (source.scheme) {
-        "halcyon-netease" -> runCatching {
-            android.net.Uri.parse(com.ella.music.data.netease.NeteaseLibraryStore.getInstance(context)
-                .streamUrl(source.lastPathSegment.orEmpty()))
-        }.getOrNull()
-        com.ella.music.data.sourceplugin.SOURCE_PLUGIN_SCHEME -> {
-            // Plugin streams carry scoped headers; MediaExtractor can't send them, so waveforms
-            // are skipped for header-bearing plugin songs.
-            val resolved = runCatching {
-                com.ella.music.data.sourceplugin.SourcePluginPlaybackResolver(context).resolve(song)
-            }.getOrNull() ?: return null
-            if (com.ella.music.data.musicfree.MusicFreeStreamHeaders.getInstance(context)
-                    .isMarked(resolved.path)) return null
-            runCatching { android.net.Uri.parse(resolved.path) }.getOrNull()
-        }
-        else -> source
-    }
+    return song.playbackUri()
 }
 
 /** Opens a fresh extractor on [source] and selects its first audio track. The caller must release it. */

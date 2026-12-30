@@ -45,18 +45,7 @@ internal object MusicVideoLauncher {
             .apply { clipData = ClipData.newUri(context.contentResolver, title, uri) })
     }
 
-    fun openNetease(context: Context, song: Song?, mvId: String) {
-        if ((mvId.toLongOrNull() ?: 0L) <= 0L) return
-        if (com.ella.music.data.netease.NeteaseLinks.current(context).openMusicVideoExternally) {
-            com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.MusicVideo, mvId)
-            return
-        }
-        open(context, song, DynamicCoverSource(
-            uri = Uri.parse("halcyon-netease-mv://mv/$mvId"),
-            failureKey = "netease-mv:$mvId",
-            role = com.ella.music.ui.player.PlayerVideoRole.MusicVideo
-        ))
-    }
+    fun openNetease(context: Context, song: Song?, mvId: String) {}
 
     /** Online-MV entry point for list rows: dispatches by the URL scheme the row produced. */
     fun openOnline(context: Context, song: Song?, url: String) {
@@ -91,14 +80,6 @@ internal object MusicVideoLauncher {
         intent.getFloatExtra(EXTRA_VIDEO_ASPECT_RATIO, 0f).takeIf { it > 0f }
 
     fun share(context: Context, source: Uri, label: String) {
-        if (source.scheme == "halcyon-netease-mv") {
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, com.ella.music.data.neteaseMvUrl(source.lastPathSegment.orEmpty()))
-            }
-            context.startActivity(Intent.createChooser(intent, context.getString(R.string.common_share)))
-            return
-        }
         val shareUri = source.asShareUri(context)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "video/*"

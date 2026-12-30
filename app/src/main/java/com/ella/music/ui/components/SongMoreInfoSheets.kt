@@ -45,17 +45,12 @@ import androidx.compose.ui.unit.sp
 import com.ella.music.R
 import com.ella.music.data.ActionMenuIds
 import com.ella.music.data.ActionMenuLayout
-import com.ella.music.data.NeteaseArtist
-import com.ella.music.data.NeteaseKeyInfo
 import com.ella.music.data.PlaybackStatsStore
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.customFieldLabelFor
 import com.ella.music.data.parseCustomFieldLabels
-import com.ella.music.data.decodeNeteaseKey
-import com.ella.music.data.encodeNeteaseKeyJson
 import com.ella.music.data.exception.WritePermissionRequiredException
 import com.ella.music.data.metadata.AudioTagInfo
-import com.ella.music.data.updateNeteaseKeyJson
 import com.ella.music.data.detailedAudioInfo
 import com.ella.music.data.formatBitRate
 import com.ella.music.data.model.AudioInfo
@@ -110,15 +105,6 @@ fun SongInfoSheet(
     var editingModifiedTime by remember { mutableStateOf(false) }
     var modifiedTimeDraft by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue()) }
     var displayedModifiedMs by remember(song.id, song.dateModified) { mutableStateOf(song.dateModified) }
-    var showNeteaseArtistPicker by remember(song.id) { mutableStateOf(false) }
-    var neteaseArtistPickerForWiki by remember(song.id) { mutableStateOf(false) }
-    var neteaseCommentsSongId by remember(song.id) { mutableStateOf<String?>(null) }
-    com.ella.music.ui.player.NeteaseCommentsSheet(
-        show = neteaseCommentsSongId != null,
-        song = song,
-        onDismiss = { neteaseCommentsSongId = null },
-        songIdOverride = neteaseCommentsSongId
-    )
     var namePicker by remember(song.id) { mutableStateOf<SongInfoNamePicker?>(null) }
     LaunchedEffect(namePicker?.title) { onPickerTitleChange?.invoke(namePicker?.title) }
     val audioInfo by produceState<AudioInfo?>(initialValue = null, song.id, song.dateModified, song.fileSize) {
@@ -127,19 +113,6 @@ fun SongInfoSheet(
     val tagInfo by produceState<SongTagInfo?>(initialValue = null, song.id, song.dateModified, song.fileSize, neteaseTagInfoRevision) {
         value = withContext(Dispatchers.IO) { tagInfoLoader(song) }
     }
-    val neteaseInfo = remember(tagInfo?.neteaseKey) { decodeNeteaseKey(tagInfo?.neteaseKey.orEmpty()) }
-    val neteaseArtists = remember(neteaseInfo) {
-        neteaseInfo?.artists.orEmpty().filter { it.id.isNotBlank() }
-    }
-    NeteaseKeyEditSheet(
-        show = editingNeteaseKey,
-        song = song,
-        info = neteaseInfo,
-        mainViewModel = mainViewModel,
-        onWritePermissionRequired = onWritePermissionRequired,
-        onSaved = { neteaseTagInfoRevision += 1 },
-        onDismiss = { editingNeteaseKey = false }
-    )
     val jumpTo: (String?) -> Unit = { route ->
         if (!route.isNullOrBlank()) {
             onDismiss()
@@ -187,104 +160,6 @@ fun SongInfoSheet(
                     else -> null
                 })
             SongMenuItem(stringResource(R.string.common_cancel), onClick = { namePicker = null })
-        }
-        return
-    }
-
-    if (showNeteaseArtistPicker && neteaseArtists.isNotEmpty()) {
-        SongSheetColumn {
-            Text(
-                text = stringResource(R.string.player_choose_netease_artist),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-            )
-            neteaseArtists.forEach { artist ->
-                SongMenuItem(artist.name.ifBlank { "ID ${artist.id}" }, onClick = {
-                    com.ella.music.data.netease.NeteaseLinks.open(context, if (neteaseArtistPickerForWiki) com.ella.music.data.netease.NeteaseLinkKind.ArtistWiki else com.ella.music.data.netease.NeteaseLinkKind.Artist, artist.id)
-                })
-            }
-            SongMenuItem(stringResource(R.string.song_more_back_to_netease_key), onClick = { showNeteaseArtistPicker = false })
-        }
-        return
-    }
-
-    if (showNeteaseKeyInfo && neteaseInfo != null) {
-        SongSheetColumn {
-            Text(
-                text = stringResource(R.string.song_more_netease_key),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-            )
-            neteaseInfo.musicName.takeIf { it.isNotBlank() }?.let { SongInfoRow(stringResource(R.string.player_detail_song), it) }
-            neteaseInfo.translatedNames.joinToString(" / ").takeIf { it.isNotBlank() }
-                ?.let { SongInfoRow(stringResource(R.string.player_detail_translated_name), it) }
-            neteaseInfo.aliases
-                .joinToString(" / ")
-                .takeIf { it.isNotBlank() }
-                ?.let { SongInfoRow(stringResource(R.string.song_more_alias), it) }
-            neteaseInfo.artists
-                .joinToString(" / ") { it.name.ifBlank { it.id } }
-                .takeIf { it.isNotBlank() }
-                ?.let { SongInfoRow(stringResource(R.string.player_detail_artist), it) }
-            neteaseInfo.albumName.takeIf { it.isNotBlank() }?.let { SongInfoRow(stringResource(R.string.player_detail_album), it) }
-            neteaseInfo.comment.takeIf { it.isNotBlank() }?.let { SongInfoRow(stringResource(R.string.player_detail_comment), it) }
-            // Order: 歌曲页 → 歌曲评论 → 歌手页 → 艺人百科 → 专辑页 → MV.
-            neteaseInfo.musicId.takeIf { it.isNotBlank() }?.let { id ->
-                SongMenuItem(stringResource(R.string.player_netease_song_page), onClick = { com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.Song, id) })
-                SongMenuItem(stringResource(R.string.netease_link_song_wiki), onClick = { com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.SongWiki, id) })
-                SongMenuItem(stringResource(R.string.netease_link_song_comments), onClick = {
-                    if (com.ella.music.data.netease.NeteaseLinks.commentsOpenExternally(context)) com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.Comment, id)
-                    else neteaseCommentsSongId = id
-                })
-            }
-            if (neteaseArtists.isNotEmpty()) {
-                SongMenuItem(
-                    title = stringResource(R.string.player_netease_artist_page),
-                    onClick = {
-                        if (neteaseArtists.size == 1) {
-                            com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.Artist, neteaseArtists.first().id)
-                        } else {
-                            neteaseArtistPickerForWiki = false
-                            showNeteaseArtistPicker = true
-                        }
-                    }
-                )
-                SongMenuItem(
-                    title = stringResource(R.string.netease_link_artist_wiki),
-                    onClick = {
-                        if (neteaseArtists.size == 1) {
-                            com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.ArtistWiki, neteaseArtists.first().id)
-                        } else {
-                            neteaseArtistPickerForWiki = true
-                            showNeteaseArtistPicker = true
-                        }
-                    }
-                )
-            }
-            neteaseInfo.albumId.takeIf { it.isNotBlank() }?.let { id ->
-                SongMenuItem(stringResource(R.string.player_netease_album_page), onClick = { com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.Album, id) })
-                SongMenuItem(stringResource(R.string.netease_link_album_comments), onClick = { com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.AlbumComment, id) })
-            }
-            neteaseInfo.mvId.takeIf { it.isNotBlank() }?.let { id ->
-                SongMenuItem(
-                    stringResource(R.string.player_netease_music_video),
-                    onClick = { com.ella.music.MusicVideoLauncher.openNetease(context, song, id) }
-                )
-                SongMenuItem(stringResource(R.string.netease_link_mv_comments), onClick = { com.ella.music.data.netease.NeteaseLinks.open(context, com.ella.music.data.netease.NeteaseLinkKind.MusicVideoComment, id) })
-            }
-            SongInfoRow(stringResource(R.string.song_more_raw_netease_key), neteaseInfo.raw)
-            neteaseInfo.decodedJson.takeIf { it.isNotBlank() }?.let {
-                SongInfoRow(
-                    label = stringResource(R.string.library_decoded_json),
-                    value = it,
-                    onClick = { editingNeteaseKey = true }
-                )
-            }
-            SongMenuItem(stringResource(R.string.common_back), onClick = { showNeteaseKeyInfo = false })
         }
         return
     }
@@ -391,17 +266,6 @@ fun SongInfoSheet(
                 }
                 ActionMenuIds.SONG_INFO_COMMENT ->
                     SongInfoRow(stringResource(R.string.player_detail_comment), tagInfo?.displayComment.orEmpty())
-                ActionMenuIds.SONG_INFO_NETEASE -> if (!tagInfo?.neteaseKey.isNullOrBlank()) {
-                    SongInfoActionRow(
-                        label = stringResource(R.string.song_more_netease_key),
-                        value = neteaseInfo?.musicName?.ifBlank { null }
-                            ?: neteaseInfo?.musicId?.takeIf { it.isNotBlank() }?.let {
-                                context.getString(R.string.song_more_netease_song_id, it)
-                            }
-                            ?: stringResource(R.string.song_more_view_netease_info),
-                        onClick = { showNeteaseKeyInfo = true }
-                    )
-                }
                 ActionMenuIds.SONG_INFO_FORMAT -> SongInfoRow(
                     formatLabelText,
                     audioInfo?.let { detailedAudioInfo(it) }.orEmpty(),
@@ -582,163 +446,6 @@ private fun NeteaseKeyEditField(
                     Icon(EllaIcons.Close, stringResource(R.string.common_clear), tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(16.dp))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun NeteaseKeyEditSheet(
-    show: Boolean,
-    song: Song,
-    info: NeteaseKeyInfo?,
-    mainViewModel: MainViewModel,
-    onWritePermissionRequired: ((WritePermissionRequiredException, suspend () -> Unit) -> Unit)?,
-    onSaved: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    if (!show || info == null || info.decodedJson.isBlank()) return
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val settingsManager = remember { SettingsManager.getInstance(context) }
-    val storedKeepModifiedTime by settingsManager.neteaseKeyEditorKeepModifiedTime.collectAsState(initial = false)
-    var keepModifiedTimeOverride by remember(info.raw) { mutableStateOf<Boolean?>(null) }
-    val keepModifiedTime = keepModifiedTimeOverride ?: storedKeepModifiedTime
-    var saving by remember { mutableStateOf(false) }
-
-    var musicId by remember(info.raw) { mutableStateOf(info.musicId) }
-    var musicName by remember(info.raw) { mutableStateOf(info.musicName) }
-    var translatedNames by remember(info.raw) { mutableStateOf(info.translatedNames.joinToString("\n")) }
-    var aliases by remember(info.raw) { mutableStateOf(info.aliases.joinToString("\n")) }
-    var artists by remember(info.raw) {
-        mutableStateOf(info.artists.ifEmpty { listOf(NeteaseArtist("", "")) })
-    }
-    var albumName by remember(info.raw) { mutableStateOf(info.albumName) }
-    var albumId by remember(info.raw) { mutableStateOf(info.albumId) }
-    var mvId by remember(info.raw) { mutableStateOf(info.mvId) }
-
-    fun splitEditedList(value: String): List<String> =
-        value.lines().map(String::trim).filter(String::isNotEmpty)
-
-    suspend fun writeEncodedKey(encodedKey: String): Boolean {
-        val tags = AudioTagInfo(comment = encodedKey)
-        val result = mainViewModel.writeSongMetadata(song, tags)
-        if (result.isSuccess) {
-            if (keepModifiedTime) mainViewModel.keepSongModifiedTime(song)
-            context.toast(R.string.song_more_metadata_saved)
-            onSaved()
-            onDismiss()
-            return true
-        }
-        val error = result.exceptionOrNull()
-        if (error is WritePermissionRequiredException && onWritePermissionRequired != null) {
-            onWritePermissionRequired.invoke(error) {
-                writeEncodedKey(encodedKey)
-            }
-        } else {
-            context.toast(error?.localizedMessage ?: context.getString(R.string.song_more_metadata_save_failed))
-        }
-        return false
-    }
-
-    fun performSave() {
-        val editedArtists = artists
-            .map { it.copy(name = it.name.trim(), id = it.id.trim()) }
-            .filter { it.name.isNotBlank() || it.id.isNotBlank() }
-        val json = updateNeteaseKeyJson(
-            decodedJson = info.decodedJson,
-            musicId = musicId,
-            musicName = musicName,
-            translatedNames = splitEditedList(translatedNames),
-            aliases = splitEditedList(aliases),
-            artists = editedArtists,
-            albumName = albumName,
-            albumId = albumId,
-            mvId = mvId
-        )
-        if (json == null) {
-            context.toast(R.string.song_more_metadata_save_failed)
-            return
-        }
-        val encodedKey = encodeNeteaseKeyJson(json)
-        scope.launch {
-            saving = true
-            try {
-                writeEncodedKey(encodedKey)
-            } finally {
-                saving = false
-            }
-        }
-    }
-
-    SettingsEditSheet(
-        show = true,
-        title = stringResource(R.string.song_more_edit_netease_key),
-        saveEnabled = !saving,
-        onDismissRequest = onDismiss,
-        onSave = ::performSave
-    ) {
-        Column(
-            modifier = Modifier
-                .heightIn(max = 560.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.batch_keep_modified_time),
-                    modifier = Modifier.weight(1f),
-                    color = MiuixTheme.colorScheme.onSurface
-                )
-                Switch(
-                    checked = keepModifiedTime,
-                    onCheckedChange = { checked ->
-                        keepModifiedTimeOverride = checked
-                        scope.launch { settingsManager.setNeteaseKeyEditorKeepModifiedTime(checked) }
-                    }
-                )
-            }
-            NeteaseKeyEditField(stringResource(R.string.song_more_netease_music_id), musicId, info.musicId) { musicId = it }
-            NeteaseKeyEditField(stringResource(R.string.player_detail_song), musicName, info.musicName) { musicName = it }
-            NeteaseKeyEditField(stringResource(R.string.player_detail_translated_name), translatedNames, info.translatedNames.joinToString("\n"), singleLine = false) { translatedNames = it }
-            NeteaseKeyEditField(stringResource(R.string.song_more_alias), aliases, info.aliases.joinToString("\n"), singleLine = false) { aliases = it }
-            Text(
-                text = stringResource(R.string.song_more_netease_values_per_line),
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-            )
-            artists.forEachIndexed { index, artist ->
-                Text(
-                    text = "${stringResource(R.string.player_detail_artist)}${index + 1}",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MiuixTheme.colorScheme.primary
-                )
-                NeteaseKeyEditField(
-                    label = "${stringResource(R.string.player_detail_artist)}${index + 1}",
-                    value = artist.name,
-                    original = info.artists.getOrNull(index)?.name.orEmpty()
-                ) { value ->
-                    artists = artists.mapIndexed { itemIndex, item -> if (itemIndex == index) item.copy(name = value) else item }
-                }
-                NeteaseKeyEditField(
-                    label = stringResource(R.string.song_more_netease_artist_id).replace(" ID", "") + "${index + 1} ID",
-                    value = artist.id,
-                    original = info.artists.getOrNull(index)?.id.orEmpty()
-                ) { value ->
-                    artists = artists.mapIndexed { itemIndex, item -> if (itemIndex == index) item.copy(id = value) else item }
-                }
-            }
-            SongMenuItem(
-                title = stringResource(R.string.song_more_netease_add_artist),
-                onClick = { artists = artists + NeteaseArtist("", "") }
-            )
-            NeteaseKeyEditField(stringResource(R.string.player_detail_album), albumName, info.albumName) { albumName = it }
-            NeteaseKeyEditField(stringResource(R.string.song_more_netease_album_id), albumId, info.albumId) { albumId = it }
-            NeteaseKeyEditField(stringResource(R.string.song_more_netease_mv_id), mvId, info.mvId) { mvId = it }
         }
     }
 }

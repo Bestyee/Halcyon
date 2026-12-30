@@ -5,12 +5,10 @@ import android.os.Build
 import com.ella.music.data.AppLogcatCollector
 import com.ella.music.data.AppLogStore
 import com.ella.music.data.SettingsManager
-import com.ella.music.data.webdav.WebDavClient
 import com.ella.music.data.repository.RemoteAudioCache
 import com.ella.music.oem.AppMemoryTrimAdapter
 import com.ella.music.oem.HyperOsFairMemoryAdapter
 import com.ella.music.ui.LibrarySortUiState
-import com.ella.music.ui.settings.WebDavAutoBackupScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,10 +24,7 @@ class EllaApp : Application() {
             runCatching { HiddenApiBypass.addHiddenApiExemptions("") }
                 .onFailure { AppLogStore.warn(this, "EllaApp", "Unable to exempt hidden APIs", it) }
         }
-        WebDavClient.initContext(this)
         RemoteAudioCache.init(this)
-        runCatching { com.ella.music.data.sourceplugin.SourcePluginRegistry.init(this) }
-            .onFailure { AppLogStore.warn(this, "EllaApp", "Source-plugin registry init failed", it) }
         AppLogStore.install(this)
         AppLogcatCollector.start(this)
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -44,7 +39,6 @@ class EllaApp : Application() {
 
         val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val settingsManager = SettingsManager.getInstance(this)
-        WebDavAutoBackupScheduler.start(this, appScope)
 
         // Warm the process-wide sort singleton off the main thread. runBlocking here previously
         // stalled Application.onCreate (and cold start) whenever DataStore was slow — especially

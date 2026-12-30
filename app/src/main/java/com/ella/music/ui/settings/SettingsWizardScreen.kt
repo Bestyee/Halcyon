@@ -231,10 +231,6 @@ fun SettingsWizardScreen(
         if (blurEnable) SettingsCardFrosting(backdrop, blurEnable, cardBlendColors) else null
     }
 
-    if (showNeteaseAccount) {
-        com.ella.music.ui.online.NeteaseAccountScreen(onDismiss = { showNeteaseAccount = false }, mainViewModel = mainViewModel)
-    }
-
     fun completeWizard() {
         scope.launch { settingsManager.setSetupWizardCompleted(true) }
         onFinish()

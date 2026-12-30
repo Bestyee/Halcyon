@@ -746,24 +746,13 @@ fun ArtistScreen(
                         hasArrangerCategory = hasArrangerCategory,
                         hasLyricistCategory = hasLyricistCategory,
                         hasProducerCategory = hasProducerCategory,
-                        hasNeteaseArtist = !neteaseArtistUrl.isNullOrBlank(),
+                        hasNeteaseArtist = false,
                         onComposerClick = { onMetadataCategoryClick("composer", artistName) },
                         onArrangerClick = { onMetadataCategoryClick("arranger", artistName) },
                         onLyricistClick = { onMetadataCategoryClick("lyricist", artistName) },
                         onProducerClick = { onMetadataCategoryClick("producer", artistName) },
-                        onNeteaseClick = { neteaseArtistUrl?.let { com.ella.music.data.netease.NeteaseLinks.openWebUrl(context, it) } },
-                        // 艺人百科 follows 网易云歌手页, using the same artist id.
-                        onNeteaseWikiClick = neteaseArtistUrl
-                            ?.let(com.ella.music.data.netease.NeteaseLinks::parseWebUrl)
-                            ?.takeIf { it.first == com.ella.music.data.netease.NeteaseLinkKind.Artist }
-                            ?.second
-                            ?.let { artistId ->
-                                {
-                                    com.ella.music.data.netease.NeteaseLinks.open(
-                                        context, com.ella.music.data.netease.NeteaseLinkKind.ArtistWiki, artistId
-                                    )
-                                }
-                            }
+                        onNeteaseClick = {},
+                        onNeteaseWikiClick = null
                     )
                 }
             }
