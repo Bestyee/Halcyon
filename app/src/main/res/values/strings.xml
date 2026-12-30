@@ -3203,4 +3203,21 @@
     <string name="settings_desktop_lyric_style_color_field">凝彩</string>
     <string name="settings_desktop_lyric_style_glow">绘光</string>
     <string name="settings_desktop_lyric_style_sonnet">商籁</string>
+    <string name="home_now_playing">正在播放</string>
+    <string name="home_continue_listening">继续聆听</string>
+    <string name="home_ready_to_play">随时开听</string>
+    <string name="home_recent_albums_title">最近添加专辑</string>
+    <string name="home_see_all_albums">全部 %1$d 张</string>
+    <string name="home_tab_recent_played">最近播放</string>
+    <string name="home_tab_most_played">最常播放</string>
+    <string name="home_all_history">全部历史</string>
+    <string name="home_listening_chart">听歌榜单</string>
+    <string name="home_play_count_times">%1$d 次</string>
+    <string name="home_offline_banner">当前离线 · 查看本机已下载（%1$d 首）</string>
+    <string name="home_downloaded_inline_tag">已下载</string>
+    <string name="home_time_just_now">刚刚</string>
+    <string name="home_time_minutes_ago">%1$d 分钟前</string>
+    <string name="home_time_hours_ago">%1$d 小时前</string>
+    <string name="home_time_yesterday">昨天</string>
+    <string name="home_time_days_ago">%1$d 天前</string>
 </resources>

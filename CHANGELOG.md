@@ -1,5 +1,7 @@
 # Unreleased
 
+- 重构首页为极简编辑风「封面画廊 + 波形主卡」布局：移除首页静态分类磁贴，顶部改为始终锚定当前歌曲的封面取色波形主卡（含实时播放/继续聆听状态、音质/离线徽标、当前歌词预览与可拖动定位的 38 段歌曲波形）；中段展示横向「最近添加专辑」封面架；下方通过标题行极简文字切换收口「最近播放 / 最常播放」单曲，并支持断网离线时自动浮现本机已下载入口提示条。
+- Redesigned Home into a clean editorial layout with a cover-tinted Now Playing waveform hero card (live status, audio quality/offline badge, lyric preview, and scrubbable 38-bar waveform), horizontal Recently Added Albums shelf, inline Recent / Most Played track switcher, and an offline-only Downloads quick banner.
 - 修复离线下载完成提示重复弹出的问题：将下载完成/取消提示改为一次性事件并在应用根导航层统一消费，删除本地下载后同时清空非活跃进度状态，避免每次切换到「音乐库」重复弹出旧的“已下载 N 首歌曲”提示。
 - Fixed repeated download-completion toasts when switching to the Library tab: converted completion/cancellation notifications to a one-shot event stream collected once at app navigation root and reset idle progress after local deletions.
 - 新增离线「已下载」管理与一键下载体验：首页新增「已下载」入口（查看本地离线歌曲、占用空间、顺序/随机离线播放，支持单曲/多选/全部删除本地离线文件且不影响 Navidrome 服务器）；专辑详情页与歌单详情页新增一键「下载专辑 / 下载歌单」与实时进度/取消控制；统一将相关文案由「缓存」调整为「下载」。

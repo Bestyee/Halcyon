@@ -3201,4 +3201,21 @@
     <string name="settings_desktop_lyric_style_color_field">Color fields</string>
     <string name="settings_desktop_lyric_style_glow">Luminous</string>
     <string name="settings_desktop_lyric_style_sonnet">Sonnet</string>
+    <string name="home_now_playing">Now Playing</string>
+    <string name="home_continue_listening">Continue Listening</string>
+    <string name="home_ready_to_play">Ready to Play</string>
+    <string name="home_recent_albums_title">Recently Added Albums</string>
+    <string name="home_see_all_albums">All %1$d</string>
+    <string name="home_tab_recent_played">Recent</string>
+    <string name="home_tab_most_played">Most Played</string>
+    <string name="home_all_history">All History</string>
+    <string name="home_listening_chart">Top Tracks</string>
+    <string name="home_play_count_times">%1$d plays</string>
+    <string name="home_offline_banner">Offline · View %1$d downloaded songs</string>
+    <string name="home_downloaded_inline_tag">Downloaded</string>
+    <string name="home_time_just_now">Just now</string>
+    <string name="home_time_minutes_ago">%1$dm ago</string>
+    <string name="home_time_hours_ago">%1$dh ago</string>
+    <string name="home_time_yesterday">Yesterday</string>
+    <string name="home_time_days_ago">%1$dd ago</string>
 </resources>
