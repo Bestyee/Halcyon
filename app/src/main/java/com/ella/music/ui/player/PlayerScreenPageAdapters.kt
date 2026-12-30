@@ -23,7 +23,6 @@ import com.ella.music.data.model.SongTagInfo
 import com.ella.music.data.model.albumIdentityId
 import com.ella.music.data.repository.MusicRepository
 import com.ella.music.ui.components.TagEditorOptionKind
-import com.ella.music.ui.components.SpectrumViewerLauncher
 import com.ella.music.ui.components.shareLocalSong
 import com.ella.music.ui.components.toast
 import com.ella.music.viewmodel.MainViewModel
@@ -162,14 +161,6 @@ internal fun CoverPageContent(
     modifier: Modifier = Modifier
 ) {
     val seekPreviewState = LocalPlayerSeekPreviewOverride.current
-    var spectrumSong by remember { mutableStateOf<Song?>(null) }
-    spectrumSong?.let { selected ->
-        com.ella.music.ui.components.SpectrumViewerChoiceSheet(
-            show = true,
-            song = selected,
-            onDismiss = { spectrumSong = null }
-        )
-    }
     var actionMenuInitialPage by remember { mutableStateOf(PlayerActionSheetPage.Main) }
     val abRepeatState by playerViewModel.abRepeatState.collectAsState()
     val currentQueueIndex by playerViewModel.currentQueueIndex.collectAsState()
@@ -480,15 +471,7 @@ internal fun CoverPageContent(
                     context.toast(R.string.player_no_song_playing)
                 }
             },
-            onSpectrum = {
-                val current = song
-                if (current != null) {
-                    onMenuExpandedChange(false)
-                    scope.launch { SpectrumViewerLauncher.openSelected(context, current) { spectrumSong = it } }
-                } else {
-                    context.toast(R.string.player_no_song_playing)
-                }
-            },
+            onSpectrum = { onMenuExpandedChange(false) },
             onOpenEqualizer = {
                 onMenuExpandedChange(false)
                 onOpenEqualizer()

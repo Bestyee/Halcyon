@@ -4,23 +4,16 @@ import android.app.Application
 import android.os.Build
 import com.ella.music.data.AppLogcatCollector
 import com.ella.music.data.AppLogStore
-import com.ella.music.data.AppIconManager
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.webdav.WebDavClient
 import com.ella.music.data.repository.RemoteAudioCache
-import com.ella.music.mcp.McpServerService
-import com.ella.music.web.WebMusicService
 import com.ella.music.oem.AppMemoryTrimAdapter
-import com.ella.music.player.PlaybackWidgetUpdater
 import com.ella.music.oem.HyperOsFairMemoryAdapter
 import com.ella.music.ui.LibrarySortUiState
 import com.ella.music.ui.settings.WebDavAutoBackupScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
@@ -59,34 +52,6 @@ class EllaApp : Application() {
         // Lists may briefly use defaults then recompose once warmUp finishes (#210/#126/#133).
         appScope.launch {
             runCatching { LibrarySortUiState.warmUp(settingsManager) }
-        }
-
-        // Auto-start MCP server if previously enabled
-        appScope.launch {
-            if (settingsManager.mcpServerEnabled.first()) {
-                McpServerService.start(this@EllaApp)
-            }
-        }
-        appScope.launch {
-            if (settingsManager.webMusicServerEnabled.first()) {
-                if (!WebMusicService.start(this@EllaApp)) {
-                    settingsManager.setWebMusicServerEnabled(false)
-                }
-            }
-        }
-        appScope.launch {
-            settingsManager.appIconStyle
-                .distinctUntilChanged()
-                .collect { style ->
-                    AppIconManager.apply(this@EllaApp, style)
-                }
-        }
-        appScope.launch {
-            settingsManager.widgetSafeLayout
-                .distinctUntilChanged()
-                .collect { enabled ->
-                    PlaybackWidgetUpdater.setSafeLayout(this@EllaApp, enabled)
-                }
         }
     }
 }

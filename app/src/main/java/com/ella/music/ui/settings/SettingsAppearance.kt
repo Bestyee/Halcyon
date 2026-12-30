@@ -16,7 +16,6 @@ import com.ella.music.R
 import com.ella.music.data.BottomBarStyle
 import com.ella.music.data.ActionMenuIds
 import com.ella.music.data.SettingsManager
-import com.ella.music.player.PlaybackWidgetUpdater
 import com.ella.music.ui.player.WaveformProgressTuning
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -671,15 +670,7 @@ internal fun SettingsAppearanceSection(
     val languageOptions = listOf(
         SettingsManager.APP_LANGUAGE_SYSTEM to stringResource(R.string.settings_language_system),
         SettingsManager.APP_LANGUAGE_ZH_CN to stringResource(R.string.settings_language_simplified_chinese),
-        SettingsManager.APP_LANGUAGE_ZH_TW to stringResource(R.string.settings_language_traditional_chinese),
-        SettingsManager.APP_LANGUAGE_EN to stringResource(R.string.settings_language_english),
-        SettingsManager.APP_LANGUAGE_JA to stringResource(R.string.settings_language_japanese),
-        SettingsManager.APP_LANGUAGE_KO to stringResource(R.string.settings_language_korean),
-        SettingsManager.APP_LANGUAGE_DE to stringResource(R.string.settings_language_german),
-        SettingsManager.APP_LANGUAGE_FR to stringResource(R.string.settings_language_french),
-        SettingsManager.APP_LANGUAGE_RU to stringResource(R.string.settings_language_russian),
-        SettingsManager.APP_LANGUAGE_TR to stringResource(R.string.settings_language_turkish),
-        SettingsManager.APP_LANGUAGE_AR to stringResource(R.string.settings_language_arabic)
+        SettingsManager.APP_LANGUAGE_EN to stringResource(R.string.settings_language_english)
     )
     val selectedLanguageIndex = languageOptions.indexOfFirst { it.first == appLanguage }.takeIf { it >= 0 } ?: 0
     val languageEntries = remember(languageOptions) {
@@ -687,29 +678,8 @@ internal fun SettingsAppearanceSection(
     }
     val languageSummary = when (languageOptions.getOrNull(selectedLanguageIndex)?.first) {
         SettingsManager.APP_LANGUAGE_ZH_CN -> stringResource(R.string.settings_language_summary_simplified_chinese)
-        SettingsManager.APP_LANGUAGE_ZH_TW -> stringResource(R.string.settings_language_summary_traditional_chinese)
         SettingsManager.APP_LANGUAGE_EN -> stringResource(R.string.settings_language_summary_english)
-        SettingsManager.APP_LANGUAGE_JA -> stringResource(R.string.settings_language_summary_japanese)
-        SettingsManager.APP_LANGUAGE_KO -> stringResource(R.string.settings_language_summary_korean)
-        SettingsManager.APP_LANGUAGE_DE -> stringResource(R.string.settings_language_summary_german)
-        SettingsManager.APP_LANGUAGE_FR -> stringResource(R.string.settings_language_summary_french)
-        SettingsManager.APP_LANGUAGE_RU -> stringResource(R.string.settings_language_summary_russian)
-        SettingsManager.APP_LANGUAGE_TR -> stringResource(R.string.settings_language_summary_turkish)
-        SettingsManager.APP_LANGUAGE_AR -> stringResource(R.string.settings_language_summary_arabic)
         else -> stringResource(R.string.settings_language_summary_system)
-    }
-    // The classic note icon is the default again; the legacy "traditional" entry rendered
-    // the same artwork, so it is folded into the default instead of offering a duplicate.
-    val appIconOptions = listOf(
-        SettingsManager.APP_ICON_STYLE_DEFAULT to stringResource(R.string.settings_app_icon_default),
-        SettingsManager.APP_ICON_STYLE_ANIME to stringResource(R.string.settings_app_icon_anime),
-        SettingsManager.APP_ICON_STYLE_LOLI to stringResource(R.string.settings_app_icon_loli)
-    )
-    val selectedAppIconIndex = appIconOptions.indexOfFirst { it.first == appIconStyle }
-        .takeIf { it >= 0 }
-        ?: 0
-    val appIconEntries = remember(appIconOptions) {
-        appIconOptions.map { (_, label) -> DropdownItem(title = label) }
     }
     val appShortcutOrder by settingsManager.appShortcutOrder.collectAsState(
         initial = SettingsManager.DEFAULT_APP_SHORTCUT_ORDER
@@ -1021,39 +991,6 @@ internal fun SettingsAppearanceSection(
             )
             } // search-anchor:end
 
-            SettingsFocusAnchor(active = highlightKey == "app_icon") {
-                // search-anchor:start
-                SettingsSearchAnchor(R.string.settings_app_icon) {
-                EllaSpinnerPreference(
-                    title = stringResource(R.string.settings_app_icon),
-                    summary = stringResource(
-                        R.string.settings_app_icon_summary,
-                        appIconOptions[selectedAppIconIndex].second
-                    ),
-                    items = appIconEntries,
-                    selectedIndex = selectedAppIconIndex,
-                    onSelectedIndexChange = { index ->
-                        appIconOptions.getOrNull(index)?.first?.let { style ->
-                            scope.launch { settingsManager.setAppIconStyle(style) }
-                        }
-                    }
-                )
-                } // search-anchor:end
-
-            }
-            SettingsSearchAnchor(R.string.settings_recents_icon_system_theme) {
-                // search-anchor:start
-                SettingsSearchAnchor(R.string.settings_recents_icon_system_theme) {
-                SwitchPreference(
-                    title = stringResource(R.string.settings_recents_icon_system_theme),
-                    summary = stringResource(R.string.settings_recents_icon_system_theme_summary),
-                    checked = recentsIconFollowsSystemTheme,
-                    onCheckedChange = { enabled ->
-                        scope.launch { settingsManager.setRecentsIconFollowsSystemTheme(enabled) }
-                    }
-                )
-                } // search-anchor:end
-            }
             SettingsFocusAnchor(active = highlightKey == "desktop_shortcuts") {
                 SettingsAppShortcutsPreference(
                     shortcutIds = appShortcutOrder,
@@ -1062,21 +999,6 @@ internal fun SettingsAppearanceSection(
                     }
                 )
             }
-            CustomLauncherIconPreference()
-            // search-anchor:start
-            SettingsSearchAnchor(R.string.settings_widget_safe_layout) {
-            SwitchPreference(
-                title = stringResource(R.string.settings_widget_safe_layout),
-                summary = stringResource(R.string.settings_widget_safe_layout_summary),
-                checked = widgetSafeLayout,
-                onCheckedChange = { enabled ->
-                    scope.launch {
-                        settingsManager.setWidgetSafeLayout(enabled)
-                        PlaybackWidgetUpdater.setSafeLayout(context, enabled)
-                    }
-                }
-            )
-            } // search-anchor:end
 
             // search-anchor:start
             SettingsSearchAnchor(R.string.settings_bottom_bar_style) {

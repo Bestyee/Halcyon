@@ -20,8 +20,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.Player
-import androidx.media3.cast.CastPlayer
-import androidx.media3.cast.RemoteCastPlayer
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -155,7 +153,6 @@ class PlaybackService : MediaLibraryService() {
     private var sessionPresentationPlayer: SessionPresentationPlayer? = null
     private var crossfadePlaybackCoordinator: CrossfadePlaybackCoordinator? = null
     private var crossfadePresentationSettlementJob: kotlinx.coroutines.Job? = null
-    private var castMediaServer: LocalCastMediaServer? = null
     private lateinit var notificationProvider: NoArtworkMediaNotificationProvider
     private var originOsMediaIslandController: OriginOsMediaIslandController? = null
     private lateinit var settingsManager: SettingsManager
@@ -456,24 +453,7 @@ class PlaybackService : MediaLibraryService() {
         // Pre-buffer the next queue item so skipToNext is decode-ready instead of a cold open.
         player.setPreloadConfiguration(ExoPlayer.PreloadConfiguration(/* targetPreloadDurationUs= */ 5_000_000L))
         val localPlayer = SwitchableLocalPlayer(player)
-        val mediaServer = LocalCastMediaServer(this)
-        val sessionPlayer: Player = runCatching {
-            val remotePlayer = RemoteCastPlayer.Builder(this)
-                .setMediaItemConverter(HalcyonCastMediaItemConverter(mediaServer))
-                .build()
-            bindRemotePlayerReplayGain(remotePlayer, settingsManager, musicRepository, serviceScope)
-            CastPlayer.Builder(this)
-                .setLocalPlayer(localPlayer)
-                .setRemotePlayer(remotePlayer)
-                .build()
-        }.onSuccess {
-            castMediaServer = mediaServer
-            AppLogStore.info(this, TAG, "Chromecast player initialized")
-        }.getOrElse { error ->
-            mediaServer.release()
-            AppLogStore.warn(this, TAG, "Chromecast unavailable; using local player: ${error.message}")
-            localPlayer
-        }
+        val sessionPlayer: Player = localPlayer
         serviceScope.launch {
             settingsManager.openPlayerFromNotification.collect { enabled ->
                 openPlayerFromNotification = enabled
@@ -534,7 +514,6 @@ class PlaybackService : MediaLibraryService() {
                             sessionPresentationPlayer?.clearCrossfadePresentation()
                             val publishedPlayer = sessionPresentationPlayer ?: sessionPlayer
                             publishExternalPlaybackSnapshot(publishedPlayer)
-                            PlaybackWidgetUpdater.updateFromPlayer(this@PlaybackService, publishedPlayer)
                             oplusLyricHandler.refreshCurrentOplusLyricInfo(sessionPlayer)
                             Log.d(
                                 TIMING_TAG,
@@ -745,7 +724,6 @@ class PlaybackService : MediaLibraryService() {
                 }
                 val publishedPlayer = sessionPresentationPlayer ?: sessionPlayer
                 publishExternalPlaybackSnapshot(publishedPlayer)
-                PlaybackWidgetUpdater.updateFromPlayer(this@PlaybackService, publishedPlayer)
             }
 
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -756,10 +734,6 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
                 updateMediaButtonPreferences()
-                PlaybackWidgetUpdater.updateFromPlayer(
-                    this@PlaybackService,
-                    sessionPresentationPlayer ?: sessionPlayer
-                )
                 scheduleLegacyArtworkCompat(mediaMetadata)
             }
 
@@ -779,15 +753,9 @@ class PlaybackService : MediaLibraryService() {
                 oplusLyricHandler.refreshCurrentOplusLyricInfo(sessionPlayer)
                 val publishedPlayer = sessionPresentationPlayer ?: sessionPlayer
                 publishExternalPlaybackSnapshot(publishedPlayer)
-                PlaybackWidgetUpdater.updateFromPlayer(this@PlaybackService, publishedPlayer)
             }
 
             override fun onTracksChanged(tracks: Tracks) {
-                if (sessionPlayer.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) {
-                    PlaybackAudioOutputState.clear()
-                    PlaybackAudioOutputState.updateBackend("Chromecast")
-                    return
-                }
                 val selectedAudioFormat = tracks.groups.asSequence()
                     .filter { it.type == C.TRACK_TYPE_AUDIO }
                     .flatMap { group ->
@@ -804,15 +772,12 @@ class PlaybackService : MediaLibraryService() {
                     Player.STATE_BUFFERING -> Log.d(TIMING_TAG, "player state BUFFERING mediaId=${sessionPlayer.currentMediaItem?.mediaId}")
                     Player.STATE_READY -> {
                         Log.d(TIMING_TAG, "player state READY mediaId=${sessionPlayer.currentMediaItem?.mediaId}")
-                        if (sessionPlayer.deviceInfo.playbackType != DeviceInfo.PLAYBACK_TYPE_REMOTE) {
-                            audioEffectController.bind(localPlayer.activePlayer.audioSessionId)
-                        }
+                        audioEffectController.bind(localPlayer.activePlayer.audioSessionId)
                     }
                     Player.STATE_ENDED -> Log.d(TIMING_TAG, "player state ENDED mediaId=${sessionPlayer.currentMediaItem?.mediaId}")
                 }
                 val publishedPlayer = sessionPresentationPlayer ?: sessionPlayer
                 publishExternalPlaybackSnapshot(publishedPlayer)
-                PlaybackWidgetUpdater.updateFromPlayer(this@PlaybackService, publishedPlayer)
             }
 
             override fun onDeviceInfoChanged(deviceInfo: DeviceInfo) {
@@ -1028,7 +993,6 @@ class PlaybackService : MediaLibraryService() {
                 ACTION_WIDGET_NEXT,
                 ACTION_SKIP_NEXT -> player.seekToNextMediaItem()
             }
-            PlaybackWidgetUpdater.updateFromPlayer(this, player)
         }
         // Media playback must remain restartable after the system reclaims a background process.
         // Media3 rebuilds the session from the saved queue when the service is recreated.
@@ -1052,7 +1016,6 @@ class PlaybackService : MediaLibraryService() {
         }
         legacyArtworkPublishSequence++
         LegacyArtworkCompat.clear()
-        PlaybackWidgetUpdater.onPlayerSessionEnded(this)
         bluetoothReceiver?.let {
             runCatching { unregisterReceiver(it) }
             bluetoothReceiver = null
@@ -1075,8 +1038,6 @@ class PlaybackService : MediaLibraryService() {
         }
         mediaSession = null
         sessionPresentationPlayer = null
-        castMediaServer?.release()
-        castMediaServer = null
         usbAudioController.clearUsbRouting()
         honorHdAudioSupport?.release()
         honorHdAudioSupport = null

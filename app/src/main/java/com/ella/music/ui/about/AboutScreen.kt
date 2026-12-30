@@ -83,7 +83,6 @@ fun AboutScreen(
     val lazyListState = rememberLazyListState()
     var logoHeightPx by remember { mutableIntStateOf(0) }
     val isDark = colorScheme.background.luminance() < 0.5f
-    var updateState by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Loading) }
 
     val scrollProgress by remember {
         derivedStateOf {
@@ -93,21 +92,6 @@ fun AboutScreen(
                 val offset = lazyListState.firstVisibleItemScrollOffset
                 if (index > 0) 1f else (offset.toFloat() / logoHeightPx).coerceIn(0f, 1f)
             }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        updateState = withContext(Dispatchers.IO) {
-            runCatching { fetchLatestRelease(includePrereleases = UpdateChannelPreferences.includesPrereleases(context)) }
-                .fold(
-                    onSuccess = { release ->
-                        UpdateUiState.Ready(
-                            release = release,
-                            hasUpdate = compareVersionNames(release.versionName, BuildConfig.VERSION_NAME) > 0
-                        )
-                    },
-                    onFailure = { UpdateUiState.Error(it.localizedMessage.orEmpty()) }
-                )
         }
     }
 
@@ -143,8 +127,6 @@ fun AboutScreen(
                 scrollProgress = scrollProgress,
                 lazyListState = lazyListState,
                 onLogoHeightChanged = { logoHeightPx = it },
-                updateState = updateState,
-                onNavigateToUpdate = onNavigateToUpdate,
             )
         }
     }
@@ -157,8 +139,6 @@ private fun AboutContent(
     scrollProgress: Float,
     lazyListState: androidx.compose.foundation.lazy.LazyListState,
     onLogoHeightChanged: (Int) -> Unit,
-    updateState: UpdateUiState,
-    onNavigateToUpdate: () -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
     val isDark = colorScheme.background.luminance() < 0.5f
@@ -270,33 +250,6 @@ private fun AboutContent(
                         summary = stringResource(R.string.about_github_project_summary),
                         onClick = { uriHandler.openUri("https://github.com/Kifranei/Halcyon") },
                     )
-                    BasicComponent(
-                        title = when {
-                            updateState is UpdateUiState.Ready && updateState.hasUpdate ->
-                                stringResource(R.string.update_new_version_found)
-                            else -> stringResource(R.string.about_update)
-                        },
-                        summary = when (updateState) {
-                            UpdateUiState.Loading -> stringResource(R.string.update_fetching_latest)
-                            is UpdateUiState.Ready -> if (updateState.hasUpdate) {
-                                stringResource(R.string.update_found_version, updateState.release.tagName)
-                            } else {
-                                stringResource(R.string.about_update_summary)
-                            }
-                            is UpdateUiState.Error -> stringResource(R.string.about_update_summary)
-                        },
-                        onClick = onNavigateToUpdate,
-                    )
-                    if (updateState is UpdateUiState.Ready && updateState.hasUpdate) {
-                        Button(
-                            onClick = onNavigateToUpdate,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Text(text = stringResource(R.string.update_download))
-                        }
-                    }
                     BasicComponent(
                         title = stringResource(R.string.about_open_source),
                         summary = "Apache-2.0",

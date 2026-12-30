@@ -179,13 +179,8 @@ internal fun SongMoreTagActionSheets(
         )
     }
 
-    lyricTimingEditorSong?.let { song ->
-        // The timing workflow has dense word cells and fixed transport controls, so it lives in
-        // a dedicated full-screen activity rather than a gesture-dismissable bottom sheet.
-        LaunchedEffect(song.id, song.path) {
-            context.startActivity(LyricTimingEditorLauncher.createIntent(context, song))
-            onLyricTimingEditorSongChange(null)
-        }
+    lyricTimingEditorSong?.let {
+        LaunchedEffect(it) { onLyricTimingEditorSongChange(null) }
     }
 }
 

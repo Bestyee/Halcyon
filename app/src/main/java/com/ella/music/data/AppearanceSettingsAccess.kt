@@ -259,7 +259,7 @@ internal class AppearanceSettingsAccessImpl(private val context: Context) : Appe
             )
         }
     override val appIconStyle: Flow<String> =
-        context.dataStore.data.map { AppIconManager.normalize(it[KEY_APP_ICON_STYLE]) }
+        context.dataStore.data.map { SettingsManager.APP_ICON_STYLE_DEFAULT }
     override val recentsIconFollowsSystemTheme: Flow<Boolean> = context.dataStore.data.map {
         it[SettingsManager.KEY_RECENTS_ICON_FOLLOWS_SYSTEM_THEME]
             ?: SettingsManager.DEFAULT_RECENTS_ICON_FOLLOWS_SYSTEM_THEME
@@ -481,9 +481,10 @@ internal class AppearanceSettingsAccessImpl(private val context: Context) : Appe
         val shortcuts = preferences[SettingsManager.KEY_HOME_SHORTCUT_ITEMS] ?: migratedHomeItems(order, hidden, true,
             defaultHomeShortcutCount(context.resources.configuration.smallestScreenWidthDp))
         val features = preferences[SettingsManager.KEY_HOME_FEATURE_ITEMS] ?: migratedHomeItems(order, hidden, false)
-        resolvePosterWallHomeFeatureItems(features, shortcuts,
-            preferences[SettingsManager.KEY_HOME_POSTER_WALL_CONFIGURED] == true, hidden)
-            .split(',').filter { it.isNotBlank() && it !in shortcuts.split(',') }.distinct().joinToString(",")
+        features.split(',')
+            .filter { it.isNotBlank() && it != "poster_wall" && it !in shortcuts.split(',') }
+            .distinct()
+            .joinToString(",")
     }
     override suspend fun setHomeShortcutItems(value: String) {
         context.dataStore.edit {
@@ -537,15 +538,7 @@ internal class AppearanceSettingsAccessImpl(private val context: Context) : Appe
     override suspend fun setAppLanguage(languageTag: String) {
         val normalized = when (languageTag) {
             APP_LANGUAGE_ZH_CN -> APP_LANGUAGE_ZH_CN
-            APP_LANGUAGE_ZH_TW -> APP_LANGUAGE_ZH_TW
             APP_LANGUAGE_EN -> APP_LANGUAGE_EN
-            APP_LANGUAGE_JA -> APP_LANGUAGE_JA
-            APP_LANGUAGE_KO -> APP_LANGUAGE_KO
-            APP_LANGUAGE_DE -> APP_LANGUAGE_DE
-            APP_LANGUAGE_FR -> APP_LANGUAGE_FR
-            APP_LANGUAGE_RU -> APP_LANGUAGE_RU
-            APP_LANGUAGE_TR -> APP_LANGUAGE_TR
-            APP_LANGUAGE_AR -> APP_LANGUAGE_AR
             else -> APP_LANGUAGE_SYSTEM
         }
         context.dataStore.edit { it[KEY_APP_LANGUAGE] = normalized }
@@ -570,7 +563,7 @@ internal class AppearanceSettingsAccessImpl(private val context: Context) : Appe
     }
 
     override suspend fun setAppIconStyle(style: String) {
-        context.dataStore.edit { it[KEY_APP_ICON_STYLE] = AppIconManager.normalize(style) }
+        context.dataStore.edit { it[KEY_APP_ICON_STYLE] = SettingsManager.APP_ICON_STYLE_DEFAULT }
     }
 
     override suspend fun setRecentsIconFollowsSystemTheme(enabled: Boolean) {

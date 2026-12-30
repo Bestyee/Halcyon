@@ -212,9 +212,7 @@ internal fun GlowSeekBar(
 }
 
 internal fun openSystemOutputSwitcher(context: Context) {
-    val intent = Intent(context, com.ella.music.CastingDeviceActivity::class.java)
-    if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    context.startActivity(intent)
+    openPlatformOutputSwitcher(context)
 }
 
 internal fun openPlatformOutputSwitcher(context: Context) {

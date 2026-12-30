@@ -19,8 +19,6 @@ import com.ella.music.data.SettingsManager
 import com.ella.music.ui.components.EllaCheckOptionGroup
 import com.ella.music.ui.components.EllaMiuixBottomSheet
 import com.ella.music.ui.components.EllaMiuixSheetColumn
-import com.ella.music.ui.components.ExternalAudioToolSettingsCategory
-import com.ella.music.ui.components.ExternalAudioToolSettingsSheet
 import com.ella.music.ui.settings.ActionMenuReorderableSheet
 import com.ella.music.ui.settings.NameSplitSettingsSheet
 import com.ella.music.viewmodel.PlayerViewModel
@@ -49,9 +47,9 @@ internal data class PlayerQuickGestures(
 
 internal val LocalPlayerQuickGestures = staticCompositionLocalOf { PlayerQuickGestures() }
 
-private val QUICK_ACTION_SETTINGS = setOf(ActionMenuIds.INFO, ActionMenuIds.SPECTRUM, ActionMenuIds.EDIT_TAGS, ActionMenuIds.LYRIC_TIMING)
+private val QUICK_ACTION_SETTINGS = setOf(ActionMenuIds.INFO)
 
-private enum class PlayerQuickSetting { PlaybackMode, Previous, Pause, VerticalMenu, SongInfoLayout, Spectrum, MetadataEditor, LyricTimingEditor, ArtistSeparators }
+private enum class PlayerQuickSetting { PlaybackMode, Previous, Pause, VerticalMenu, SongInfoLayout, ArtistSeparators }
 
 @Composable
 internal fun PlayerQuickGestureHost(
@@ -81,9 +79,6 @@ internal fun PlayerQuickGestureHost(
             quickAction = { id ->
                 sheet = when (id) {
                     ActionMenuIds.INFO -> PlayerQuickSetting.SongInfoLayout
-                    ActionMenuIds.SPECTRUM -> PlayerQuickSetting.Spectrum
-                    ActionMenuIds.EDIT_TAGS -> PlayerQuickSetting.MetadataEditor
-                    ActionMenuIds.LYRIC_TIMING -> PlayerQuickSetting.LyricTimingEditor
                     else -> null
                 }
             },
@@ -168,24 +163,6 @@ internal fun PlayerQuickGestureHost(
                 defaultOrder = ActionMenuIds.songInfoDefaults,
                 onDismissRequest = dismiss,
                 onSave = { value -> scope.launch { settings.setSongInfoLayout(value); sheet = null } }
-            )
-        }
-        PlayerQuickSetting.Spectrum -> {
-            ExternalAudioToolSettingsSheet(
-                category = ExternalAudioToolSettingsCategory.Spectrum,
-                onDismissRequest = dismiss
-            )
-        }
-        PlayerQuickSetting.MetadataEditor -> {
-            ExternalAudioToolSettingsSheet(
-                category = ExternalAudioToolSettingsCategory.Metadata,
-                onDismissRequest = dismiss
-            )
-        }
-        PlayerQuickSetting.LyricTimingEditor -> {
-            ExternalAudioToolSettingsSheet(
-                category = ExternalAudioToolSettingsCategory.LyricTiming,
-                onDismissRequest = dismiss
             )
         }
         PlayerQuickSetting.ArtistSeparators -> {

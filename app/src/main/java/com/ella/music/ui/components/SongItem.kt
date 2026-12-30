@@ -101,9 +101,7 @@ fun SongItem(
     val localMusicVideoDescription = stringResource(R.string.local_mv)
     val onlineMusicVideoDescription = stringResource(R.string.online_mv)
     val context = androidx.compose.ui.platform.LocalContext.current
-    val televisionDevice = remember(context) {
-        com.ella.music.util.isTelevisionDevice(context)
-    }
+    val televisionDevice = false
     val sourceView = LocalView.current
     val settingsManager = remember(context) { SettingsManager.getInstance(context) }
     // Large library screens can contain dozens of visible rows. Let their parent collect these

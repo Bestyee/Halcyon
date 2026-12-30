@@ -102,9 +102,7 @@ internal fun HomeTileSection(
     val byId = tiles.associateBy { it.id }
     val shortcuts = shortcutIds.split(',').distinct().mapNotNull { byId[it] }
     val features = featureIds.split(',').distinct().filterNot { it in shortcuts.map(HomeTileSpec::id) }.mapNotNull { byId[it] }
-    val televisionDevice = remember(context) {
-        com.ella.music.util.isTelevisionDevice(context)
-    }
+    val televisionDevice = false
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val shortcutColumns = homeShortcutColumnCount(
         isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
@@ -187,9 +185,7 @@ internal fun HomeTileGrid(
         kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { featureSettings.homeFeatureStyle.first() }
     }
     val featureStyle by featureSettings.homeFeatureStyle.collectAsState(initial = initialFeatureStyle)
-    val televisionDevice = remember(context) {
-        com.ella.music.util.isTelevisionDevice(context)
-    }
+    val televisionDevice = false
     val tileIds = remember(tiles) { tiles.map { it.id } }
     val focusRequesters = remember(tileIds) {
         List(tileIds.size) { FocusRequester() }

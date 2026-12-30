@@ -6,7 +6,6 @@ import com.ella.music.R
 import com.ella.music.data.SettingsBackupCompatibilityReport
 import com.ella.music.data.SettingsBackupValueType
 import com.ella.music.data.compareSettingsBackup
-import com.ella.music.ui.about.compareVersionNames
 import com.ella.music.ui.components.EllaMiuixDialog
 import com.ella.music.ui.components.EllaMiuixDialogActions
 import org.json.JSONObject
@@ -83,7 +82,7 @@ internal fun BackupCompatibilityDialog(
         report == null -> ""
         backupVersion == null -> stringResource(R.string.backup_compat_from_older_unknown, currentVersion)
         backupVersion == currentVersion -> stringResource(R.string.backup_compat_same_version, currentVersion)
-        compareVersionNames(backupVersion, currentVersion) > 0 ->
+        compareBackupVersionNames(backupVersion, currentVersion) > 0 ->
             stringResource(R.string.backup_compat_from_newer, backupVersion, currentVersion)
         else -> stringResource(R.string.backup_compat_from_older, backupVersion, currentVersion)
     }
@@ -114,4 +113,14 @@ internal fun BackupCompatibilityDialog(
             onConfirm = onRestoreAnyway
         )
     }
+}
+
+private fun compareBackupVersionNames(left: String, right: String): Int {
+    val l = left.removePrefix("v").split('.', '-').mapNotNull { it.toIntOrNull() }
+    val r = right.removePrefix("v").split('.', '-').mapNotNull { it.toIntOrNull() }
+    for (i in 0 until maxOf(l.size, r.size)) {
+        val diff = l.getOrElse(i) { 0 }.compareTo(r.getOrElse(i) { 0 })
+        if (diff != 0) return diff
+    }
+    return 0
 }

@@ -178,26 +178,8 @@ internal fun ArtistScreenSurfaces(
                 onPickerTitleChange = { pickerTitle.value = it },
                 song = song,
                 mainViewModel = mainViewModel,
-                onAiInterpret = {
-                    onSongInfoSheetSongChange(null)
-                    onAiInterpretationSongChange(song)
-                },
+                onAiInterpret = {},
                 onDismiss = { onSongInfoSheetSongChange(null) }
-            )
-        }
-    }
-
-    aiInterpretationSong?.let { song ->
-        EllaMiuixBottomSheet(
-            show = true,
-            enableNestedScroll = false,
-            title = stringResource(R.string.song_more_ai_title),
-            onDismissRequest = { onAiInterpretationSongChange(null) }
-        ) {
-            ArtistAiInterpretationMenu(
-                song = song,
-                mainViewModel = mainViewModel,
-                onDismiss = { onAiInterpretationSongChange(null) }
             )
         }
     }

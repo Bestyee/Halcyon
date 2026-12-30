@@ -26,12 +26,10 @@ import androidx.navigation.navArgument
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.remote.RemoteMusicProvider
 import com.ella.music.ui.about.AboutScreen
-import com.ella.music.ui.about.UpdateScreen
 import com.ella.music.ui.analytics.AnalyticsScreen
 import com.ella.music.ui.analytics.LibraryAnalysisScreen
 import com.ella.music.ui.analytics.PlaybackHistoryScreen
 import com.ella.music.ui.analytics.RecentPlaybackScreen
-import com.ella.music.ui.ai.AiChatScreen
 import com.ella.music.ui.album.AlbumDetailLayoutHint
 import com.ella.music.ui.player.hasSearchableDynamicCover
 import com.ella.music.ui.album.AlbumDetailScreen
@@ -736,17 +734,6 @@ internal fun AppNavigation(
             mainDestination(Screen.Home.route, backStackEntry)
         }
 
-        navigationPage(Screen.PosterWall.route) {
-            com.ella.music.ui.poster.PosterWallScreen(
-                mainViewModel, playerViewModel,
-                onBack = { navController.popBackStack() }, onOpenPlayer = onNavigateToPlayer,
-                onAlbum = { navController.navigate(Screen.AlbumDetail.createRoute(it)) },
-                onArtist = { navController.navigate(Screen.ArtistDetail.createRoute(it)) },
-                bottomContentPadding = posterWallBottomPadding,
-                onFullscreenChanged = onPosterWallFullscreenChanged
-            )
-        }
-
         navigationPage(Screen.Library.route) { backStackEntry ->
             mainDestination(Screen.Library.route, backStackEntry)
         }
@@ -1015,17 +1002,9 @@ internal fun AppNavigation(
             mainDestination(Screen.Settings.route, backStackEntry)
         }
 
-        navigationPage(Screen.OtherSettings.route) {
-            com.ella.music.ui.settings.OtherSettingsScreen(
-                onBack = { navController.popBackStack() },
-                onVideo = { navController.navigate(Screen.VideoPlayer.route) })
-        }
         navigationPage(Screen.ExperimentalSettings.route) {
             com.ella.music.ui.settings.ExperimentalSettingsScreen(
                 onBack = { navController.popBackStack() })
-        }
-        navigationPage(Screen.VideoPlayer.route) {
-            com.ella.music.ui.video.VideoToolsScreen(onBack = { navController.popBackStack() })
         }
 
         navigationPage(
@@ -1423,15 +1402,6 @@ internal fun AppNavigation(
             mainDestination(Screen.Analytics.route, backStackEntry)
         }
 
-        navigationPage(Screen.AiChat.route) {
-            AiChatScreen(
-                mainViewModel = mainViewModel,
-                playerViewModel = playerViewModel,
-                onBack = { navController.popBackStack() },
-                onNavigateToPlayer = onNavigateToPlayer
-            )
-        }
-
         navigationPage(
             route = Screen.AnalyticsRanking.route,
             arguments = listOf(
@@ -1519,13 +1489,6 @@ internal fun AppNavigation(
 
         navigationPage(Screen.About.route) {
             AboutScreen(
-                onBack = { navController.popBackStack() },
-                onNavigateToUpdate = { navController.navigate(Screen.Update.route) }
-            )
-        }
-
-        navigationPage(Screen.Update.route) {
-            UpdateScreen(
                 onBack = { navController.popBackStack() }
             )
         }

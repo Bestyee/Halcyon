@@ -417,8 +417,8 @@ internal fun actionMenuIcon(id: String): ImageVector? = when (id) {
     ActionMenuIds.AB_REPEAT -> EllaIcons.Reset
     ActionMenuIds.REMOTE_QUALITY -> EllaIcons.Cloud
     ActionMenuIds.LANDSCAPE -> EllaIcons.HorizontalSplit
-    ActionMenuIds.POSTER_WALL -> com.ella.music.ui.poster.PosterWallIcon
-    ActionMenuIds.LYRIC_THEATER -> com.ella.music.ui.poster.PosterWallIcon
+    ActionMenuIds.POSTER_WALL -> EllaIcons.Album
+    ActionMenuIds.LYRIC_THEATER -> EllaIcons.Album
     ActionMenuIds.LYRICS_DISPLAY -> EllaIcons.NotesOutline
     ActionMenuIds.MINI_LYRICS_STYLE -> EllaIcons.NotesOutline
     ActionMenuIds.DYNAMIC_COVER -> EllaIcons.ImageOutline

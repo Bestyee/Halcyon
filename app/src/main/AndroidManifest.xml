@@ -6,7 +6,6 @@
 
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
-    <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -35,7 +34,6 @@
         android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -78,30 +76,9 @@
         android:localeConfig="@xml/locale_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.Ella">
-        <service android:name=".video.VideoDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
-        <activity android:name=".VideoPlayerActivity" android:exported="true" android:label="@string/video_tools_title">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="content" /><data android:scheme="file" />
-                <data android:scheme="https" /><data android:scheme="http" />
-                <data android:mimeType="video/*" /><data android:mimeType="application/vnd.apple.mpegurl" />
-                <data android:mimeType="application/x-mpegURL" /><data android:mimeType="audio/x-mpegurl" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" /><data android:mimeType="video/*" />
-                <data android:mimeType="application/vnd.apple.mpegurl" /><data android:mimeType="application/x-mpegURL" />
-            </intent-filter>
-        </activity>
         <service android:name=".data.netease.NeteaseDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
 
         <meta-data android:name="lyricon_module" android:value="true" />
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="androidx.media3.cast.DefaultCastOptionsProvider" />
         <meta-data android:name="lyricon_module_author" android:value="Kifranei" />
         <meta-data android:name="lyricon_module_description" android:value="愿所有的心声都在旋律里靠岸。" />
         <meta-data android:name="lyricon_module_tags" android:resource="@array/lyricon_module_tags" />
@@ -163,34 +140,6 @@
         </activity>
 
         <activity
-            android:name=".LyricTimingEditorActivity"
-            android:label="@string/song_more_lyric_timing"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.Ella">
-            <intent-filter>
-                <action android:name="com.ella.music.action.LYRIC_TIMING" />
-                <action android:name="com.ella.music.action.EDIT_LYRICS" />
-                <action android:name="android.intent.action.EDIT" />
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="audio/*" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="halcyon" android:host="lyric-timing" />
-                <data android:scheme="halcyon" android:host="lyrics-timing" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".CastingDeviceActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Ella.Casting" />
-
-        <activity
             android:name=".ArtistImageSearchActivity"
             android:label="@string/artist_image_search"
             android:exported="true"
@@ -200,27 +149,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="halcyon" android:host="artist-image-search" />
-            </intent-filter>
-        </activity>
-
-        <activity
-            android:name=".SpectrumViewerActivity"
-            android:label="@string/song_more_view_spectrum"
-            android:exported="true"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
-            android:theme="@style/Theme.Ella">
-            <intent-filter>
-                <action android:name="com.ella.music.action.VIEW_SPECTRUM" />
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="audio/*" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="halcyon" android:host="spectrum" />
             </intent-filter>
         </activity>
 
@@ -239,117 +167,12 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner"
             android:targetActivity="com.ella.music.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-
-        <activity-alias
-            android:name="com.ella.music.AnimeLauncherAlias"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_anime"
-            android:label="@string/app_name"
-            android:banner="@drawable/tv_banner"
-            android:targetActivity="com.ella.music.MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <!-- Upgrade bridge for existing launcher shortcuts; renders the default icon. -->
-        <activity-alias
-            android:name="com.ella.music.BlackHairLauncherAlias"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
-            android:banner="@drawable/tv_banner"
-            android:targetActivity="com.ella.music.MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="com.ella.music.LoliLauncherAlias"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_loli"
-            android:label="@string/app_name"
-            android:banner="@drawable/tv_banner"
-            android:targetActivity="com.ella.music.MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="com.ella.music.TraditionalLauncherAlias"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_traditional"
-            android:label="@string/app_name"
-            android:banner="@drawable/tv_banner"
-            android:targetActivity="com.ella.music.MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity
-            android:name=".ExternalPlaybackActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:theme="@style/Theme.Ella.ExternalPlayback">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="content" android:mimeType="audio/*" />
-                <data android:scheme="file" android:mimeType="audio/*" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="content" />
-                <data android:scheme="file" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-
-                <data android:mimeType="audio/*" />
-                <data android:mimeType="application/octet-stream" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-
-                <data android:mimeType="audio/*" />
-                <data android:mimeType="application/octet-stream" />
-            </intent-filter>
-        </activity>
 
         <service
             android:name=".player.PlaybackService"
@@ -361,32 +184,6 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
-
-        <receiver
-            android:name=".player.PlaybackCompactWidgetProvider"
-            android:exported="false"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_APPWIDGET">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_playback_compact_info" />
-        </receiver>
-
-        <receiver
-            android:name=".player.PlaybackExpandedWidgetProvider"
-            android:exported="false"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_APPWIDGET">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_playback_expanded_info" />
-        </receiver>
 
         <service
             android:name=".player.DesktopLyricService"
@@ -400,24 +197,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live rendering of lyrics for Xiaomi Super Island" />
         </service>
-
-        <service
-            android:name=".mcp.McpServerService"
-            android:foregroundServiceType="specialUse"
-            android:exported="false" />
-
-        <service
-            android:name=".web.WebMusicService"
-            android:foregroundServiceType="specialUse"
-            android:exported="false">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled LAN browser music server and local file transfer" />
-        </service>
-
-        <receiver
-            android:name="androidx.mediarouter.media.MediaTransferReceiver"
-            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -255,10 +255,7 @@ fun SongMoreActionHost(
                         closeAction()
                     }
                 },
-                onSpectrum = {
-                    scope.launch { SpectrumViewerLauncher.openSelected(context, song) { spectrumSong = it } }
-                    closeAction()
-                },
+                onSpectrum = { closeAction() },
                 onInfo = {
                     infoSong = song
                     closeAction()
@@ -416,14 +413,6 @@ fun SongMoreActionHost(
         }
     }
 
-    spectrumSong?.let { song ->
-        SpectrumViewerChoiceSheet(
-            show = true,
-            song = song,
-            onDismiss = { spectrumSong = null }
-        )
-    }
-
     songAudioSong?.let { song ->
         EllaMiuixBottomSheet(
             show = true,
@@ -472,15 +461,6 @@ fun SongMoreActionHost(
             )
         }
     )
-
-    audioToolsSong?.let { song ->
-        SongAudioToolsSheet(
-            song = song,
-            onDismiss = { audioToolsSong = null },
-            onBack = { audioToolsSong = null },
-            onExported = { mainViewModel.scanMusic() }
-        )
-    }
 
     SongMoreInfoActionSheets(
         context = context,

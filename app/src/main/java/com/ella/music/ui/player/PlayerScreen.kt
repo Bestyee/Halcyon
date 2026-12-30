@@ -1106,14 +1106,6 @@ fun PlayerScreen(
                     landscapeState.expanded = false
                 }
             )
-            // Poster-wall lyric theater as a standalone player action (#698). Opening it keeps
-            // the player page visible, so the "播放页隐藏桌面歌词" setting applies unchanged.
-            if (uiState.lyricTheaterExpanded) {
-                com.ella.music.ui.poster.PosterLyricTheaterScreen(
-                    playerViewModel = playerViewModel,
-                    onBack = { uiState.lyricTheaterExpanded = false }
-                )
-            }
             // A draw-only overlay: shared by portrait, AM/Halcyon wide layouts and the
             // expanded landscape host, without reserving a row below the transport controls.
             AudioVisualizer(

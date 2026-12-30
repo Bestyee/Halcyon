@@ -16,8 +16,6 @@ lyricon-provider = "0.1.70"
 lyric-getter-api = "7.0.0"
 reorderable = "3.1.0"
 materialIcons = "1.7.3"
-mcp = "0.15.0"
-ktor = "3.6.0"
 kotlinx-serialization = "1.11.0"
 shizuku = "13.1.5"
 focusApi = "1.4"
@@ -29,7 +27,6 @@ webkit = "1.17.1"
 super-lyric-api = "3.6"
 quickjs = "3.2.3"
 oboe = "1.11.0"
-ffmpeg-kit = "6.0-2.LTS"
 junit = "4.13.2"
 robolectric = "4.17"
 json-test = "20260814"
@@ -62,7 +59,6 @@ androidx-media3-decoder = { module = "androidx.media3:media3-decoder", version.r
 androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
-androidx-media3-cast = { module = "androidx.media3:media3-cast", version.ref = "media3" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
@@ -79,10 +75,6 @@ miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-androi
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuix" }
 miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
-mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp" }
-ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
-ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
-ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
@@ -92,7 +84,6 @@ kotlin-annotations-jvm = { module = "org.jetbrains.kotlin:kotlin-annotations-jvm
 superlyric-api = { module = "com.github.HChenX:SuperLyricApi", version.ref = "super-lyric-api" }
 quickjs-wrapper = { module = "wang.harlon.quickjs:wrapper-android", version.ref = "quickjs" }
 oboe = { module = "com.google.oboe:oboe", version.ref = "oboe" }
-ffmpeg-kit-full = { module = "com.arthenica:ffmpeg-kit-full", version.ref = "ffmpeg-kit" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 json-test = { module = "org.json:json", version.ref = "json-test" }

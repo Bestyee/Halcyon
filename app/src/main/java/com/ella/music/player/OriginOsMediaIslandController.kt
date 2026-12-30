@@ -21,7 +21,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.ella.music.R
 import com.ella.music.MainActivity
-import com.ella.music.data.AppIconManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
@@ -201,7 +200,7 @@ internal class OriginOsMediaIslandController(
 
     private fun buildNotification(state: Presentation, cover: Bitmap?, newNode: Int): Notification {
         val coverIcon = cover?.let(Icon::createWithBitmap)
-            ?: Icon.createWithResource(appContext, AppIconManager.notificationIconRes())
+            ?: Icon.createWithResource(appContext, R.drawable.ic_flyme_ticker)
         val click = homeActivity
         val left = Bundle().apply { putParcelable("island.superx.leftInfo.icon", coverIcon) }
         val right = Bundle().apply {
@@ -268,7 +267,7 @@ internal class OriginOsMediaIslandController(
             })
         }
         return Notification.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(AppIconManager.notificationIconRes())
+            .setSmallIcon(R.drawable.ic_flyme_ticker)
             .setLargeIcon(cover)
             .setContentTitle(state.title)
             .setContentText(state.artist)

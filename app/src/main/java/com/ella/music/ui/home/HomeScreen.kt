@@ -1239,21 +1239,10 @@ internal fun LibraryScreen(
                     song = song,
                     audioInfoLoader = mainViewModel::getAudioInfo,
                     tagInfoLoader = mainViewModel::getSongTagInfo,
-                    onAiInterpret = {
-                        songInfoSheetSong = null
-                        aiInterpretationSong = song
-                    },
+                    onAiInterpret = {},
                     onDismiss = { songInfoSheetSong = null }
                 )
             }
-        }
-
-        aiInterpretationSong?.let { song ->
-            SongAiInterpretationMenu(
-                song = song,
-                mainViewModel = mainViewModel,
-                onDismiss = { aiInterpretationSong = null }
-            )
         }
     }
 

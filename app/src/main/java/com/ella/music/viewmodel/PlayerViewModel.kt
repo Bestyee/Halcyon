@@ -40,7 +40,6 @@ import com.ella.music.player.LyriconBridge
 import com.ella.music.player.MediaNotificationLyricPatchPolicy
 import com.ella.music.player.OriginOsMediaIslandLyrics
 import com.ella.music.player.PlaybackService
-import com.ella.music.player.PlaybackWidgetUpdater
 import com.ella.music.player.SuperLyricBridge
 import com.ella.music.player.TickerBridge
 import com.ella.music.player.XiaomiSuperIslandLyricBridge
@@ -950,13 +949,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     playerManager.updatePosition()
                     enforceAbRepeat()
                     updateCurrentLyricIndex()
-                    PlaybackWidgetUpdater.updateLyrics(
-                        context = getApplication<Application>(),
-                        song = currentSong.value,
-                        line = loadedLyricsForCurrentSong().getOrNull(_currentLyricIndex.value),
-                        positionMs = playerManager.currentPosition.value,
-                        isPlaying = isPlaying.value
-                    )
                     updatePlaybackStats()
                     updateSleepTimer()
 
@@ -1012,7 +1004,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     _lyrics.value = emptyList()
                     _currentLyricOffsetMs.value = 0L
                     _currentLyricIndex.value = -1
-                    PlaybackWidgetUpdater.clearLyrics(getApplication<Application>())
                     clearExternalLyrics(clearLyricon = true, clearSuperLyricSong = true)
                     return@collectLatest
                 }

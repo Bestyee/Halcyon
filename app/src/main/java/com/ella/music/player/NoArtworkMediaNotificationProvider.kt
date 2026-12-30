@@ -89,7 +89,7 @@ internal class NoArtworkMediaNotificationProvider(
             ?: metadata.albumTitle
             ?: ""
         val builder = NotificationCompat.Builder(service, CHANNEL_ID)
-            .setSmallIcon(com.ella.music.data.AppIconManager.notificationIconRes())
+            .setSmallIcon(com.ella.music.R.drawable.ic_flyme_ticker)
             .setLargeIcon(largeIcon)
             .setContentTitle(contentTitle)
             .setContentText(contentText)

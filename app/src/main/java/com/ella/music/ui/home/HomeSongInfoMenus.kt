@@ -47,10 +47,7 @@ internal fun SongInfoMenu(
             onDismiss()
             openSongWithMediaInfo(context, song)
         },
-        onDismiss = onDismiss,
-        leadingContent = {
-            SongMenuItem(stringResource(R.string.song_more_ai_title), onAiInterpret)
-        }
+        onDismiss = onDismiss
     )
 }
 

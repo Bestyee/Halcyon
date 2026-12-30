@@ -544,35 +544,7 @@ internal class DesktopComposeLyricView(context: Context) : FrameLayout(context) 
                     }, touchFeedbackEnabled = false, onSeek = {}, compact = statusBarMode
                 )
             } else key(outlineEnabled) {
-                // #815 ⑥-③: the three poster-wall scenes (凝彩 / 绘光 / 商籁) render through the
-                // shared poster passes. They own their own type collage and glyph motion, so the
-                // classic karaoke row (and its word-focus scroll) is not used for them. The
-                // status-bar strip is too short for the collage and keeps the classic row.
-                val overlayStyle = if (statusBarMode) null else {
-                    com.ella.music.ui.poster.PosterOverlayStyle.fromDesktopStyle(styleMode)
-                }
-                if (overlayStyle != null) {
-                    val accentColor = androidx.compose.ui.graphics.Color(textColor)
-                    com.ella.music.ui.poster.PosterLyricOverlayLine(
-                        style = overlayStyle,
-                        line = line,
-                        nextLine = null,
-                        position = position,
-                        fontFamily = fontFamily,
-                        fontWeight = FontWeight(lyricFontWeight),
-                        fontScale = fontScale,
-                        // The poster scenes scale their collage from the viewport; the overlay's
-                        // lyric text is slightly smaller than the classic row so the collage's
-                        // hero word (1.55x) still fits a 30%-width window.
-                        textSizeSp = 24f,
-                        contentAlpha = opacityPercent / 100f,
-                        accent = accentColor,
-                        showBackdrop = true,
-                        showPronunciation = true,
-                        horizontalPadding = 6.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else AppleMusicSingleLyricLine(
+                AppleMusicSingleLyricLine(
                     line = line,
                     currentPositionMs = currentPositionMs, currentPositionState = position,
                     // In status-bar mode the selected secondary source is rendered by the dedicated

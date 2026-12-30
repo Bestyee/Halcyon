@@ -311,7 +311,6 @@ dependencies {
     implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.ui)
-    implementation(libs.androidx.media3.cast)
     // Optional on-device enhancement: enables HONOR's 96-192 kHz playback path when the
     // device exposes HNAUDIO_SERVICE_HIGHSAMPLERATEPLAY. Unsupported devices simply no-op.
     implementation(libs.honor.media.audio)
@@ -324,8 +323,6 @@ dependencies {
     implementation(libs.lyricon.provider)
     implementation(libs.lyric.getter.api)
     implementation(libs.superlyric.api)
-    // Full LGPL build supplies muxers and encoders for the local conversion tool.
-    implementation(libs.ffmpeg.kit.full)
     implementation(libs.reorderable)
     implementation(libs.compose.material.icons.extended)
     implementation(project(":lyrico-audiotag"))
@@ -340,12 +337,6 @@ dependencies {
     implementation(libs.miuix.material)
     implementation(libs.miuix.preference)
     implementation(libs.androidx.webkit)
-
-    // MCP Server
-    implementation(libs.mcp.server)
-    implementation(libs.ktor.server.cio)
-    implementation(libs.ktor.server.content.negotiation)
-    implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.focus.api)
     implementation(libs.shizuku.api)

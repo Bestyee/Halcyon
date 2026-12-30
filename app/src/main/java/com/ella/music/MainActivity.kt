@@ -585,8 +585,7 @@ class MainActivity : ComponentActivity() {
         private var startupPlaybackHandled = false
     }
 
-    private fun isTelevisionDevice(): Boolean =
-        com.ella.music.util.isTelevisionDevice(this)
+    private fun isTelevisionDevice(): Boolean = false
 
     private data class StartupAppearance(
         val themeMode: Int,
