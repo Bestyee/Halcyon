@@ -45,6 +45,7 @@ internal class MainPageState(initialRoute: String, initialSearchReturnRoute: Str
      * bubble tracks this so it moves mid-gesture instead of after the settle.
      */
     var livePagerRoute by mutableStateOf<String?>(null)
+    var homeControlsVisible by mutableStateOf(true)
     var contentGestureSwipeBlocked by mutableStateOf(false)
     var requestVersion by mutableIntStateOf(0)
         private set

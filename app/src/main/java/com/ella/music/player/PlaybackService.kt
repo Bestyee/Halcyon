@@ -98,6 +98,9 @@ class PlaybackService : MediaLibraryService() {
         @Volatile
         internal var activeInstance: PlaybackService? = null
 
+        internal fun playbackLevel(): Float =
+            activeInstance?.crossfadePlaybackCoordinator?.playbackLevel ?: 0f
+
         fun pausePlayback() {
             activeInstance?.mediaSession?.player?.pause()
         }

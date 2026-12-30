@@ -5,14 +5,10 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -34,7 +30,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -42,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -55,12 +57,20 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.R
 import com.ella.music.data.PlaybackHistoryEntry
+import com.ella.music.data.RawWaveformCache
+import com.ella.music.player.PlaybackService
+import com.ella.music.viewmodel.currentLyricIndexAt
 import com.ella.music.data.SongPlaybackStats
 import com.ella.music.data.audioQualitySummary
 import com.ella.music.data.model.Album
@@ -81,14 +91,16 @@ import com.ella.music.viewmodel.PlayerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
+
+internal const val HOME_TRACK_LIMIT = 5
 
 internal enum class HomeTrackTab {
     Recent,
@@ -166,7 +178,7 @@ internal fun buildRecentlyAddedAlbums(
 internal fun buildRecentlyPlayedItems(
     songs: List<Song>,
     history: List<PlaybackHistoryEntry>,
-    limit: Int = 5
+    limit: Int = HOME_TRACK_LIMIT
 ): List<EditorialRecentSongItem> {
     if (songs.isEmpty() || history.isEmpty()) return emptyList()
     val songsById = songs.associateBy(Song::id)
@@ -190,7 +202,7 @@ internal fun buildMostPlayedItems(
     songs: List<Song>,
     stats: List<SongPlaybackStats>,
     favoriteKeys: Set<String>,
-    limit: Int = 5
+    limit: Int = HOME_TRACK_LIMIT
 ): List<EditorialFrequentSongItem> {
     if (songs.isEmpty()) return emptyList()
     val songsById = songs.associateBy(Song::id)
@@ -400,6 +412,9 @@ internal fun OfflineDownloadsBanner(
 internal fun HomeNowPlayingWaveformHero(
     song: Song?,
     isCurrentSongLoaded: Boolean,
+    isFavorite: Boolean,
+    animate: Boolean,
+    controlsModifier: Modifier,
     isPlaying: Boolean,
     currentPositionMs: Long,
     durationMs: Long,
@@ -448,7 +463,7 @@ internal fun HomeNowPlayingWaveformHero(
         else -> 0L
     }
     val effectivePosMs = if (isCurrentSongLoaded) currentPositionMs.coerceAtLeast(0L) else 0L
-    var draggingRatio by remember(song.id) { mutableStateOf<Float?>(null) }
+    var draggingRatio by remember(song.id, song.path) { mutableStateOf<Float?>(null) }
     val liveRatio = if (totalDurationMs > 0L) {
         (effectivePosMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
@@ -459,52 +474,49 @@ internal fun HomeNowPlayingWaveformHero(
         effectivePosMs
     }
 
+    val quality = remember(audioInfo) { audioInfo?.let(::audioQualitySummary) }
     val qualityBadgeText = remember(audioInfo, isDownloaded, context) {
-        val summary = audioInfo?.let { audioQualitySummary(it) }
-        val parts = buildList {
-            summary?.listTag?.takeIf { it.isNotBlank() }?.let { add(it) }
-            summary?.compactLabel?.takeIf { it.isNotBlank() && it != summary.listTag }?.let { add(it) }
+        buildList {
+            val info = audioInfo
+            if (info != null && info.sampleRate > 0) {
+                if (info.bitDepth > 0) add("${info.bitDepth} bit")
+                val rate = if (info.sampleRate % 1000 == 0) (info.sampleRate / 1000).toString()
+                    else (info.sampleRate / 1000f).toString()
+                add("$rate kHz")
+            } else {
+                quality?.compactLabel?.takeUnless { it == quality.listTag }?.let(::add)
+            }
             if (isDownloaded) add(context.getString(R.string.home_downloaded_inline_tag))
-        }
-        parts.joinToString(" · ")
+        }.joinToString(" · ")
     }
-
-    val currentLyricPreview = remember(lyrics, currentLyricIndex, isCurrentSongLoaded) {
-        if (!isCurrentSongLoaded || lyrics.isEmpty()) return@remember null
-        val line = lyrics.getOrNull(currentLyricIndex.coerceIn(0, lyrics.lastIndex))
-            ?: lyrics.firstOrNull { !it.isOpeningMetadata && it.text.isNotBlank() }
-            ?: return@remember null
-        val primary = line.text.trim()
-        val trans = line.translation?.trim()?.takeIf { it.isNotBlank() && it != primary }
-        when {
-            primary.isBlank() -> null
-            trans != null -> "$primary · $trans"
-            else -> primary
-        }
-    }
-
-    val waveformHeights = remember(song.id, song.path) {
-        buildSongWaveformHeights("${song.id}:${song.title}:${song.path}", barCount = 38)
-    }
+    val previewIndex = if (draggingRatio != null) {
+        currentLyricIndexAt(displayPosMs, lyrics, suppressLeadingZero = false).index
+    } else currentLyricIndex
+    val lyric = lyrics.getOrNull(previewIndex)?.takeIf { isCurrentSongLoaded && !it.isOpeningMetadata }
+    val preview = lyric?.text?.trim()?.takeIf { it.isNotEmpty() } ?: song.album
+    val playing = isPlaying && isCurrentSongLoaded
+    val playWhenReady by playerViewModel.playWhenReady.collectAsState()
+    val waiting = isCurrentSongLoaded && playWhenReady && !playing
     val statusLabel = when {
-        isCurrentSongLoaded && isPlaying -> stringResource(R.string.home_now_playing)
+        waiting -> stringResource(R.string.home_buffering)
+        playing -> stringResource(R.string.home_now_playing)
+        isCurrentSongLoaded && effectivePosMs > 0 -> stringResource(R.string.home_paused)
         isCurrentSongLoaded -> stringResource(R.string.home_continue_listening)
         else -> stringResource(R.string.home_ready_to_play)
     }
-
-    val pulseTransition = rememberInfiniteTransition(label = "heroPulse")
-    val dotAlpha by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.42f,
-        animationSpec = infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "dotAlpha"
-    )
-    val headScale by pulseTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(tween(780, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "headScale"
-    )
+    val motion = remember(song.id, song.path) { HomeWaveformMotion() }
+    LaunchedEffect(motion, playing, animate, draggingRatio != null) {
+        if (!playing || !animate || draggingRatio != null) return@LaunchedEffect
+        var lastFrame = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (now - lastFrame >= 30_000_000L) {
+                    motion.advance(PlaybackService.playbackLevel(), now - lastFrame)
+                    lastFrame = now
+                }
+            }
+        }
+    }
 
     val heroShape = RoundedCornerShape(24.dp)
     Box(
@@ -514,232 +526,241 @@ internal fun HomeNowPlayingWaveformHero(
             .clip(heroShape)
             .background(Brush.linearGradient(listOf(gradStart, gradMid, gradEnd)))
             .clickable(onClick = onCardClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Top status + audio quality row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isCurrentSongLoaded && isPlaying) {
-                                    Color(0xFFFF8E96).copy(alpha = dotAlpha)
-                                } else {
-                                    Color.White.copy(alpha = 0.58f)
-                                }
-                            )
-                    )
-                    Text(
-                        text = statusLabel,
-                        color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                if (qualityBadgeText.isNotBlank()) {
-                    Text(
-                        text = qualityBadgeText,
-                        color = Color.White.copy(alpha = 0.84f),
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color.White.copy(alpha = 0.11f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Main cover + track info + circular Play/Pause
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SafeCoverImage(
-                    model = coverState.model,
-                    contentDescription = song.title,
-                    modifier = Modifier
-                        .size(68.dp)
-                        .clip(RoundedCornerShape(14.dp)),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(Modifier.width(13.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = song.title,
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = listOf(song.artist, song.album)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" · "),
-                        color = Color.White.copy(alpha = 0.80f),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                    if (!currentLyricPreview.isNullOrBlank()) {
-                        Text(
-                            text = currentLyricPreview,
-                            color = Color.White.copy(alpha = 0.68f),
-                            fontSize = 11.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp)
+        SafeCoverImage(
+            model = coverState.model,
+            contentDescription = null,
+            modifier = Modifier.matchParentSize().alpha(0.18f),
+            contentScale = ContentScale.Crop,
+            sizePx = 640,
+            showDefaultPlaceholder = false
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, gradEnd.copy(alpha = 0.83f))))
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(17.dp, 16.dp)) {
+                    val step = size.width / 4
+                    repeat(4) { i ->
+                        val h = size.height * motion.meter(i)
+                        drawRoundRect(
+                            Color(0xFFBBD5FF), Offset(i * step, (size.height - h) / 2),
+                            Size(step * 0.59f, h), CornerRadius(step / 2)
                         )
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.95f))
-                        .clickable(onClick = onPlayPauseClick),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isCurrentSongLoaded && isPlaying) EllaIcons.Pause else EllaIcons.Play,
-                        contentDescription = stringResource(
-                            if (isCurrentSongLoaded && isPlaying) R.string.common_pause else R.string.common_play
-                        ),
-                        tint = Color(0xFF1A181D),
-                        modifier = Modifier.size(21.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(statusLabel, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                quality?.listTag?.let {
+                    Text(
+                        text = it, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = qualityBadgeText, color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SafeCoverImage(
+                    model = coverState.model,
+                    contentDescription = song.title,
+                    modifier = Modifier.size(84.dp).clip(RoundedCornerShape(13.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = song.title, color = Color.White, fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = song.artist, color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                        if (isCurrentSongLoaded) {
+                            IconButton(onClick = playerViewModel::toggleCurrentSongFavorite) {
+                                Icon(
+                                    imageVector = if (isFavorite) EllaIcons.FavoriteFill else EllaIcons.FavoriteOutline,
+                                    contentDescription = stringResource(
+                                        if (isFavorite) R.string.common_unfavorite else R.string.common_favorite
+                                    ),
+                                    tint = if (isFavorite) Color(0xFFFFA5AE) else Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = preview, color = Color.White.copy(alpha = 0.94f),
+                        fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 8.dp)
                     )
                 }
             }
-
-            Spacer(Modifier.height(13.dp))
-
-            // Interactive 38-bar audio waveform + timestamps
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                Text(
-                    text = formatHomeDuration(displayPosMs),
-                    color = Color.White.copy(alpha = 0.74f),
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Medium
-                )
+            Spacer(Modifier.height(10.dp))
+            key(song.id, song.path) {
                 HomeWaveformSeekBar(
-                    bars = waveformHeights,
+                    song = song,
                     progress = displayRatio,
-                    isPlaying = isCurrentSongLoaded && isPlaying,
-                    headScale = if (isCurrentSongLoaded && isPlaying) headScale else 1f,
-                    onScrub = { ratio -> draggingRatio = ratio },
-                    onCommit = { ratio ->
+                    motion = motion,
+                    enabled = isCurrentSongLoaded && totalDurationMs > 0L,
+                    onScrub = { draggingRatio = it },
+                    onCommit = {
                         draggingRatio = null
-                        onSeekProgress(ratio)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(28.dp)
+                        onSeekProgress(it)
+                    }
                 )
+            }
+            Box(modifier = controlsModifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    text = formatHomeDuration(totalDurationMs),
-                    color = Color.White.copy(alpha = 0.74f),
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Medium
+                    text = formatHomeDuration(displayPosMs), color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterStart)
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    IconButton(onClick = playerViewModel::skipToPrevious, enabled = isCurrentSongLoaded) {
+                        Icon(
+                            painterResource(R.drawable.ic_skip_previous), stringResource(R.string.common_previous),
+                            tint = Color.White.copy(alpha = if (isCurrentSongLoaded) 1f else 0.4f),
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onPlayPauseClick),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(Modifier.size(42.dp).background(Color.White, CircleShape))
+                        Icon(
+                            imageVector = if (playing || waiting) EllaIcons.Pause else EllaIcons.Play,
+                            contentDescription = stringResource(if (playing || waiting) R.string.common_pause else R.string.common_play),
+                            tint = gradEnd, modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    IconButton(onClick = playerViewModel::skipToNext, enabled = isCurrentSongLoaded) {
+                        Icon(
+                            painterResource(R.drawable.ic_skip_next), stringResource(R.string.common_next),
+                            tint = Color.White.copy(alpha = if (isCurrentSongLoaded) 1f else 0.4f),
+                            modifier = Modifier.size(23.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = formatHomeDuration(totalDurationMs), color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterEnd)
                 )
             }
         }
     }
 }
 
+internal class HomeWaveformMotion {
+    private var phase by mutableFloatStateOf(0f)
+    private var level = 0f
+
+    fun advance(peak: Float, elapsedNanos: Long) {
+        level += (peak.coerceIn(0f, 1f) - level) * if (peak > level) 0.55f else 0.18f
+        phase += elapsedNanos.coerceAtMost(80_000_000L) / 1_000_000_000f
+    }
+
+    fun meter(index: Int): Float =
+        0.25f + 0.75f * abs(sin(phase * 6f + index * 1.1f)) * (0.6f + level * 0.4f)
+
+    fun height(index: Int, base: Float, distance: Float): Float {
+        val flow = (sin(index * 0.53f - phase * 4.4f) + cos(index * 0.26f + phase * 3.2f) + 2) * 0.25f
+        val shape = 0.56f + 0.32f * sin(index * 0.62f) + 0.12f * cos(index * 2.41f)
+        val energy = 0.42f + 0.58f * level
+        val emphasis = (1f - distance * 7f).coerceAtLeast(0f)
+        return (0.17f * base + (0.08f + 0.54f * flow + 0.52f * shape + 0.13f * emphasis) * energy)
+            .coerceIn(0f, 1f)
+    }
+}
+
 @Composable
 private fun HomeWaveformSeekBar(
-    bars: List<Float>,
+    song: Song,
     progress: Float,
-    isPlaying: Boolean,
-    headScale: Float,
-    onScrub: (Float) -> Unit,
-    onCommit: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    motion: HomeWaveformMotion,
+    enabled: Boolean,
+    onScrub: (Float?) -> Unit,
+    onCommit: (Float) -> Unit
 ) {
-    var lastRatio by remember { mutableFloatStateOf(progress) }
-    Canvas(
-        modifier = modifier
-            .pointerInput(bars.size) {
-                detectTapGestures { offset ->
-                    if (size.width > 0) {
-                        val ratio = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
-                        onCommit(ratio)
-                    }
-                }
+    val context = LocalContext.current
+    val count = 76
+    val fallback = remember(song.id, song.path) {
+        buildSongWaveformHeights("${song.id}:${song.title}:${song.path}", count).toFloatArray()
+    }
+    val bars by produceState(fallback, song.id, song.path) {
+        // Reuse an existing scan without starting a second stream for the home screen.
+        val cached = withContext(Dispatchers.IO) { RawWaveformCache.tryReadCached(context, song, count) }
+        if (cached != null) {
+            value = cached
+        } else {
+            RawWaveformCache.revision.collect {
+                RawWaveformCache.peekAvailable(song, count)?.let { value = it }
             }
-            .pointerInput(bars.size) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        if (size.width > 0) {
-                            lastRatio = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
-                            onScrub(lastRatio)
-                        }
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        if (size.width > 0) {
-                            lastRatio = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                            onScrub(lastRatio)
-                        }
-                    },
-                    onDragEnd = { onCommit(lastRatio) },
-                    onDragCancel = { onCommit(lastRatio) }
-                )
-            }
-    ) {
-        if (bars.isEmpty() || size.width <= 0f || size.height <= 0f) return@Canvas
-        val count = bars.size
-        val gap = 2.6.dp.toPx()
-        val barWidth = ((size.width - gap * (count - 1)) / count).coerceAtLeast(2f)
-        val playedCount = (progress * count).roundToInt().coerceIn(0, count)
-        val headIndex = (playedCount - 1).coerceAtLeast(0)
-        val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
-
-        bars.forEachIndexed { index, amp ->
-            val isPlayed = index < playedCount
-            val isHead = isPlayed && index == headIndex && isPlaying
-            val rawHeight = (size.height * amp * if (isHead) headScale else 1f)
-                .coerceIn(4.dp.toPx(), size.height)
-            val top = (size.height - rawHeight) / 2f
-            val left = index * (barWidth + gap)
-            val color = when {
-                isHead -> Color.White
-                isPlayed -> Color.White.copy(alpha = 0.92f)
-                else -> Color.White.copy(alpha = 0.27f)
-            }
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(left, top),
-                size = Size(barWidth, rawHeight),
-                cornerRadius = radius
+        }
+    }
+    val commit by rememberUpdatedState(onCommit)
+    val scrub by rememberUpdatedState(onScrub)
+    val label = stringResource(R.string.home_playback_position)
+    val gestures = if (enabled) {
+        Modifier.semantics {
+            contentDescription = label
+            progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+            setProgress { commit(it.coerceIn(0f, 1f)); true }
+        }.pointerInput(Unit) {
+            detectTapGestures { commit((it.x / size.width).coerceIn(0f, 1f)) }
+        }.pointerInput(Unit) {
+            var ratio = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { ratio = (it.x / size.width).coerceIn(0f, 1f); scrub(ratio) },
+                onHorizontalDrag = { change, _ ->
+                    change.consume()
+                    ratio = (change.position.x / size.width).coerceIn(0f, 1f)
+                    scrub(ratio)
+                },
+                onDragEnd = { commit(ratio) },
+                onDragCancel = { scrub(null) }
             )
         }
+    } else Modifier
+    Canvas(Modifier.fillMaxWidth().height(52.dp).then(gestures)) {
+        val step = size.width / bars.size
+        val width = step * 0.61f
+        val cursor = progress * size.width
+        bars.forEachIndexed { index, base ->
+            val center = (index + 0.5f) * step
+            val amplitude = motion.height(index, base, abs(center - cursor) / size.width)
+            val height = 4.dp.toPx() + amplitude * 39.dp.toPx()
+            drawRoundRect(
+                color = if (center <= cursor) Color.White else Color.White.copy(alpha = 0.39f),
+                topLeft = Offset(center - width / 2, (size.height - height) / 2),
+                size = Size(width, height),
+                cornerRadius = CornerRadius(width / 2)
+            )
+        }
+        val marker = 3.dp.toPx()
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset((cursor - marker / 2).coerceIn(0f, (size.width - marker).coerceAtLeast(0f)), 4.dp.toPx()),
+            size = Size(marker, size.height - 8.dp.toPx()),
+            cornerRadius = CornerRadius(marker / 2)
+        )
     }
 }
 
@@ -1030,7 +1051,7 @@ internal fun HomeSongsTabbedSection(
                     }
                 } else {
                     Text(
-                        text = stringResource(R.string.home_no_history),
+                        text = stringResource(R.string.home_no_frequent_songs),
                         color = mutedColor,
                         fontSize = 13.5.sp,
                         modifier = Modifier.padding(vertical = 14.dp)

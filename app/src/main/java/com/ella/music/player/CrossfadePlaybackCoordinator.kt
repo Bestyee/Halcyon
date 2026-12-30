@@ -72,6 +72,7 @@ internal class CrossfadePlaybackCoordinator(
     private var primary: ExoPlayer = initialPrimary
     private var primaryWaveformProbe = initialPrimaryWaveformProbe
     private var secondaryWaveformProbe = initialSecondaryWaveformProbe
+    val playbackLevel: Float get() = primaryWaveformProbe.level
     private var primaryGainProcessor = initialPrimaryGainProcessor
     private var secondaryGainProcessor = initialSecondaryGainProcessor
     private var crossfadeDurationMs = 0L

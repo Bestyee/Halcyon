@@ -1,0 +1,159 @@
+package com.ella.music.data
+
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.documentfile.provider.DocumentFile
+import com.ella.music.R
+import com.ella.music.data.model.Song
+import com.ella.music.data.repository.RemoteAudioCache
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import java.util.UUID
+
+internal enum class MusicScope(val label: Int) {
+    All(R.string.browse_all), Offline(R.string.browse_offline), Server(R.string.browse_server),
+    Downloads(R.string.browse_downloads), Phone(R.string.browse_phone)
+}
+
+private fun Song.recordingKey() = listOf(title, artist, album).map { it.trim().lowercase() }
+
+internal class MusicCatalog(
+    val server: List<Song>,
+    val phone: List<Song> = emptyList(),
+    val downloaded: Set<Long> = emptySet()
+) {
+    // Only pair unambiguous matches. Different takes and duplicate server entries stay separate.
+    val localCopies: Map<Long, Song> = if (phone.isEmpty()) emptyMap() else {
+        val local = phone.groupBy { it.recordingKey() }
+        server.groupBy { it.recordingKey() }.mapNotNull { (key, items) ->
+            val song = items.singleOrNull() ?: return@mapNotNull null
+            val copy = local[key]?.singleOrNull() ?: return@mapNotNull null
+            if (key.any { it.isBlank() } || song.duration <= 0 || copy.duration <= 0 ||
+                kotlin.math.abs(song.duration - copy.duration) > 1500L
+            ) null else song.id to copy
+        }.toMap()
+    }
+    private val matched = localCopies.values.map { it.id }.toSet()
+    private val extra = phone.filterNot { it.id in matched }
+    private val saved = server.filter { it.id in downloaded }
+    private val all = if (phone.isEmpty()) server else server.map {
+        if (it.id in downloaded) it else localCopies[it.id] ?: it
+    } + extra
+    private val savedCopies = downloaded.mapNotNull(localCopies::get).map(Song::id).toSet()
+    private val offline = saved + phone.filterNot { it.id in savedCopies }
+    private val phoneIds = phone.map { it.id }.toSet()
+    fun local(song: Song) = song.id in phoneIds || song.id in localCopies
+    fun tracks(scope: MusicScope) = when (scope) {
+        MusicScope.All -> all
+        MusicScope.Offline -> offline
+        MusicScope.Downloads -> saved
+        MusicScope.Server -> server
+        MusicScope.Phone -> phone
+    }
+}
+
+internal data class PhoneScan(
+    val folders: Set<String>, val system: Boolean, val active: Boolean = false,
+    val songs: List<Song> = emptyList(), val skipped: Int = 0
+)
+
+internal class LibrarySources(
+    private val app: Application, private val scope: CoroutineScope, remote: StateFlow<List<Song>>
+) {
+    private val prefs = app.getSharedPreferences("library_phone", 0)
+    val permission = if (Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_AUDIO
+        else android.Manifest.permission.READ_EXTERNAL_STORAGE
+    private val state = MutableStateFlow(PhoneScan(
+        prefs.getStringSet("folders", emptySet()).orEmpty(), prefs.getBoolean("system", false)
+    ))
+    val scan = state.asStateFlow()
+    val catalog = combine(remote, state.map { it.songs }.distinctUntilChanged(), RemoteAudioCache.revision) { songs, phone, _ ->
+        MusicCatalog(songs, phone, songs.filter(RemoteAudioCache::isDownloaded).map(Song::id).toSet())
+    }.flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.Eagerly, MusicCatalog(remote.value))
+
+    private var job: Job? = null
+    init { refresh() }
+
+    fun add(uri: Uri): Boolean = runCatching {
+        app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        refresh(state.value.folders + uri.toString(), false)
+    }.isSuccess
+
+    fun remove(folder: String) {
+        refresh(state.value.folders - folder, state.value.system)
+    }
+
+    fun refresh(folders: Set<String> = state.value.folders, system: Boolean = state.value.system) {
+        job?.cancel()
+        prefs.edit().putStringSet("folders", folders).putBoolean("system", system).apply()
+        state.value = PhoneScan(folders, system, active = true, songs = state.value.songs)
+        job = scope.launch(Dispatchers.IO) {
+            var skipped = 0
+            val songs = linkedMapOf<String, Song>()
+            fun read(uri: Uri, name: String, size: Long, modified: Long) {
+                ensureActive()
+                if (uri.toString() in songs) return
+                try {
+                    val reader = MediaMetadataRetriever()
+                    try {
+                        reader.setDataSource(app, uri)
+                        fun tag(key: Int) = reader.extractMetadata(key).orEmpty().trim()
+                        fun number(key: Int) = tag(key).substringBefore('/').toIntOrNull() ?: 0
+                        val duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION).toLongOrNull() ?: 0
+                        if (duration <= 0 || tag(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes") return
+                        val path = uri.toString()
+                        val id = UUID.nameUUIDFromBytes(path.toByteArray()).mostSignificantBits or Long.MIN_VALUE
+                        songs[path] = Song(id, tag(MediaMetadataRetriever.METADATA_KEY_TITLE).ifBlank { name.substringBeforeLast('.') }, tag(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                            tag(MediaMetadataRetriever.METADATA_KEY_ALBUM), id, duration, path, name, size, tag(MediaMetadataRetriever.METADATA_KEY_MIMETYPE), modified, modified,
+                            number(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER), number(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER), tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST), tag(MediaMetadataRetriever.METADATA_KEY_GENRE), tag(MediaMetadataRetriever.METADATA_KEY_YEAR), tag(MediaMetadataRetriever.METADATA_KEY_COMPOSER))
+                    } finally { reader.release() }
+                } catch (_: Exception) { skipped++ }
+            }
+            try {
+                if (system) {
+                    if (app.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                        skipped++
+                    } else {
+                        val uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                        app.contentResolver.query(uri, arrayOf("_id", "_display_name", "_size", "date_modified"),
+                            "is_music != 0", null, null)?.use { rows ->
+                            while (rows.moveToNext()) read(android.content.ContentUris.withAppendedId(uri, rows.getLong(0)),
+                                rows.getString(1).orEmpty(), rows.getLong(2), rows.getLong(3))
+                        }
+                    }
+                } else {
+                    val pending = ArrayDeque<DocumentFile>()
+                    folders.forEach { folder ->
+                        DocumentFile.fromTreeUri(app, Uri.parse(folder))?.let { pending.add(it) }
+                    }
+                    val visited = hashSetOf<Uri>()
+                    while (pending.isNotEmpty()) {
+                        ensureActive()
+                        val dir = pending.removeFirst()
+                        if (!visited.add(dir.uri)) continue
+                        if (!dir.canRead()) { skipped++; continue }
+                        dir.listFiles().forEach { file ->
+                            ensureActive()
+                            val name = file.name.orEmpty()
+                            if (file.isDirectory) pending.add(file)
+                            else if (file.type?.startsWith("audio/") == true ||
+                                name.substringAfterLast('.').lowercase() in audioExtensions
+                            ) read(file.uri, name, file.length(), file.lastModified() / 1000)
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { skipped++ }
+            withContext(Dispatchers.Main.immediate) {
+                state.value = PhoneScan(folders, system, songs = songs.values.toList(), skipped = skipped)
+            }
+        }
+    }
+}
+
+private val audioExtensions = setOf("mp3", "m4a", "flac", "wav", "ogg", "opus", "aac", "alac", "ape", "wma", "aiff")

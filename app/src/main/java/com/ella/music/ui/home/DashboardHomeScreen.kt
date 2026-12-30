@@ -2,11 +2,12 @@
 
 package com.ella.music.ui.home
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -25,13 +27,17 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ella.music.R
 import com.ella.music.data.CategoryResumeKeys
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.model.Song
+import com.ella.music.data.model.playlistIdentityKey
 import com.ella.music.data.repository.RemoteAudioCache
 import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaSmallTopAppBar
@@ -77,7 +83,9 @@ fun HomeScreen(
     onNavigateToAiChat: () -> Unit = {},
     onNavigateToMetadataCategory: (String) -> Unit,
     onNavigateToPlayer: () -> Unit,
-    onNavigateToSettings: () -> Unit = {}
+    onNavigateToSettings: () -> Unit = {},
+    onControlsVisibilityChanged: (Boolean) -> Unit = {},
+    playerOverlayVisible: Boolean = false
 ) {
     val songs by mainViewModel.songs.collectAsState()
     val albums by mainViewModel.albums.collectAsState()
@@ -129,20 +137,19 @@ fun HomeScreen(
     val recentlyAddedSongs = remember(songs) {
         songs
             .sortedWith(compareByDescending<Song> { it.dateAdded }.thenByDescending { it.dateModified })
-            .take(4)
+            .take(HOME_TRACK_LIMIT)
     }
     val recentAlbums = remember(albums, songs) {
         buildRecentlyAddedAlbums(albums = albums, songs = songs, limit = 10)
     }
     val recentPlayedItems = remember(songs, playbackHistory) {
-        buildRecentlyPlayedItems(songs = songs, history = playbackHistory, limit = 4)
+        buildRecentlyPlayedItems(songs = songs, history = playbackHistory)
     }
     val mostPlayedItems = remember(songs, playbackStats, favoriteSongKeys) {
         buildMostPlayedItems(
             songs = songs,
             stats = playbackStats,
-            favoriteKeys = favoriteSongKeys,
-            limit = 4
+            favoriteKeys = favoriteSongKeys
         )
     }
 
@@ -151,16 +158,35 @@ fun HomeScreen(
 
     val homeBackdrop = rememberLayerBackdrop()
     val dashboardScrollState = rememberScrollState()
+    val collapseDistance = with(LocalDensity.current) { 84.dp.toPx() }
+    var topBarBottom by remember { mutableFloatStateOf(0f) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    val pageActive = com.ella.music.LocalMainPageActive.current && !playerOverlayVisible
+    val recentQueue = remember(recentPlayedItems, recentlyAddedSongs) {
+        recentPlayedItems.map { it.song }.ifEmpty { recentlyAddedSongs }
+    }
+
+    fun startHomeQueue(song: Song, mode: HomeTrackTab = HomeTrackTab.Recent) {
+        val queue = if (mode == HomeTrackTab.Recent) recentQueue else mostPlayedItems.map { it.song }
+        val index = queue.indexOf(song)
+        if (index >= 0) playerViewModel.setPlaylist(queue, index, CategoryResumeKeys.DASHBOARD)
+        else playerViewModel.playSongUncategorized(song)
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = editorialBackground,
         topBar = {
             EllaSmallTopAppBar(
+                modifier = Modifier.onGloballyPositioned {
+                    topBarBottom = it.positionInRoot().y + it.size.height
+                },
+                collapseFraction = (dashboardScrollState.value / collapseDistance).coerceIn(0f, 1f),
                 backdrop = homeBackdrop,
                 title = stringResource(R.string.home_title),
                 color = editorialBackground,
-                enableProgressiveBlur = true,
+                // Keep the title readable when a dark cover moves under the light header.
+                enableProgressiveBlur = false,
                 titleStartPadding = 20.dp,
                 titleEndPadding = 128.dp,
                 onDoubleTapTitle = { scope.launch { dashboardScrollState.animateScrollTo(0) } },
@@ -252,16 +278,21 @@ fun HomeScreen(
             snapshotFlow { dashboardScrollState.value }.collect { HomeScrollMemory.offset = it }
         }
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .ellaLayerBackdrop(homeBackdrop)
         ) {
+            val headerHeight = paddingValues.calculateTopPadding()
+            // On tall screens the transport must be able to scroll past the pinned header.
+            val feedMinHeight = if (heroSong != null && recentAlbums.isNotEmpty()) {
+                (maxHeight - headerHeight + 6.dp).coerceAtLeast(0.dp)
+            } else 0.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(dashboardScrollState)
-                    .padding(top = paddingValues.calculateTopPadding() + 4.dp)
+                    .padding(top = headerHeight + 4.dp)
             ) {
                 if (isOffline) {
                     OfflineDownloadsBanner(
@@ -276,6 +307,13 @@ fun HomeScreen(
                     HomeNowPlayingWaveformHero(
                         song = heroSong,
                         isCurrentSongLoaded = isCurrentSongLoaded,
+                        isFavorite = heroSong.playlistIdentityKey() in favoriteSongKeys,
+                        animate = pageActive && controlsVisible,
+                        controlsModifier = Modifier.onGloballyPositioned {
+                            val visible = it.positionInRoot().y + it.size.height / 2f > topBarBottom
+                            controlsVisible = visible
+                            onControlsVisibilityChanged(visible)
+                        },
                         isPlaying = isPlaying,
                         currentPositionMs = currentPosition,
                         durationMs = duration,
@@ -286,7 +324,7 @@ fun HomeScreen(
                         playerViewModel = playerViewModel,
                         onCardClick = {
                             if (!isCurrentSongLoaded) {
-                                playerViewModel.playSongUncategorized(heroSong)
+                                startHomeQueue(heroSong)
                             }
                             onNavigateToPlayer()
                         },
@@ -294,57 +332,51 @@ fun HomeScreen(
                             if (isCurrentSongLoaded) {
                                 playerViewModel.togglePlayPause()
                             } else {
-                                playerViewModel.playSongUncategorized(heroSong)
+                                startHomeQueue(heroSong)
                             }
                         },
-                        onSeekProgress = { ratio ->
-                            if (isCurrentSongLoaded) {
-                                playerViewModel.seekToProgress(ratio, heroSong.duration)
-                            } else {
-                                playerViewModel.playSongUncategorized(heroSong)
-                            }
-                        },
+                        onSeekProgress = { playerViewModel.seekToProgress(it, heroSong.duration) },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
 
-                if (recentAlbums.isNotEmpty()) {
-                    Spacer(Modifier.height(22.dp))
-                    HomeRecentAlbumsShelf(
-                        albums = recentAlbums,
-                        totalAlbumCount = albums.size,
+                Column(Modifier.heightIn(min = feedMinHeight).padding(bottom = 160.dp)) {
+                    if (recentAlbums.isNotEmpty()) {
+                        Spacer(Modifier.height(22.dp))
+                        HomeRecentAlbumsShelf(
+                            albums = recentAlbums,
+                            totalAlbumCount = albums.size,
+                            mainViewModel = mainViewModel,
+                            isDark = isDark,
+                            onAlbumClick = { albumId ->
+                                navigator(Screen.AlbumDetail.createRoute(albumId))
+                            },
+                            onSeeAllClick = onNavigateToAlbum
+                        )
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    HomeSongsTabbedSection(
+                        mode = trackTab,
+                        onModeChange = { trackTab = it },
+                        recentItems = recentPlayedItems,
+                        fallbackRecentSongs = recentlyAddedSongs,
+                        frequentItems = mostPlayedItems,
+                        currentSongId = currentSong?.id,
+                        downloadedRevision = downloadedRevision,
                         mainViewModel = mainViewModel,
                         isDark = isDark,
-                        onAlbumClick = { albumId ->
-                            navigator(Screen.AlbumDetail.createRoute(albumId))
+                        onSongClick = { song ->
+                            startHomeQueue(song, trackTab)
+                            if (openPlayerOnPlay) onNavigateToPlayer()
                         },
-                        onSeeAllClick = onNavigateToAlbum
+                        onSeeAllClick = {
+                            if (trackTab == HomeTrackTab.Recent) onNavigateToRecentPlayback()
+                            else onNavigateToAnalytics()
+                        }
                     )
                 }
-
-                Spacer(Modifier.height(20.dp))
-
-                HomeSongsTabbedSection(
-                    mode = trackTab,
-                    onModeChange = { trackTab = it },
-                    recentItems = recentPlayedItems,
-                    fallbackRecentSongs = recentlyAddedSongs,
-                    frequentItems = mostPlayedItems,
-                    currentSongId = currentSong?.id,
-                    downloadedRevision = downloadedRevision,
-                    mainViewModel = mainViewModel,
-                    isDark = isDark,
-                    onSongClick = { song ->
-                        playerViewModel.playSongUncategorized(song)
-                        if (openPlayerOnPlay) onNavigateToPlayer()
-                    },
-                    onSeeAllClick = {
-                        if (trackTab == HomeTrackTab.Recent) onNavigateToRecentPlayback()
-                        else onNavigateToAnalytics()
-                    }
-                )
-
-                Spacer(Modifier.height(160.dp))
             }
         }
     }

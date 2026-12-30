@@ -1137,8 +1137,6 @@ class MusicRepository(private val context: Context) {
     private fun Song.librarySyncKey(): String =
         if (id > 0L) "id:$id" else "path:$path"
 
-    private fun Song.scanSummaryKey(): String = path.ifBlank { librarySyncKey() }
-
     private fun Song.toScanSummaryInfo(): ScanSummaryInfo =
         ScanSummaryInfo(
             key = scanSummaryKey(),
@@ -1165,4 +1163,15 @@ class MusicRepository(private val context: Context) {
         val trackNumber: Int,
         val discNumber: Int
     )
+}
+
+// Navidrome refreshes signed query parameters even when the recording has not changed.
+internal fun Song.scanSummaryKey(): String {
+    if (onlineId.isNotBlank() && onlineSource.isNotBlank() &&
+        (path.startsWith("https://", true) || path.startsWith("http://", true))
+    ) {
+        val server = path.substringBefore('?').substringBefore("/rest/")
+        return "remote:$onlineSource:$server:$onlineId"
+    }
+    return path.ifBlank { if (id > 0L) "id:$id" else "path:$path" }
 }

@@ -42,6 +42,8 @@ import com.ella.music.ui.category.MetadataCategoryScreen
 import com.ella.music.ui.downloads.DownloadsScreen
 import com.ella.music.ui.home.HomeScreen
 import com.ella.music.ui.home.LibraryScreen
+import com.ella.music.ui.home.RecordDetail
+import com.ella.music.data.MusicScope
 import com.ella.music.ui.online.RemoteServerSettingsScreen
 import com.ella.music.ui.online.RemoteServerEditorScreen
 import com.ella.music.ui.playlist.PlaylistDetailScreen
@@ -256,6 +258,7 @@ internal fun AppNavigation(
     mainPageState: com.ella.music.MainPageState? = null,
     mainPageRoutes: List<String> = emptyList(),
     mainPageSwipeEnabled: Boolean = true,
+    playerOverlayVisible: Boolean = false,
     modifier: Modifier = Modifier,
     onNavigateToPlayer: () -> Unit = {},
     posterWallBottomPadding: Dp = 0.dp,
@@ -296,6 +299,12 @@ internal fun AppNavigation(
     // tab's saved scroll state (#750).
     val mainPageSaveableStateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
+    val libraryTab = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    val libraryScope = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(MusicScope.All) }
+    fun openRecord(route: String, source: MusicScope) {
+        navController.navigate(route)
+        navController.currentBackStackEntry?.savedStateHandle?.set("musicScope", source.name)
+    }
     androidx.compose.runtime.SideEffect { mainPageState?.routes = mainPageRoutes }
     val closeSettings: () -> Unit = {
         // Do not save or restore the settings graph. This intentionally removes every nested
@@ -343,11 +352,17 @@ internal fun AppNavigation(
         when (destination) {
             Screen.Home.route -> {
                 HomeScreen(
+                    onControlsVisibilityChanged = { mainPageState?.homeControlsVisible = it },
+                    playerOverlayVisible = playerOverlayVisible,
                     mainViewModel = mainViewModel,
                     playerViewModel = playerViewModel,
                     onNavigateToLibrary = { navigateRestorableTopLevel(Screen.Library.route) },
                     onNavigateToArtist = { navigateRestorableTopLevel(Screen.Artist.createRoute()) },
-                    onNavigateToAlbum = { navigateRestorableTopLevel(Screen.Album.createRoute()) },
+                    onNavigateToAlbum = {
+                        libraryTab.intValue = 2
+                        libraryScope.value = MusicScope.All
+                        navigateRestorableTopLevel(Screen.Library.route)
+                    },
                     onNavigateToFolder = { navigateRestorableTopLevel(Screen.Folder.createRoute()) },
                     onNavigateToFolderPlaylists = { navigateRestorableTopLevel(Screen.FolderPlaylists.route) },
                     onNavigateToPlaylists = { navigateRestorableTopLevel(Screen.Playlists.createRoute()) },
@@ -373,14 +388,18 @@ internal fun AppNavigation(
             }
             Screen.Library.route -> {
                 LibraryScreen(
+                    tab = libraryTab.intValue,
+                    onTab = { libraryTab.intValue = it },
+                    source = libraryScope.value,
+                    onSource = { libraryScope.value = it },
                     mainViewModel = mainViewModel,
                     playerViewModel = playerViewModel,
                     mainPageState = mainPageState,
                     onNavigateToPlayer = onNavigateToPlayer,
                     onNavigateToAbout = { navController.navigate(Screen.About.route) },
                     onNavigateToSearch = { navController.navigate(Screen.LibrarySearch.createRoute()) },
-                    onNavigateToAlbum = { albumId -> navController.navigate(Screen.AlbumDetail.createRoute(albumId)) },
-                    onNavigateToArtist = { artistName -> navController.navigate(Screen.ArtistDetail.createRoute(artistName)) },
+                    onNavigateToAlbum = { albumId -> openRecord(Screen.AlbumDetail.createRoute(albumId), libraryScope.value) },
+                    onNavigateToArtist = { artistName -> openRecord(Screen.ArtistDetail.createRoute(artistName), libraryScope.value) },
                     onNavigateToAnalytics = { navController.navigate(Screen.Analytics.route) },
                     onNavigateToAiChat = { navController.navigate(Screen.AiChat.route) },
                     onNavigateToSettings = {
@@ -702,23 +721,14 @@ internal fun AppNavigation(
             arguments = listOf(navArgument("albumId") { type = NavType.LongType })
         ) { backStackEntry ->
             val albumId = backStackEntry.arguments?.getLong("albumId") ?: 0L
-            AlbumDetailScreen(
+            RecordDetail(
                 albumId = albumId,
+                source = MusicScope.valueOf(backStackEntry.savedStateHandle.get<String>("musicScope") ?: "All"),
                 mainViewModel = mainViewModel,
                 playerViewModel = playerViewModel,
-                onBack = {
-                    prepareNavigationBack()
-                    navController.popBackStack()
-                },
-                onNavigateToAlbum = { targetAlbumId ->
-                    navController.navigate(Screen.AlbumDetail.createRoute(targetAlbumId))
-                },
-                onNavigateToArtist = { artistName ->
-                    navController.navigate(Screen.ArtistDetail.createRoute(artistName))
-                },
-                onNavigateToMetadataCategory = { type, name ->
-                    navController.navigate(Screen.MetadataCategoryDetail.createRoute(type, name))
-                },
+                onBack = { prepareNavigationBack(); navController.popBackStack() },
+                openAlbum = { id, source -> openRecord(Screen.AlbumDetail.createRoute(id), source) },
+                openArtist = { name, source -> openRecord(Screen.ArtistDetail.createRoute(name), source) },
                 onNavigateToPlayer = onNavigateToPlayer
             )
         }
@@ -826,17 +836,14 @@ internal fun AppNavigation(
                 backStackEntry.arguments?.getString("artistName") ?: "",
                 "UTF-8"
             )
-            ArtistScreen(
+            RecordDetail(
                 artistName = artistName,
+                source = MusicScope.valueOf(backStackEntry.savedStateHandle.get<String>("musicScope") ?: "All"),
                 mainViewModel = mainViewModel,
                 playerViewModel = playerViewModel,
-                onOpenLastFmSettings = { navController.navigate(Screen.LastFmSettings.route) },
-                onBack = { navController.popBackStack() },
-                onAlbumClick = { albumId -> navController.navigate(Screen.AlbumDetail.createRoute(albumId)) },
-                onArtistClick = { targetArtist -> navController.navigate(Screen.ArtistDetail.createRoute(targetArtist)) },
-                onMetadataCategoryClick = { type, name ->
-                    navController.navigate(Screen.MetadataCategoryDetail.createRoute(type, name))
-                },
+                onBack = { prepareNavigationBack(); navController.popBackStack() },
+                openAlbum = { id, source -> openRecord(Screen.AlbumDetail.createRoute(id), source) },
+                openArtist = { name, source -> openRecord(Screen.ArtistDetail.createRoute(name), source) },
                 onNavigateToPlayer = onNavigateToPlayer
             )
         }

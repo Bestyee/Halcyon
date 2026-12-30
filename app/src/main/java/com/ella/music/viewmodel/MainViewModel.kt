@@ -63,6 +63,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val playbackStatsStore = PlaybackStatsStore.getInstance(application)
 
     val songs: StateFlow<List<Song>> = repository.songs
+    internal val librarySources = com.ella.music.data.LibrarySources(application, viewModelScope, songs)
 
     private val playlistCoordinator = MainViewModelPlaylistCoordinator(
         playlistStore = playlistStore,

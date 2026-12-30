@@ -46,6 +46,36 @@ class EditorialHomeHelpersTest {
     }
 
     @Test
+    fun waveformRespondsToAudioAndKeepsMovingWithoutPcm() {
+        val quiet = HomeWaveformMotion()
+        val loud = HomeWaveformMotion()
+        fun heights(motion: HomeWaveformMotion) = List(76) { motion.height(it, 0.5f, 0.2f) }
+        val initial = heights(quiet)
+        repeat(8) {
+            quiet.advance(0f, 40_000_000L)
+            loud.advance(1f, 40_000_000L)
+        }
+        assertTrue(heights(quiet).zip(initial).count { (a, b) -> kotlin.math.abs(a - b) > 0.01f } > 30)
+        assertTrue(heights(loud).average() > heights(quiet).average() + 0.15)
+        assertTrue(heights(loud).all { it in 0f..1f })
+    }
+
+    @Test
+    fun bothHomeTabsShowFiveSongsInTheirOwnOrder() {
+        val songs = (1L..7L).map { song(it, "Song $it") }
+        val history = songs.map {
+            PlaybackHistoryEntry(
+                songId = it.id, title = it.title, artist = it.artist, album = it.album, playedAt = it.id * 1000L
+            )
+        }
+        val stats = songs.map {
+            SongPlaybackStats(it.id, it.title, it.artist, it.album, (8L - it.id).toInt(), 1000L, 100L)
+        }
+        assertEquals(listOf(7L, 6L, 5L, 4L, 3L), buildRecentlyPlayedItems(songs, history).map { it.song.id })
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), buildMostPlayedItems(songs, stats, emptySet()).map { it.song.id })
+    }
+
+    @Test
     fun recentlyAddedAlbumsSortNewestFirstWithRepresentativeSongs() {
         val oldSong = song(1L, "Old", albumId = 10L, album = "Old Album", dateAdded = 100L)
         val newSong = song(2L, "New", albumId = 20L, album = "New Album", dateAdded = 500L)

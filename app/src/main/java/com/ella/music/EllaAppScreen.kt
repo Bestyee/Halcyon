@@ -583,7 +583,7 @@ fun EllaApp(
             )
         }
     val effectiveBottomBarStyle = bottomBarStyle
-    val canCompactBottomDock = showBottomBar && !showNavigationRail
+    val canCompactBottomDock = showBottomBar && !showNavigationRail && currentRoute != Screen.Home.route
     var bottomDockMode by rememberSaveable { mutableStateOf(BottomDockMode.Expanded) }
     var bottomDockHeightPx by remember { mutableIntStateOf(0) }
     var expandedBottomDockHeightPx by remember { mutableIntStateOf(0) }
@@ -720,6 +720,7 @@ fun EllaApp(
     val miniPlayerLyricProgress = miniPlayerLyricTiming?.progressAt(currentPosition) ?: 0f
 
     val showMiniPlayer = currentSong != null &&
+        (currentRoute != Screen.Home.route || !mainPageState.homeControlsVisible) &&
         currentRoute != Screen.PosterWall.route &&
         currentRoute != Screen.Player.route &&
         currentRoute != Screen.AiChat.route &&
@@ -1032,6 +1033,7 @@ fun EllaApp(
                     mainPageRoutes = tabs.map { it.route }.let { routes ->
                         if (routes.any { it.startsWith(Screen.LibrarySearch.baseRoute) }) routes else routes + homeSearchRoute
                     },
+                    playerOverlayVisible = isPlayerVisible,
                     mainPageSwipeEnabled = showBottomBar && !showNavigationRail && !showPlayerOverlay,
                     modifier = appNavigationModifier,
                     posterWallBottomPadding = if (showMiniPlayer) bottomDockHeight else 0.dp,

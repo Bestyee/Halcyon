@@ -139,6 +139,7 @@ fun EllaSmallTopAppBar(
     onDoubleTapTitle: (() -> Unit)? = null,
     onTitleLongClick: (() -> Unit)? = null,
     titleOverlay: @Composable () -> Unit = {},
+    collapseFraction: Float = 0f,
     bottomContent: @Composable () -> Unit = {},
 ) {
     val settingsCloseAction = LocalSettingsCloseAction.current
@@ -367,6 +368,11 @@ fun EllaSmallTopAppBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(topInset)
+                .then(if (collapseFraction > 0f) Modifier.layout { measurable, constraints ->
+                    val bar = measurable.measure(constraints)
+                    val trim = ((bar.height - 44.dp.roundToPx()).coerceAtLeast(0) * collapseFraction).toInt()
+                    layout(bar.width, bar.height - trim) { bar.placeRelative(0, -trim / 2) }
+                } else Modifier)
                 .then(
                     if (title.isBlank()) Modifier.doubleTapTitle() else Modifier
                 )
@@ -419,6 +425,11 @@ fun EllaSmallTopAppBar(
                     .align(Alignment.TopStart)
                     .padding(start = titleStartPadding, top = 12.dp)
                     .width(availableTitleWidth)
+                    .then(if (collapseFraction > 0f) Modifier.graphicsLayer {
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                        scaleX = 1f - 0.18f * collapseFraction
+                        scaleY = scaleX
+                    } else Modifier)
                     .then(if (title.isNotBlank()) Modifier.doubleTapTitle() else Modifier)
             )
             // Overlay scope = the title strip, so hosted popups morph out of the title

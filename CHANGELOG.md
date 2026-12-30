@@ -1,5 +1,14 @@
 # Unreleased
 
+- 修正播放地址变化导致的 Navidrome 刷新误报和当前歌曲高亮丢失。
+- Keep scan counts and the current track highlight stable when Navidrome refreshes stream URLs.
+
+- 音乐库新增歌曲、艺人和专辑分类，支持按来源浏览、选择手机目录或系统音乐库。首页可直达全部专辑。专辑详情支持分碟曲序和资料，艺人详情区分发行、参与和曲目署名。
+- Browse songs, artists and albums by source, including optional device folders or the Android music library. Home links to all albums. Album details group tracks by disc, and artist pages separate releases, appearances and track credits.
+
+- 首页播放卡片新增实时音量波形、收藏和上下曲控制，显示位深、采样率与当前歌词。向下滚动时顶栏缩小，卡片控制键移出后显示迷你播放器。最近播放和最常播放各显示最多 5 首，点播可在当前列表内切歌。
+- Home now shows a level-responsive waveform, favorite and skip controls, bit depth, sample rate and lyrics. The header shrinks on scroll and the mini player appears as the main controls leave view. Recent and Most Played each show up to five songs and play as a queue.
+
 - 重构首页为极简编辑风「封面画廊 + 波形主卡」布局：移除首页静态分类磁贴，顶部改为始终锚定当前歌曲的封面取色波形主卡（含实时播放/继续聆听状态、音质/离线徽标、当前歌词预览与可拖动定位的 38 段歌曲波形）；中段展示横向「最近添加专辑」封面架；下方通过标题行极简文字切换收口「最近播放 / 最常播放」单曲，并支持断网离线时自动浮现本机已下载入口提示条。
 - Redesigned Home into a clean editorial layout with a cover-tinted Now Playing waveform hero card (live status, audio quality/offline badge, lyric preview, and scrubbable 38-bar waveform), horizontal Recently Added Albums shelf, inline Recent / Most Played track switcher, and an offline-only Downloads quick banner.
 - 修复离线下载完成提示重复弹出的问题：将下载完成/取消提示改为一次性事件并在应用根导航层统一消费，删除本地下载后同时清空非活跃进度状态，避免每次切换到「音乐库」重复弹出旧的“已下载 N 首歌曲”提示。

@@ -82,6 +82,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.ella.music.R
 import com.ella.music.data.ExternalAudioToolConfig
 import com.ella.music.data.SettingsManager
@@ -157,8 +160,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val LibraryListHeaderItemCount = 1
 private const val LibraryListHeaderKey = "library-list-header"
 
+private val LocalBrowseCatalog = androidx.compose.runtime.staticCompositionLocalOf<com.ella.music.data.MusicCatalog> { error("Missing library") }
+
 @Composable
-internal fun LibraryScreen(
+internal fun LibrarySongs(
+    catalog: com.ella.music.data.MusicCatalog,
+    source: com.ella.music.data.MusicScope,
+    tabs: @Composable () -> Unit,
     mainViewModel: MainViewModel,
     playerViewModel: PlayerViewModel,
     mainPageState: com.ella.music.MainPageState? = null,
@@ -171,7 +179,7 @@ internal fun LibraryScreen(
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {}
 ) {
-    val songs by mainViewModel.songs.collectAsState()
+    val songs = catalog.tracks(source)
     val playlists by mainViewModel.playlists.collectAsState()
     val currentSong by playerViewModel.currentSong.collectAsState()
     val playbackStats by mainViewModel.playbackStats.collectAsState()
@@ -225,7 +233,7 @@ internal fun LibraryScreen(
     }
     val librarySongGrid = librarySongLayout == SettingsManager.LIBRARY_LAYOUT_GRID
     val librarySongMultiRow = librarySongLayout == SettingsManager.LIBRARY_LAYOUT_MULTI_ROW
-    val pageBackground = ellaPageBackground()
+    val pageBackground = browsePaper
     val wallpaperVisible = isAppWallpaperVisible()
     val libraryPageBackground = pageBackground
     val libraryBackdrop = rememberLayerBackdrop()
@@ -381,6 +389,7 @@ internal fun LibraryScreen(
         if (selection.rangeTargetId !in visibleSongIds) selection.rangeTargetId = null
     }
 
+    CompositionLocalProvider(LocalBrowseCatalog provides catalog) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -424,6 +433,11 @@ internal fun LibraryScreen(
             onDismissRequest = { audioFiltersExpanded = false }
         ) {
             Column {
+                if (libraryShowRatingFilter) RatingFilterMenu(
+                    selection = ratingFilter,
+                    onSelectionChange = { ratingFilter = it; HomeRatingFilterUiState.selection = it },
+                    hasUnrated = rememberHasUnratedSongs
+                )
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -487,7 +501,7 @@ internal fun LibraryScreen(
         } else if (songs.isEmpty() && !isScanning) {
             PullToRefresh(
                 isRefreshing = libraryRefreshing,
-                onRefresh = { libraryRefreshing = true; mainViewModel.scanMusic() },
+                onRefresh = { libraryRefreshing = true; mainViewModel.librarySources.refresh(); mainViewModel.scanMusic() },
                 pullToRefreshState = libraryPullToRefreshState,
                 contentPadding = PaddingValues(top = libraryTopBarHeight),
                 color = MiuixTheme.colorScheme.onSurface,
@@ -503,7 +517,7 @@ internal fun LibraryScreen(
                     item {
                         Box(modifier = Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
-                                text = stringResource(R.string.library_empty_hint),
+                                text = stringResource(if (source == com.ella.music.data.MusicScope.All) R.string.library_empty_hint else R.string.browse_empty),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                             )
                         }
@@ -603,7 +617,14 @@ internal fun LibraryScreen(
             val activeListState = rememberSettledActiveListState(searchExpanded, searchListState, listState, filteredSongs.size)
             var fastScrollJob by remember { mutableStateOf<Job?>(null) }
             var handledLocateRequest by remember { mutableStateOf(locateCurrentSongRequest) }
-            val currentSongKey = remember(currentSong) { currentSong?.playlistIdentityKey() }
+            val currentSongKey = remember(currentSong, sortedSongs) {
+                val playing = currentSong
+                // Signed stream URLs can be refreshed while the player still holds the previous URL.
+                val row = if (playing?.onlineId.isNullOrBlank()) null else sortedSongs.firstOrNull {
+                    it.onlineId == playing.onlineId && it.onlineSource == playing.onlineSource
+                }
+                (row ?: playing)?.playlistIdentityKey()
+            }
             val currentSongIndex = remember(sortedSongs, currentSongKey) {
                 currentSongKey ?: return@remember -1
                 sortedSongs.indexOfFirst { it.playlistIdentityKey() == currentSongKey }
@@ -867,99 +888,14 @@ internal fun LibraryScreen(
                             onInvertSelection = { selection.invertSelection(sortedSongs.map { it.id }) },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
-                    } else {
-                        com.ella.music.ui.components.SortSummaryHeader(
-                            text =
-                                stringResource(
-                                    R.string.library_song_count_sorted,
-                                    sortedSongs.size,
-                                    listOfNotNull(
-                                        com.ella.music.ui.components.sortLabel(
-                                            sortMode.sortField().labelRes,
-                                            sortMode.isDescending()
-                                        ),
-                                        ratingFilter.summaryLabel(context),
-                                        if (duplicatesOnly) stringResource(R.string.library_search_duplicates) else null,
-                                ).joinToString(" · ")
-                                ),
-                            leadingContent = {
-                                ShuffleAllSummaryButton(
-                                    visible = !selection.selectionMode && sortedSongs.isNotEmpty(),
-                                    onClick = ::shuffleLibraryAndStart
-                                )
-                            },
-                            trailingContent = {
-                                IconButton(
-                                    onClick = {
-                                        val nextLayout = when (librarySongLayout) {
-                                            SettingsManager.LIBRARY_LAYOUT_LIST ->
-                                                SettingsManager.LIBRARY_LAYOUT_MULTI_ROW
-                                            SettingsManager.LIBRARY_LAYOUT_MULTI_ROW ->
-                                                SettingsManager.LIBRARY_LAYOUT_DETAILS
-                                            SettingsManager.LIBRARY_LAYOUT_DETAILS ->
-                                                SettingsManager.LIBRARY_LAYOUT_GRID
-                                            else -> SettingsManager.LIBRARY_LAYOUT_LIST
-                                        }
-                                        switchLibraryLayout(nextLayout)
-                                    },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = when (librarySongLayout) {
-                                            SettingsManager.LIBRARY_LAYOUT_MULTI_ROW ->
-                                                EllaIcons.GridView
-                                            else ->
-                                                EllaIcons.ListView
-                                        },
-                                        contentDescription = stringResource(
-                                            when (librarySongLayout) {
-                                                SettingsManager.LIBRARY_LAYOUT_GRID ->
-                                                    R.string.library_layout_list
-                                                SettingsManager.LIBRARY_LAYOUT_MULTI_ROW ->
-                                                    R.string.library_layout_details
-                                                SettingsManager.LIBRARY_LAYOUT_DETAILS ->
-                                                    R.string.library_layout_grid
-                                                else -> R.string.library_layout_multi_row
-                                            }
-                                        ),
-                                        tint = MiuixTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                        )
                     }
-
-                    com.ella.music.ui.components.ContinuePlaybackRow(
-                        songs = sortedSongs,
-                        categoryKey = com.ella.music.data.CategoryResumeKeys.HOME,
-                        playbackStats = playbackStats,
-                        currentSong = currentSong,
-                        onContinue = { index ->
-                            if (sortMode == HomeSortMode.Random) {
-                                playerViewModel.setShuffledPlaylist(
-                                    sortedSongs,
-                                    index,
-                                    resumeCategoryKey = com.ella.music.data.CategoryResumeKeys.HOME,
-                                    preserveOrder = true
-                                )
-                            } else {
-                                playerViewModel.setPlaylist(
-                                    sortedSongs,
-                                    index,
-                                    resumeCategoryKey = com.ella.music.data.CategoryResumeKeys.HOME
-                                )
-                            }
-                            if (openPlayerOnPlay) onNavigateToPlayer()
-                        }
-                    )
                     }
 
                     PullToRefresh(
                         isRefreshing = libraryRefreshing,
                         onRefresh = {
                             libraryRefreshing = true
-                            mainViewModel.scanMusic()
+                            mainViewModel.librarySources.refresh(); mainViewModel.scanMusic()
                         },
                         pullToRefreshState = libraryPullToRefreshState,
                         contentPadding = PaddingValues(top = libraryTopBarHeight),
@@ -1199,61 +1135,10 @@ internal fun LibraryScreen(
     }
 
         Box(modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { libraryTopBarHeightPx = it.height }) {
-            EllaSmallTopAppBar(
-                title = if (!selection.selectionMode && !libraryShowRatingFilter) {
-                    stringResource(R.string.tab_library)
-                } else {
-                    ""
-                },
-                backdrop = libraryBackdrop,
-                color = libraryPageBackground,
-                titleStartPadding = if (!selection.selectionMode && libraryShowRatingFilter && songs.isNotEmpty()) 108.dp else 20.dp,
-                // Selection mode adds a download action on the left of the row. The old 144dp
-                // inset left that button under the double-tap overlay, so taps never arrived (#657).
-                titleEndPadding = if (selection.selectionMode) 264.dp else 192.dp,
-                navigationIcon = {
-                    if (!selection.selectionMode && libraryShowRatingFilter && songs.isNotEmpty()) {
-                        RatingFilterMenu(
-                            selection = ratingFilter,
-                            onSelectionChange = {
-                                ratingFilter = it
-                                HomeRatingFilterUiState.selection = it
-                            },
-                            hasUnrated = rememberHasUnratedSongs
-                        )
-                    }
-                },
-                bottomContent = {
-                    if (searchExpanded) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EllaSearchBar(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                onSearch = { searchExpanded = false },
-                                placeholder = stringResource(R.string.library_search_placeholder),
-                                modifier = Modifier.weight(1f),
-                                containerColor = searchBarColor
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            EllaSearchCloseButton(
-                                onClick = {
-                                    libraryFocusManager.clearFocus()
-                                    libraryKeyboardController?.hide()
-                                    searchExpanded = false
-                                    searchQuery = ""
-                                },
-                                backdrop = libraryBackdrop
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    if (selection.selectionMode) {
+            Column(Modifier.fillMaxWidth().background(libraryPageBackground)) {
+                if (selection.selectionMode) {
+                    Row(Modifier.fillMaxWidth().statusBarsPadding().height(56.dp),
+                        horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         com.ella.music.ui.components.SelectionActionButtons(
                             onDownload = {
                                 val selectedSongs = sortedSongs.filter { it.id in selection.selectedIds }
@@ -1287,38 +1172,30 @@ internal fun LibraryScreen(
                                 modifier = Modifier.size(24.dp)
                             )
                         }
-                    } else {
-                        IconButton(onClick = {
-                            audioFiltersExpanded = true
-                        }) {
-                            Icon(
-                                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_audio_filter),
-                                contentDescription = stringResource(R.string.library_audio_filter),
-                                tint = if (audioFiltersExpanded || !audioFilter.isEmpty || duplicatesOnly) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        IconButton(onClick = {
+                    }
+                } else {
+                    val summary = stringResource(R.string.browse_count, sortedSongs.size) + " · " +
+                        com.ella.music.ui.components.sortLabel(sortMode.sortField().labelRes, sortMode.isDescending())
+                    LibraryHeader(summary, tabs) {
+                        RoundAction(EllaIcons.Filter, R.string.library_audio_filter,
+                            if (!audioFilter.isEmpty || duplicatesOnly) browseRed else browseInk, 33) { audioFiltersExpanded = true }
+                        RoundAction(EllaIcons.SelectAll, R.string.common_select_all, size = 33) {
                             selection.selectionMode = true
                             selection.selectedIds = emptySet()
-                        }) {
-                            Icon(
-                                imageVector = EllaIcons.SelectAll,
-                                contentDescription = stringResource(R.string.common_select_all),
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
-                            )
                         }
-                        IconButton(onClick = {
+                        RoundAction(EllaIcons.Search, R.string.common_search, size = 33) {
                             searchExpanded = !searchExpanded
                             if (!searchExpanded) searchQuery = ""
-                        }) {
-                            Icon(
-                                imageVector = EllaIcons.Search,
-                                contentDescription = stringResource(R.string.common_search),
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(24.dp)
-                            )
+                        }
+                        RoundAction(Icons.Default.Shuffle, R.string.browse_shuffle, size = 33, action = ::shuffleLibraryAndStart)
+                        RoundAction(if (librarySongGrid) EllaIcons.ListView else EllaIcons.GridView, R.string.browse_layout, size = 33) {
+                            val next = when (librarySongLayout) {
+                                SettingsManager.LIBRARY_LAYOUT_LIST -> SettingsManager.LIBRARY_LAYOUT_GRID
+                                SettingsManager.LIBRARY_LAYOUT_GRID -> SettingsManager.LIBRARY_LAYOUT_MULTI_ROW
+                                SettingsManager.LIBRARY_LAYOUT_MULTI_ROW -> SettingsManager.LIBRARY_LAYOUT_DETAILS
+                                else -> SettingsManager.LIBRARY_LAYOUT_LIST
+                            }
+                            scope.launch { settingsManager.setLibrarySongLayout(next) }
                         }
                         SortDropdownMenu(
                             items = directionalSortDropdownItems(
@@ -1356,19 +1233,37 @@ internal fun LibraryScreen(
                         )
                     }
                 }
-            )
-            DoubleTapScrollOverlay(
-                onDoubleTap = { scrollToTopRequest++ },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(
-                        WindowInsets.statusBarsIgnoringVisibility.only(androidx.compose.foundation.layout.WindowInsetsSides.Top)
-                    )
-                    .height(56.dp),
-                startPadding = if (!selection.selectionMode && songs.isNotEmpty()) 108.dp else 20.dp,
-                endPadding = if (selection.selectionMode) 264.dp else 188.dp
-            )
+                    if (searchExpanded) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            EllaSearchBar(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                onSearch = { searchExpanded = false },
+                                placeholder = stringResource(R.string.library_search_placeholder),
+                                modifier = Modifier.weight(1f),
+                                containerColor = searchBarColor
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            EllaSearchCloseButton(
+                                onClick = {
+                                    libraryFocusManager.clearFocus()
+                                    libraryKeyboardController?.hide()
+                                    searchExpanded = false
+                                    searchQuery = ""
+                                },
+                                backdrop = libraryBackdrop
+                            )
+                        }
+                    }
+
+            }
         }
+    }
     }
 }
 
@@ -1531,7 +1426,11 @@ private fun LibrarySongsList(
                         .takeIf { listCoversEnabled && it > 0L }
                         ?.let(mainViewModel::getAlbumArtUri)
                 }
-                SongItem(
+                if (!detailed && !selection.selectionMode && !showPlayNextInLists) {
+                    BrowseTrack(song, mainViewModel, LocalBrowseCatalog.current, song.playlistIdentityKey() == currentSongKey,
+                        title = sortMode.songDisplaySpec().displayTitleFor(song),
+                        onPlay = { onSongClick(index) }, onLong = { onSongLongClick(song) }, onMore = { onSongMore(song) })
+                } else SongItem(
                     song = song,
                     detailed = detailed,
                     loadOriginalCoverArt = mainViewModel::getOriginalCoverModel,
