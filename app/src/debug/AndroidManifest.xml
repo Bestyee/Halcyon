@@ -6,7 +6,7 @@
             android:exported="true"
             android:label="Halcyon UI Lab"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.EllaMusic"
+            android:theme="@style/Theme.Ella"
             android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
