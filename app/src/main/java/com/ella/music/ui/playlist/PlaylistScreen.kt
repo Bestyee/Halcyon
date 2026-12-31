@@ -513,10 +513,6 @@ fun PlaylistScreen(
                     Label(stringResource(R.string.playlist_title), 22f, browseInk, true)
                     Label(stringResource(R.string.pl_count, displayedCustomPlaylists.size), 12f)
                 }
-                RoundAction(if (searchExpanded) EllaIcons.Close else EllaIcons.Search, R.string.common_search) {
-                    searchExpanded = !searchExpanded
-                    searchQuery = ""
-                }
                 RoundAction(EllaIcons.Add, R.string.playlist_create_title) { showCreateDialog = true }
                 Box {
                     RoundAction(Icons.Default.MoreHoriz, R.string.browse_details) { menuExpanded = true }
@@ -540,15 +536,6 @@ fun PlaylistScreen(
                     }
                 }
             }
-            if (searchExpanded) PlaylistSearch(
-                query = searchQuery,
-                placeholder = R.string.playlist_search_placeholder,
-                onClose = {
-                    searchExpanded = false
-                    searchQuery = ""
-                },
-                autoFocus = true
-            ) { searchQuery = it }
         }
         if (selection.selectionMode) {
             val selectableTotal = displayedCustomPlaylists.count { !it.isRemote }

@@ -203,8 +203,8 @@ internal fun BrowseCover(song: Song, vm: MainViewModel, modifier: Modifier, arti
 @Composable
 internal fun BrowseTrack(
     song: Song, vm: MainViewModel, catalog: MusicCatalog, current: Boolean, number: String? = null,
-    title: String = song.title, checked: Boolean? = null, onCover: (() -> Unit)? = null,
-    onCredit: (() -> Unit)? = null, beforeMore: (@Composable () -> Unit)? = null,
+    title: String = song.title, checked: Boolean? = null,
+    beforeMore: (@Composable () -> Unit)? = null,
     onPlay: () -> Unit, onLong: () -> Unit, onMore: () -> Unit,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -227,17 +227,21 @@ internal fun BrowseTrack(
                 else Label(number, 13f)
             }
         } else {
-            BrowseCover(song, vm, Modifier.size(47.dp).clip(RoundedCornerShape(10.dp))
-                .then(if (onCover != null) Modifier.clickable(onClick = onCover) else Modifier))
+            BrowseCover(song, vm, Modifier.size(47.dp).clip(RoundedCornerShape(10.dp)))
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Label(title, 14.5f, if (current) browseRed else browseInk, true)
-            Row(Modifier.padding(top = 3.dp).then(if (onCredit != null) Modifier.clickable(onClick = onCredit) else Modifier),
+            val displayArtist = LibraryNormalizer.cleanedArtistText(song.artist)
+                .ifBlank { stringResource(R.string.player_unknown_artist) }
+                .replace(" • ", " · ")
+            val displayPlace = LibraryNormalizer.cleanedAlbumText(song.album)
+                .ifBlank { catalog.folderOf(song) }
+            Row(Modifier.padding(top = 3.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (song.id in catalog.downloaded) Icon(EllaIcons.Download, stringResource(R.string.browse_downloads), Modifier.size(13.dp), tint = browseGreen)
                 if (catalog.local(song)) Icon(Icons.Default.Smartphone, stringResource(R.string.browse_phone), Modifier.size(13.dp), tint = Color(0xFF597BD1))
                 badge?.takeIf(String::isNotBlank)?.let { AudioQualityListBadge(it) }
-                Label(if (number == null) listOf(song.artist.replace(" • ", " · "), song.album).filter(String::isNotBlank).joinToString(" · ") else song.artist.replace(" • ", " · "), 12f)
+                Label(if (number == null) listOf(displayArtist, displayPlace).filter(String::isNotBlank).joinToString(" · ") else displayArtist, 12f)
             }
         }
         Label(song.durationText, 12f)
@@ -256,9 +260,12 @@ internal data class Release(val album: Album, val tracks: List<Song>, val total:
 }
 
 internal fun releasesFor(tracks: List<Song>, all: List<Song>): List<Release> {
-    val byId = tracks.groupBy { it.albumIdentityId() }
-    val counts = if (tracks === all) emptyMap() else all.groupingBy { it.albumIdentityId() }.eachCount()
-    return LibraryAlbumAggregator.toAlbums(tracks).map { album ->
+    val structuredTracks = tracks.filter(Song::hasStructuredAlbum)
+    if (structuredTracks.isEmpty()) return emptyList()
+    val structuredAll = if (tracks === all) structuredTracks else all.filter(Song::hasStructuredAlbum)
+    val byId = structuredTracks.groupBy { it.albumIdentityId() }
+    val counts = if (structuredTracks === structuredAll) emptyMap() else structuredAll.groupingBy { it.albumIdentityId() }.eachCount()
+    return LibraryAlbumAggregator.toAlbums(structuredTracks).map { album ->
         Release(album, byId.getValue(album.id).sortedForAlbumDetail(AlbumDetailSongSortMode.Track), counts[album.id] ?: album.songCount)
     }
 }

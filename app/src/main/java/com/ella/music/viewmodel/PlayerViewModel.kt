@@ -1625,6 +1625,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleCurrentSongFavorite() {
         val song = currentSong.value ?: return
+        toggleFavorite(song)
+    }
+
+    fun toggleFavorite(song: Song) {
         viewModelScope.launch {
             if (openSubsonicCollectionsStore.isManagedFavorite(song)) {
                 runCatching { openSubsonicCollectionsStore.toggleFavorite(song) }

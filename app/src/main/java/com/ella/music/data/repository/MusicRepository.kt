@@ -191,7 +191,8 @@ class MusicRepository(private val context: Context) {
     private val audioInfoProvider = MusicAudioInfoProvider(
         audioTagRepository,
         metadataPathResolver = { song -> song.effectiveLocalPathForMetadata() },
-        qualityCacheFile = File(context.filesDir, "audio_quality_cache.json")
+        qualityCacheFile = File(context.filesDir, "audio_quality_cache.json"),
+        context = context
     )
     private val libraryCacheStore = MusicLibraryCacheStore(context, settingsManager)
 

@@ -6,9 +6,11 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import com.ella.music.R
+import com.ella.music.data.LibraryNormalizer
 import com.ella.music.data.MusicCatalog
 import com.ella.music.data.SongPlaybackStats
 import com.ella.music.data.audioQualitySummary
+import com.ella.music.data.hasStructuredAlbum
 import com.ella.music.data.model.AudioInfo
 import com.ella.music.data.model.LyricLine
 import com.ella.music.data.model.Song
@@ -201,7 +203,7 @@ internal fun collectEditorialSearchResults(
     val byArtist = LinkedHashMap<String, MutableList<Song>>()
     for (song in pool) {
         song.members().forEach { name ->
-            if (name.isNotBlank()) {
+            if (LibraryNormalizer.isUsableArtistText(name)) {
                 byArtist.getOrPut(name) { mutableListOf() }.add(song)
             }
         }
@@ -214,7 +216,7 @@ internal fun collectEditorialSearchResults(
             SearchArtistHit(
                 name = name,
                 songs = artistSongs,
-                albumCount = artistSongs.distinctBy { it.albumIdentityId() }.size,
+                albumCount = artistSongs.filter(Song::hasStructuredAlbum).distinctBy { it.albumIdentityId() }.size,
                 coverSong = cover
             )
         }
@@ -342,7 +344,7 @@ internal fun topSearchArtists(pool: List<Song>, limit: Int = 7): List<SearchArti
     for (song in pool) {
         song.members().forEach { name ->
             val trimmed = name.trim()
-            if (trimmed.isNotBlank() && trimmed.lowercase(Locale.ROOT) !in ignored) {
+            if (LibraryNormalizer.isUsableArtistText(trimmed) && trimmed.lowercase(Locale.ROOT) !in ignored) {
                 byArtist.getOrPut(trimmed) { mutableListOf() }.add(song)
             }
         }
@@ -353,7 +355,7 @@ internal fun topSearchArtists(pool: List<Song>, limit: Int = 7): List<SearchArti
             SearchArtistHit(
                 name = name,
                 songs = songs,
-                albumCount = songs.distinctBy { it.albumIdentityId() }.size,
+                albumCount = songs.filter(Song::hasStructuredAlbum).distinctBy { it.albumIdentityId() }.size,
                 coverSong = cover
             )
         }

@@ -88,7 +88,7 @@ internal fun LibraryScreen(
             onNavigateToPlayer, onNavigateToAbout, onNavigateToSearch, onNavigateToAlbum, onNavigateToArtist,
             onNavigateToAiChat, onNavigateToAnalytics, onNavigateToSettings)
         else CollectionList(tab == 1, catalog, source, mainViewModel, playerViewModel, tabs,
-            onNavigateToAlbum, onNavigateToArtist, onNavigateToPlayer)
+            onNavigateToAlbum, onNavigateToArtist, onNavigateToPlayer, { onTab(0) })
     }
     if (settings) PhoneSettings(sources, scan, catalog) {
         settings = false
@@ -112,28 +112,62 @@ internal fun PhoneSettings(sources: LibrarySources, scan: PhoneScan, catalog: Mu
     }
     EllaMiuixBottomSheet(show = true, title = stringResource(R.string.browse_settings), onDismissRequest = close) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 14.dp)) {
-            MenuLine(stringResource(R.string.browse_folder), EllaIcons.FolderOutline, !scan.system && scan.folders.isNotEmpty()) {
+            MenuLine(
+                title = stringResource(R.string.browse_folder),
+                icon = EllaIcons.FolderOutline,
+                active = !scan.system && scan.folders.isNotEmpty(),
+                hint = stringResource(R.string.browse_recommended)
+            ) {
                 if (scan.system && scan.folders.isNotEmpty()) sources.refresh(system = false) else folder.launch(null)
             }
-            Label(stringResource(R.string.browse_folder_hint), 12f, modifier = Modifier.padding(start = 43.dp))
+            Label(stringResource(R.string.browse_folder_hint), 12f, modifier = Modifier.padding(start = 43.dp, end = 16.dp))
             if (!scan.system) scan.folders.forEach { uri ->
                 Row(Modifier.padding(start = 42.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label(android.net.Uri.parse(uri).lastPathSegment.orEmpty(), modifier = Modifier.weight(1f))
+                    Label(formatPhoneFolderLabel(android.net.Uri.parse(uri).lastPathSegment.orEmpty()).ifBlank {
+                        android.net.Uri.parse(uri).lastPathSegment.orEmpty()
+                    }, modifier = Modifier.weight(1f))
                     RoundAction(EllaIcons.Close, R.string.common_remove) { sources.remove(uri) }
                 }
             }
             MenuLine(stringResource(R.string.browse_system), Icons.Default.Smartphone, scan.system) { permission.launch(sources.permission) }
-            Label(stringResource(R.string.browse_system_hint), 12f, modifier = Modifier.padding(start = 43.dp))
+            Label(stringResource(R.string.browse_system_hint), 12f, modifier = Modifier.padding(start = 43.dp, end = 16.dp), lines = 2)
             MenuLine(stringResource(R.string.browse_disable), EllaIcons.Close, !scan.system && scan.folders.isEmpty()) {
                 sources.refresh(emptySet(), false)
             }
-            Label(stringResource(R.string.browse_keep), 12f, modifier = Modifier.padding(start = 43.dp))
+            Label(stringResource(R.string.browse_keep), 12f, modifier = Modifier.padding(start = 43.dp, end = 16.dp))
             DividerLine()
-            Label(if (scan.active) stringResource(R.string.browse_scanning)
-                else stringResource(R.string.browse_phone) + " " + stringResource(R.string.browse_tracks, scan.songs.size) +
-                    " · " + stringResource(R.string.browse_offline) + " " + stringResource(R.string.browse_tracks, catalog.tracks(MusicScope.Offline).size),
-                modifier = Modifier.padding(16.dp))
-            if (scan.skipped > 0) Label(stringResource(R.string.browse_skipped, scan.skipped), color = browseRed, modifier = Modifier.padding(start = 16.dp))
+            val loosePhoneCount = remember(scan.songs) { scan.songs.count { !it.hasStructuredAlbum() } }
+            Label(
+                text = if (scan.active) {
+                    stringResource(R.string.browse_scanning)
+                } else {
+                    buildString {
+                        append(stringResource(R.string.browse_phone))
+                        append(' ')
+                        append(stringResource(R.string.browse_tracks, scan.songs.size))
+                        if (loosePhoneCount > 0) {
+                            append(" (")
+                            append(stringResource(R.string.browse_loose_summary, loosePhoneCount))
+                            append(')')
+                        }
+                        append(" · ")
+                        append(stringResource(R.string.browse_offline))
+                        append(' ')
+                        append(stringResource(R.string.browse_tracks, catalog.tracks(MusicScope.Offline).size))
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                lines = 2
+            )
+            if (scan.system && scan.filtered > 0) {
+                Label(
+                    text = stringResource(R.string.browse_filtered_noise, scan.filtered),
+                    size = 12f,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                    lines = 2
+                )
+            }
+            if (scan.skipped > 0) Label(stringResource(R.string.browse_skipped, scan.skipped), color = browseRed, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
             MenuLine(stringResource(R.string.browse_scan), EllaIcons.Refresh) { sources.refresh() }
         }
     }
@@ -155,25 +189,27 @@ internal fun LibraryHeader(summary: String, tabs: @Composable () -> Unit, action
 }
 
 private data class CreditGroup(val name: String, val songs: List<Song>) {
-    val count = songs.distinctBy { it.albumIdentityId() }.size
-    val releases = songs.filter { name in browseNames(it.albumArtist) }.distinctBy { it.albumIdentityId() }.size
-    val participated = songs.filter { name in it.credits() }.distinctBy { it.albumIdentityId() }.size
+    private val structuredAlbumSongs = songs.filter(Song::hasStructuredAlbum)
+    val count = structuredAlbumSongs.distinctBy { it.albumIdentityId() }.size
+    val releases = structuredAlbumSongs.filter { name in browseNames(it.albumArtist) }.distinctBy { it.albumIdentityId() }.size
+    val participated = structuredAlbumSongs.filter { name in it.credits() }.distinctBy { it.albumIdentityId() }.size
     val duration = songs.sumOf(Song::duration)
     val cover = songs.firstOrNull { name in browseNames(it.albumArtist) } ?: songs.first()
 }
 
 @Composable
 private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: MusicScope, vm: MainViewModel,
-    player: PlayerViewModel, tabs: @Composable () -> Unit, album: (Long) -> Unit, artist: (String) -> Unit, openPlayer: () -> Unit) {
+    player: PlayerViewModel, tabs: @Composable () -> Unit, album: (Long) -> Unit, artist: (String) -> Unit,
+    openPlayer: () -> Unit, onSwitchToSongs: () -> Unit) {
     var field by rememberSaveable { mutableIntStateOf(0) }
     var desc by rememberSaveable { mutableStateOf(false) }
-    var grid by rememberSaveable { mutableStateOf(!artists) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var pinned by rememberSaveable { mutableStateOf(false) }
-    val songs = catalog.tracks(source)
-    val context = LocalContext.current
-    val pins = remember { context.getSharedPreferences("library_pins", 0) }
+    val isGrid = !artists
+    val rawSongs = catalog.tracks(source)
+    // Plan C: Structured Artists/Albums views exclude loose local tracks missing artist/album tags.
+    val songs = remember(rawSongs, artists) {
+        if (artists) rawSongs.filter(Song::hasStructuredArtist) else rawSongs.filter(Song::hasStructuredAlbum)
+    }
+    val excludedLooseCount = (rawSongs.size - songs.size).coerceAtLeast(0)
     val showPlayer by vm.settingsManager.openPlayerOnPlay.collectAsState(initial = false)
     val fields = if (artists) listOf(R.string.artist_list_sort_name, R.string.artist_list_sort_song_count,
         R.string.artist_list_sort_album_count, R.string.artist_list_sort_participated_album_count,
@@ -184,23 +220,25 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
     val groups by produceState(emptyList<CreditGroup>(), songs, artists, nameRules) {
         if (artists) value = withContext(Dispatchers.Default) {
             val byName = linkedMapOf<String, MutableList<Song>>()
-            songs.forEach { song -> song.members().forEach { byName.getOrPut(it) { mutableListOf() }.add(song) } }
+            songs.forEach { song ->
+                song.members().filter(LibraryNormalizer::isUsableArtistText).forEach {
+                    byName.getOrPut(it) { mutableListOf() }.add(song)
+                }
+            }
             byName.map { CreditGroup(it.key, it.value) }
         }
     }
-    val records by produceState(emptyList<Release>(), catalog, source, artists, nameRules) {
+    val records by produceState(emptyList<Release>(), catalog, source, artists, nameRules, songs) {
         if (!artists) value = withContext(Dispatchers.Default) { releasesFor(songs, catalog.tracks(MusicScope.All)) }
     }
-    val profiles = remember(groups, field, desc, query, pinned) {
-        groups.filter { it.name.contains(query, true) && (!pinned || pins.getBoolean("artist:" + it.name, false)) }
-            .sortedWith(compareBy { when (field) {
-                1 -> it.songs.size; 2 -> it.count; 3 -> it.participated; 4 -> it.releases; 5 -> it.duration
-                else -> it.name.musicSortKey()
-            } }).let { if (desc) it.reversed() else it }
+    val profiles = remember(groups, field, desc) {
+        groups.sortedWith(compareBy { when (field) {
+            1 -> it.songs.size; 2 -> it.count; 3 -> it.participated; 4 -> it.releases; 5 -> it.duration
+            else -> it.name.musicSortKey()
+        } }).let { if (desc) it.reversed() else it }
     }
-    val releases = remember(records, field, desc, query, pinned) {
-        records.filter { (it.album.name.contains(query, true) || it.credit.contains(query, true)) &&
-            (!pinned || pins.getBoolean("album:" + it.album.id, false)) }.sortedWith(compareBy {
+    val releases = remember(records, field, desc) {
+        records.sortedWith(compareBy {
             when (field) {
                 1 -> it.credit.musicSortKey(); 2 -> it.tracks.size; 3 -> it.duration; 4 -> it.album.releaseDateSortKey
                 else -> it.album.name.musicSortKey()
@@ -208,7 +246,7 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
         }).let { if (desc) it.reversed() else it }
     }
     val count = if (artists) profiles.size else releases.size
-    val columns = if (grid) if (artists) 3 else 2 else 1
+    val columns = if (isGrid) 2 else 1
     val state = rememberLazyListState()
     val coroutine = rememberCoroutineScope()
     val targets = remember(profiles, releases, field, columns) {
@@ -220,17 +258,12 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
         if (random) player.setShuffledPlaylist(items) else player.setPlaylist(items)
         if (showPlayer) openPlayer()
     }
-    BackHandler(searching) { query = ""; searching = false }
     Column(Modifier.fillMaxSize().background(browsePaper)) {
         val countLabel = stringResource(if (artists) R.string.browse_artist_count else R.string.browse_album_count, count)
         LibraryHeader(countLabel + " · " + com.ella.music.ui.components.sortLabel(fields[field], desc), tabs) {
-            RoundAction(if (pinned) EllaIcons.FavoriteFill else EllaIcons.FavoriteOutline, R.string.browse_pins,
-                if (pinned) browseRed else browseInk, LibraryHeaderActionSize) { pinned = !pinned }
-            RoundAction(EllaIcons.Search, R.string.common_search, size = LibraryHeaderActionSize) { searching = !searching; query = "" }
             RoundAction(Icons.Default.Shuffle, R.string.browse_shuffle, size = LibraryHeaderActionSize) {
                 play(if (artists) profiles.flatMap { it.songs }.distinctBy { it.id } else releases.flatMap { it.tracks }, true)
             }
-            RoundAction(if (grid) EllaIcons.ListView else EllaIcons.GridView, R.string.browse_layout, size = LibraryHeaderActionSize) { grid = !grid }
             SortDropdownMenu(directionalSortDropdownItems(fields.mapIndexed { i, label ->
                 DirectionalSortField(i, stringResource(label), if (i == 0 || !artists && i == 1) SortDirection.Ascending else SortDirection.Descending)
             }, field, if (desc) SortDirection.Descending else SortDirection.Ascending,
@@ -239,42 +272,54 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
                 coroutine.launch { state.scrollToItem(0) }
             })
         }
-        if (searching) BrowseSearchBar(
-            query = query,
-            onQueryChange = { query = it },
-            placeholder = stringResource(R.string.library_search_placeholder),
-            onClose = { query = ""; searching = false },
-            autoFocus = true
-        )
         Box(Modifier.fillMaxSize()) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 9.dp, bottom = 158.dp)) {
                 if (count == 0) item { Label(stringResource(R.string.browse_empty), modifier = Modifier.padding(20.dp)) }
-                if (!artists && grid) releaseGrid(releases, vm, columns, album) { play(it) }
-                else if (artists && grid) items(profiles.chunked(columns)) { row ->
-                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        row.forEach { group ->
-                            Column(Modifier.weight(1f).clickable { artist(group.name) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                BrowseCover(group.cover, vm, Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape), true)
-                                Label(group.name, 13f, browseInk, true, Modifier.padding(top = 6.dp))
-                                Label(stringResource(R.string.browse_tracks, group.songs.size), 11.5f)
-                            }
-                        }
-                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                } else items(count) { i ->
-                    val group = profiles.getOrNull(i)
-                    val record = releases.getOrNull(i)
-                    val tracks = group?.songs ?: record!!.tracks
-                    Row(Modifier.fillMaxWidth().clickable { if (group != null) artist(group.name) else album(record!!.album.id) }
+                if (isGrid) releaseGrid(releases, vm, columns, album) { play(it) }
+                else items(count) { i ->
+                    val group = profiles.getOrNull(i) ?: return@items
+                    val tracks = group.songs
+                    Row(Modifier.fillMaxWidth().clickable { artist(group.name) }
                         .padding(start = 18.dp, end = 22.dp).height(70.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BrowseCover(group?.cover ?: tracks.first(), vm, Modifier.size(52.dp)
-                            .clip(if (artists) CircleShape else RoundedCornerShape(12.dp)), artists)
+                        BrowseCover(group.cover, vm, Modifier.size(52.dp).clip(CircleShape), true)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Label(group?.name ?: record!!.album.name, 15f, browseInk, true)
-                            Label((group?.let { stringResource(R.string.browse_album_count, it.count) } ?: record!!.credit) +
+                            Label(group.name, 15f, browseInk, true)
+                            Label(stringResource(R.string.browse_album_count, group.count) +
                                 " · " + stringResource(R.string.browse_tracks, tracks.size), 12f)
                         }
                         RoundAction(Icons.Default.PlayArrow, R.string.browse_play) { play(tracks) }
+                    }
+                }
+                if (excludedLooseCount > 0) {
+                    item(key = "plan_c_loose_hint") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(browseInk.copy(alpha = 0.055f))
+                                .clickable(onClick = onSwitchToSongs)
+                                .padding(horizontal = 13.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Label(
+                                text = stringResource(
+                                    if (artists) R.string.browse_loose_hidden_artists else R.string.browse_loose_hidden_albums,
+                                    excludedLooseCount
+                                ),
+                                size = 12f,
+                                color = browseMuted,
+                                modifier = Modifier.weight(1f),
+                                lines = 2
+                            )
+                            Label(
+                                text = stringResource(R.string.browse_go_songs),
+                                size = 12f,
+                                color = browseRed,
+                                bold = true
+                            )
+                        }
                     }
                 }
             }

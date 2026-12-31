@@ -443,14 +443,6 @@ fun PlaylistDetailScreen(
                             mainViewModel.cacheSongsToLocal(it)
                         }
                     },
-                    onBatchEdit = {
-                        val selected = selectedDisplayedSongs()
-                        if (selected.isEmpty()) {
-                            context.toast(R.string.library_select_songs_first)
-                        } else {
-                            batchEditSongs = selected
-                        }
-                    },
                     onPlayNext = {
                         val selected = selectedDisplayedSongs()
                         if (selected.isEmpty()) {
@@ -657,11 +649,6 @@ fun PlaylistDetailScreen(
                                     current = activeKey == songKey || pairedKey == songKey,
                                     title = sortMode.songDisplaySpec().displayTitleFor(song),
                                     checked = if (selection.selectionMode) songKey in selection.selectedIds else null,
-                                    onCover = if (!selection.selectionMode) ({ onNavigateToAlbum(song.albumIdentityId()) }) else null,
-                                    onCredit = if (!selection.selectionMode) ({
-                                        val artists = browseNames(song.artist).filter(String::isNotBlank)
-                                        if (artists.size == 1) onNavigateToArtist(artists.first()) else artistChoices = artists
-                                    }) else null,
                                     beforeMore = if (!selection.selectionMode && playlist.isFavorites) ({
                                         RoundAction(EllaIcons.FavoriteFill, R.string.common_unfavorite, browseRed, 35) {
                                             mainViewModel.removeSongFromPlaylist(playlist.id, songKey)
@@ -671,12 +658,12 @@ fun PlaylistDetailScreen(
                                         if (selection.selectionMode) selection.toggleSelection(songKey) else play(index)
                                     },
                                     onLong = {
-                                        if (pressedDragHandleSongKey != songKey) {
-                                            selection.selectionMode = true
-                                            if (songKey !in selection.selectedIds) {
-                                                selection.selectedIds = selection.selectedIds + songKey
-                                                selection.updateRangeAnchorsForManualSelection(songKey, selectedNow = true)
+                                        if (selection.selectionMode) {
+                                            if (pressedDragHandleSongKey != songKey) {
+                                                selection.toggleSelection(songKey)
                                             }
+                                        } else {
+                                            actionSong = song
                                         }
                                     },
                                     onMore = { actionSong = song },

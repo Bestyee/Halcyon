@@ -32,7 +32,6 @@ import com.ella.music.data.remote.RemoteMusicProvider
 import com.ella.music.ui.about.AboutScreen
 import com.ella.music.ui.analytics.AnalyticsScreen
 import com.ella.music.ui.analytics.PlaybackHistoryScreen
-import com.ella.music.ui.analytics.RecentPlaybackScreen
 import com.ella.music.ui.album.AlbumDetailScreen
 import com.ella.music.ui.album.AlbumScreen
 import com.ella.music.ui.artist.ArtistListScreen
@@ -371,7 +370,11 @@ internal fun AppNavigation(
                     onNavigateToWebDav = { navController.navigate(Screen.WebDavLibrary.route) },
                     onNavigateToAnalytics = { navController.navigate(Screen.Analytics.route) },
                     onNavigateToRecentPlayback = { navController.navigate(Screen.RecentPlayback.createRoute()) },
-                    onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
+                    onNavigateToDownloads = {
+                        libraryTab.intValue = 0
+                        libraryScope.value = MusicScope.Offline
+                        navigateRestorableTopLevel(Screen.Library.route)
+                    },
                     onNavigateToPosterWall = { navController.navigate(Screen.PosterWall.route) },
                     onNavigateToAiChat = { navController.navigate(Screen.AiChat.route) },
                     onNavigateToMetadataCategory = { type -> navigateRestorableTopLevel(Screen.MetadataCategory.createRoute(type)) },
@@ -1187,19 +1190,24 @@ internal fun AppNavigation(
             arguments = listOf(
                 navArgument("type") {
                     type = NavType.StringType
-                    defaultValue = "collection"
+                    defaultValue = "recent"
                 }
             )
         ) { entry ->
-            RecentPlaybackScreen(
+            val initialType = entry.arguments?.getString("type")
+            com.ella.music.ui.home.ListeningActivityScreen(
+                initialTab = if (initialType == "frequent") 1 else 0,
                 mainViewModel = mainViewModel,
                 playerViewModel = playerViewModel,
-                initialType = entry.arguments?.getString("type"),
-                onNavigateToRoute = { navController.navigate(it) },
                 onBack = { navController.popBackStack() },
+                onNavigateToLibrary = {
+                    navController.popBackStack()
+                    libraryTab.intValue = 0
+                    navigateRestorableTopLevel(Screen.Library.route)
+                },
                 onNavigateToPlayer = onNavigateToPlayer,
-                onNavigateToAlbum = { albumId -> navController.navigate(Screen.AlbumDetail.createRoute(albumId)) },
-                onNavigateToArtist = { artistName -> navController.navigate(Screen.ArtistDetail.createRoute(artistName)) }
+                onNavigateToAlbum = { albumId -> openRecord(Screen.AlbumDetail.createRoute(albumId), MusicScope.All) },
+                onNavigateToArtist = { artistName -> openRecord(Screen.ArtistDetail.createRoute(artistName), MusicScope.All) }
             )
         }
 

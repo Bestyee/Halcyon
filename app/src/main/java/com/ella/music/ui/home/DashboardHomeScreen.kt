@@ -35,13 +35,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ella.music.R
 import com.ella.music.data.CategoryResumeKeys
+import com.ella.music.data.MusicScope
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.playlistIdentityKey
-import com.ella.music.data.repository.RemoteAudioCache
 import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.EllaSmallTopAppBar
+import com.ella.music.ui.components.SongMoreActionHost
 import com.ella.music.ui.components.ellaLayerBackdrop
+import com.ella.music.ui.components.rememberSongDeleteRequester
+import com.ella.music.ui.components.toast
 import com.ella.music.ui.navigation.LocalAppNavigator
 import com.ella.music.ui.navigation.Screen
 import com.ella.music.viewmodel.MainViewModel
@@ -89,6 +92,7 @@ fun HomeScreen(
 ) {
     val songs by mainViewModel.songs.collectAsState()
     val albums by mainViewModel.albums.collectAsState()
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
     val playbackHistory by mainViewModel.recentPlaybackHistory.collectAsState()
     val playbackStats by mainViewModel.playbackStats.collectAsState()
     val downloadedRevision by mainViewModel.downloadedRevision.collectAsState()
@@ -100,11 +104,10 @@ fun HomeScreen(
     val currentLyricIndex by playerViewModel.currentLyricIndex.collectAsState()
     val favoriteSongKeys by playerViewModel.favoriteSongKeys.collectAsState()
 
-    val downloadedCount by produceState(initialValue = 0, songs, downloadedRevision) {
-        value = withContext(Dispatchers.IO) {
-            RemoteAudioCache.downloadedSongsFrom(songs).size
-        }
-    }
+    val allPlayableSongs = remember(catalog) { catalog.tracks(MusicScope.All) }
+    val offlineCount = remember(catalog) { catalog.tracks(MusicScope.Offline).size }
+    val downloadedCount = remember(catalog) { catalog.tracks(MusicScope.Downloads).size }
+    val phoneCount = remember(catalog) { catalog.tracks(MusicScope.Phone).size }
     com.ella.music.ui.components.RememberPlaybackSourceScreen(CategoryResumeKeys.DASHBOARD)
 
     val context = LocalContext.current
@@ -133,21 +136,26 @@ fun HomeScreen(
     val isOffline = rememberIsDeviceOffline()
     var startingDailyShuffle by remember { mutableStateOf(false) }
     var trackTab by rememberSaveable { mutableStateOf(HomeTrackTab.Recent) }
+    var actionSong by remember { mutableStateOf<Song?>(null) }
+    var actionSongFromRecent by remember { mutableStateOf(false) }
+    val requestDeleteSongs = rememberSongDeleteRequester(mainViewModel)
 
-    val recentlyAddedSongs = remember(songs) {
-        songs
+    val recentlyAddedSongs = remember(songs, allPlayableSongs) {
+        songs.ifEmpty { allPlayableSongs }
             .sortedWith(compareByDescending<Song> { it.dateAdded }.thenByDescending { it.dateModified })
             .take(HOME_TRACK_LIMIT)
     }
+    // Plan C: Home album shelf stays strictly structured Navidrome albums.
     val recentAlbums = remember(albums, songs) {
         buildRecentlyAddedAlbums(albums = albums, songs = songs, limit = 10)
     }
-    val recentPlayedItems = remember(songs, playbackHistory) {
-        buildRecentlyPlayedItems(songs = songs, history = playbackHistory)
+    // Plan C: Recent/Most Played and Hero resolve against all playable sources (including device songs).
+    val recentPlayedItems = remember(allPlayableSongs, playbackHistory) {
+        buildRecentlyPlayedItems(songs = allPlayableSongs, history = playbackHistory)
     }
-    val mostPlayedItems = remember(songs, playbackStats, favoriteSongKeys) {
+    val mostPlayedItems = remember(allPlayableSongs, playbackStats, favoriteSongKeys) {
         buildMostPlayedItems(
-            songs = songs,
+            songs = allPlayableSongs,
             stats = playbackStats,
             favoriteKeys = favoriteSongKeys
         )
@@ -200,13 +208,13 @@ fun HomeScreen(
                     actionOrder.filterNot(hiddenActions::contains).forEach { actionId ->
                         when (actionId) {
                             "shuffle" -> IconButton(
-                                enabled = songs.isNotEmpty() && !startingDailyShuffle,
+                                enabled = allPlayableSongs.isNotEmpty() && !startingDailyShuffle,
                                 onClick = {
                                     startingDailyShuffle = true
                                     scope.launch {
                                         try {
                                             val queue = withContext(Dispatchers.Default) {
-                                                dailyShufflePlaylist(songs, LocalDate.now().toEpochDay())
+                                                dailyShufflePlaylist(allPlayableSongs, LocalDate.now().toEpochDay())
                                             }
                                             if (queue.isNotEmpty()) {
                                                 playerViewModel.setPlaylist(
@@ -296,7 +304,9 @@ fun HomeScreen(
             ) {
                 if (isOffline) {
                     OfflineDownloadsBanner(
+                        offlineCount = offlineCount,
                         downloadedCount = downloadedCount,
+                        phoneCount = phoneCount,
                         isDark = isDark,
                         onClick = onNavigateToDownloads,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
@@ -363,6 +373,7 @@ fun HomeScreen(
                         recentItems = recentPlayedItems,
                         fallbackRecentSongs = recentlyAddedSongs,
                         frequentItems = mostPlayedItems,
+                        catalog = catalog,
                         currentSongId = currentSong?.id,
                         downloadedRevision = downloadedRevision,
                         mainViewModel = mainViewModel,
@@ -371,13 +382,55 @@ fun HomeScreen(
                             startHomeQueue(song, trackTab)
                             if (openPlayerOnPlay) onNavigateToPlayer()
                         },
+                        onSongMore = { song, fromRecent ->
+                            actionSong = song
+                            actionSongFromRecent = fromRecent
+                        },
                         onSeeAllClick = {
-                            if (trackTab == HomeTrackTab.Recent) onNavigateToRecentPlayback()
-                            else onNavigateToAnalytics()
+                            if (trackTab == HomeTrackTab.Recent) {
+                                navigator(Screen.RecentPlayback.createRoute("recent"))
+                            } else {
+                                navigator(Screen.RecentPlayback.createRoute("frequent"))
+                            }
                         }
                     )
                 }
             }
+
+            SongMoreActionHost(
+                actionSong = actionSong,
+                mainViewModel = mainViewModel,
+                playerViewModel = playerViewModel,
+                onDismissAction = {
+                    actionSong = null
+                    actionSongFromRecent = false
+                },
+                onNavigateToAlbum = { albumId -> navigator(Screen.AlbumDetail.createRoute(albumId)) },
+                onNavigateToArtist = { artistName -> navigator(Screen.ArtistDetail.createRoute(artistName)) },
+                onDeleteSong = { song -> requestDeleteSongs(listOf(song)) },
+                onDeleteSingleRecentPlayback = if (actionSongFromRecent && actionSong != null) {
+                    {
+                        val target = actionSong
+                        actionSong = null
+                        actionSongFromRecent = false
+                        if (target != null) {
+                            scope.launch {
+                                val matching = playbackHistory.filter { entry ->
+                                    entry.songId == target.id || (
+                                        entry.title.equals(target.title, ignoreCase = true) &&
+                                            entry.artist.equals(target.artist, ignoreCase = true) &&
+                                            entry.album.equals(target.album, ignoreCase = true)
+                                        )
+                                }
+                                if (matching.isNotEmpty()) {
+                                    mainViewModel.removeRecentPlaybackHistoryEntries(matching)
+                                    context.toast(R.string.activity_removed_from_history)
+                                }
+                            }
+                        }
+                    }
+                } else null
+            )
         }
     }
 }

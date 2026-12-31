@@ -3,23 +3,24 @@ package com.ella.music.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,55 +28,40 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import top.yukonga.miuix.kmp.basic.TextField
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.R
-import com.ella.music.data.ActionMenuIds
-import com.ella.music.data.ActionMenuLayout
+import com.ella.music.data.LibraryNormalizer
 import com.ella.music.data.PlaybackStatsStore
-import com.ella.music.data.SettingsManager
-import com.ella.music.data.customFieldLabelFor
-import com.ella.music.data.parseCustomFieldLabels
 import com.ella.music.data.exception.WritePermissionRequiredException
-import com.ella.music.data.metadata.AudioTagInfo
-import com.ella.music.data.detailedAudioInfo
-import com.ella.music.data.formatBitRate
+import com.ella.music.data.hasStructuredAlbum
+import com.ella.music.data.hasStructuredArtist
 import com.ella.music.data.model.AudioInfo
 import com.ella.music.data.model.Song
-import com.ella.music.data.metadata.songInfoCustomRows
 import com.ella.music.data.model.SongTagInfo
+import com.ella.music.data.model.albumIdentityId
 import com.ella.music.data.model.formatPlaybackDuration
+import com.ella.music.data.repository.RemoteAudioCache
 import com.ella.music.ui.navigation.LocalAppNavigator
 import com.ella.music.viewmodel.MainViewModel
-import com.ella.music.viewmodel.extractYear
-import com.ella.music.viewmodel.parentFolderPath
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SongInfoSheet(
@@ -92,27 +78,17 @@ fun SongInfoSheet(
 ) {
     val context = LocalContext.current
     val navigateTo = LocalAppNavigator.current
-    val settingsManager = remember { SettingsManager.getInstance(context) }
-    val songInfoLayout by settingsManager.songInfoLayout.collectAsState(initial = "")
-    val visibleInfoFields = remember(songInfoLayout) {
-        ActionMenuLayout.parse(songInfoLayout, ActionMenuIds.songInfoDefaults)
-            .visibleIds(ActionMenuIds.songInfoDefaults)
-    }
-    val scope = rememberCoroutineScope()
-    var showNeteaseKeyInfo by remember(song.id) { mutableStateOf(false) }
-    var editingNeteaseKey by remember(song.id) { mutableStateOf(false) }
-    var neteaseTagInfoRevision by remember(song.id) { mutableStateOf(0) }
-    var editingModifiedTime by remember { mutableStateOf(false) }
-    var modifiedTimeDraft by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue()) }
-    var displayedModifiedMs by remember(song.id, song.dateModified) { mutableStateOf(song.dateModified) }
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
     var namePicker by remember(song.id) { mutableStateOf<SongInfoNamePicker?>(null) }
     LaunchedEffect(namePicker?.title) { onPickerTitleChange?.invoke(namePicker?.title) }
+
     val audioInfo by produceState<AudioInfo?>(initialValue = null, song.id, song.dateModified, song.fileSize) {
-        value = withContext(Dispatchers.IO) { audioInfoLoader(song) }
+        value = withContext(Dispatchers.IO) { runCatching { audioInfoLoader(song) }.getOrNull() }
     }
-    val tagInfo by produceState<SongTagInfo?>(initialValue = null, song.id, song.dateModified, song.fileSize, neteaseTagInfoRevision) {
-        value = withContext(Dispatchers.IO) { tagInfoLoader(song) }
+    val tagInfo by produceState<SongTagInfo?>(initialValue = null, song.id, song.dateModified, song.fileSize) {
+        value = withContext(Dispatchers.IO) { runCatching { tagInfoLoader(song) }.getOrNull() }
     }
+
     val jumpTo: (String?) -> Unit = { route ->
         if (!route.isNullOrBlank()) {
             onDismiss()
@@ -124,13 +100,7 @@ fun SongInfoSheet(
         when {
             choices.size > 1 -> namePicker = SongInfoNamePicker(
                 title = when (jump) {
-                    SongInfoJump.Artist, SongInfoJump.AlbumArtist ->
-                        context.getString(R.string.song_more_select_artist)
-                    SongInfoJump.Composer -> context.getString(R.string.song_more_select_composer)
-                    SongInfoJump.Arranger -> context.getString(R.string.song_more_select_arranger)
-                    SongInfoJump.Lyricist -> context.getString(R.string.song_more_select_lyricist)
-                    SongInfoJump.Producer -> context.getString(R.string.song_more_select_producer)
-                    SongInfoJump.Genre -> context.getString(R.string.song_more_select_genre)
+                    SongInfoJump.Artist, SongInfoJump.AlbumArtist -> context.getString(R.string.song_more_select_artist)
                     else -> label
                 },
                 names = choices,
@@ -142,236 +112,304 @@ fun SongInfoSheet(
 
     namePicker?.let { picker ->
         SongSheetColumn {
-            if (onPickerTitleChange == null) Text(
-                text = picker.title,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+            if (onPickerTitleChange == null) {
+                Text(
+                    text = picker.title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                )
+            }
+            ArtistPickerRows(
+                artists = picker.names,
+                mainViewModel = mainViewModel,
+                onArtistSelected = { name -> jumpTo(songInfoJumpRoute(picker.jump, song, audioInfo, name)) }
             )
-            ArtistPickerRows(picker.names, mainViewModel,
-                onArtistSelected = { name -> jumpTo(songInfoJumpRoute(picker.jump, song, audioInfo, name)) },
-                categoryType = when (picker.jump) {
-                    SongInfoJump.Composer -> "composer"
-                    SongInfoJump.Arranger -> "arranger"
-                    SongInfoJump.Lyricist -> "lyricist"
-                    SongInfoJump.Producer -> "producer"
-                    SongInfoJump.Genre -> "genre"
-                    else -> null
-                })
             SongMenuItem(stringResource(R.string.common_cancel), onClick = { namePicker = null })
         }
         return
     }
 
-    val artistValue = tagInfo?.artist?.ifBlank { song.artist } ?: song.artist
-    val albumValue = tagInfo?.album?.ifBlank { song.album } ?: song.album
-    val albumArtistValue = tagInfo?.albumArtist?.ifBlank { song.albumArtist }.orEmpty()
-    val genreValue = tagInfo?.genre?.ifBlank { song.genre }.orEmpty()
-    val yearValue = tagInfo?.year?.ifBlank { song.year }.orEmpty()
-    val composerValue = tagInfo?.composer?.ifBlank { song.composer }.orEmpty()
-    val arrangerValue = tagInfo?.arranger?.ifBlank { song.arranger }.orEmpty()
-    val lyricistValue = tagInfo?.lyricist?.ifBlank { song.lyricist }.orEmpty()
-    val producerValue = tagInfo?.producer?.ifBlank { song.producer }.orEmpty()
-    val copyrightValue = tagInfo?.copyright.orEmpty()
-    val languageValue = tagInfo?.language.orEmpty()
-    val customFieldLabelsRaw by settingsManager.customFieldLabels.collectAsState(initial = "")
-    val customFieldLabels = remember(customFieldLabelsRaw) { parseCustomFieldLabels(customFieldLabelsRaw) }
-    val customRows = tagInfo?.customTags?.songInfoCustomRows().orEmpty()
-    val directoryValue = song.parentFolderPath().orEmpty()
-    val artistLabel = stringResource(R.string.player_detail_artist)
-    val albumLabel = stringResource(R.string.player_detail_album)
-    val albumArtistLabel = stringResource(R.string.song_more_detail_album_artist)
-    val genreLabel = stringResource(R.string.song_more_detail_genre)
-    val yearLabel = stringResource(R.string.song_more_detail_year)
-    val composerLabel = stringResource(R.string.player_detail_composer)
-    val arrangerLabel = stringResource(R.string.player_detail_arranger)
-    val lyricistLabel = stringResource(R.string.player_detail_lyricist)
-    val producerLabel = stringResource(R.string.player_detail_producer)
-    val copyrightLabel = stringResource(R.string.song_more_metadata_copyright)
-    val languageLabel = stringResource(R.string.player_detail_language)
-    val formatLabelText = stringResource(R.string.song_more_detail_format)
-    val bitrateLabel = stringResource(R.string.song_more_detail_bitrate)
-    val pathLabel = stringResource(R.string.song_more_detail_path)
-    val directoryLabel = stringResource(R.string.song_more_detail_directory)
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val ink = MiuixTheme.colorScheme.onSurface
+    val muted = if (isDark) Color(0xFF9EA1AB) else Color(0xFF767982)
+    val cardBg = if (isDark) Color(0xFF1A1C23) else Color.White
+    val cardBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF181C2C).copy(alpha = 0.07f)
+    val dividerColor = if (isDark) Color.White.copy(alpha = 0.07f) else Color(0xFF181C2C).copy(alpha = 0.065f)
+    val sourceBg = if (isDark) Color(0xFF22242D) else Color(0xFFEFEEEA)
+    val linkColor = if (isDark) Color(0xFF8AAAF2) else Color(0xFF35549B)
 
+    val titleValue = tagInfo?.title?.ifBlank { song.title } ?: song.title
+    val rawArtist = tagInfo?.artist?.ifBlank { song.artist } ?: song.artist
+    val artistDisplay = LibraryNormalizer.cleanedArtistText(rawArtist)
+        .ifBlank { stringResource(R.string.player_unknown_artist) }
+        .replace(" • ", " · ")
+    val albumDisplay = LibraryNormalizer.cleanedAlbumText(tagInfo?.album?.ifBlank { song.album } ?: song.album)
+    val folderDisplay = catalog.folderOf(song).ifBlank { stringResource(R.string.song_more_local_single_folder) }
+    val yearValue = (tagInfo?.year?.ifBlank { song.year } ?: song.year).trim()
+    val genreValue = (tagInfo?.genre?.ifBlank { song.genre } ?: song.genre).trim()
+    val fileNameValue = song.fileName.ifBlank { song.path.substringAfterLast('/') }
+
+    val statsStore = remember(context) { PlaybackStatsStore.getInstance(context) }
     val playbackStats = remember(song.id) {
-        PlaybackStatsStore.getInstance(context).stats.value.firstOrNull { it.songId == song.id }
+        statsStore.stats.value.firstOrNull { it.songId == song.id }
     }
-    val modifiedLabel = stringResource(R.string.song_more_detail_modified_time)
-    val mediaInfoIndex = visibleInfoFields.indexOf(ActionMenuIds.SONG_INFO_MEDIA_INFO)
-    val mediaInfoVisible = mediaInfoIndex >= 0
-    val mediaInfoAtStart = mediaInfoVisible && mediaInfoIndex == 0
-    val mediaInfoAtEnd = mediaInfoVisible && mediaInfoIndex == visibleInfoFields.lastIndex
+    val hasRecent = remember(song.id) {
+        statsStore.recentHistory.value.any { it.songId == song.id }
+    }
+    val playStatValue = when {
+        playbackStats != null && playbackStats.playCount > 0 -> {
+            val listened = playbackStats.listenedMs.takeIf { it > 0L }?.formatPlaybackDuration().orEmpty()
+            if (listened.isNotBlank()) {
+                stringResource(R.string.song_info_play_stat_with_duration, playbackStats.playCount, listened)
+            } else {
+                stringResource(R.string.song_info_play_stat_count, playbackStats.playCount)
+            }
+        }
+        hasRecent -> stringResource(R.string.song_info_play_stat_recent)
+        else -> stringResource(R.string.song_info_play_stat_none)
+    }
+
+    val isRemote = RemoteAudioCache.isCacheableRemoteSong(song)
+    val isDownloaded = song.id in catalog.downloaded || RemoteAudioCache.isDownloaded(song)
+    val sourceIcon = when {
+        !isRemote -> Icons.Default.Smartphone
+        isDownloaded -> Icons.Default.CheckCircleOutline
+        else -> EllaIcons.Cloud
+    }
+    val sourceSummary = when {
+        !isRemote -> stringResource(R.string.song_info_source_local_detail, folderDisplay)
+        isDownloaded -> stringResource(R.string.song_info_source_navidrome_offline_detail)
+        else -> stringResource(R.string.song_info_source_navidrome_online_detail)
+    }
+
+    val specSummary = formatSongCompactSpec(audioInfo).ifBlank { "—" }
+    val sizeSummary = formatSongSizeShort(song.fileSize).ifBlank { "—" }
+    val durationSummary = song.durationText.ifBlank { "—" }
+
     EllaMiuixSheetColumn(
-        verticalPadding = 8.dp,
-        spacing = 8.dp,
+        verticalPadding = 6.dp,
+        spacing = 10.dp,
         showHandle = false
     ) {
-        if (mediaInfoAtStart) {
-            EllaMiuixActionMenuGroup {
-                SongMenuItem(stringResource(R.string.song_more_open_media_info), onOpenMediaInfo)
-            }
+        leadingContent()
+
+        // 3-column spec summary cards
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            InfoSpecStatCard(
+                label = stringResource(R.string.song_info_spec_label),
+                value = specSummary,
+                bg = cardBg,
+                border = cardBorder,
+                ink = ink,
+                muted = muted,
+                modifier = Modifier.weight(1.35f)
+            )
+            InfoSpecStatCard(
+                label = stringResource(R.string.song_more_detail_size),
+                value = sizeSummary,
+                bg = cardBg,
+                border = cardBorder,
+                ink = ink,
+                muted = muted,
+                modifier = Modifier.weight(0.95f)
+            )
+            InfoSpecStatCard(
+                label = stringResource(R.string.song_more_detail_duration),
+                value = durationSummary,
+                bg = cardBg,
+                border = cardBorder,
+                ink = ink,
+                muted = muted,
+                modifier = Modifier.weight(0.8f)
+            )
         }
-        EllaMiuixActionMenuGroup {
-            leadingContent()
-            for (fieldId in visibleInfoFields) {
-                if (fieldId == ActionMenuIds.SONG_INFO_MEDIA_INFO) {
-                    if (!mediaInfoAtStart && !mediaInfoAtEnd) {
-                        SongMenuItem(stringResource(R.string.song_more_open_media_info), onOpenMediaInfo)
-                    }
-                    continue
-                }
-                when (fieldId) {
-                ActionMenuIds.SONG_INFO_TITLE ->
-                    SongInfoRow(stringResource(R.string.player_detail_song), tagInfo?.title?.ifBlank { song.title } ?: song.title)
-                ActionMenuIds.SONG_INFO_ARTIST ->
-                    SongInfoRow(artistLabel, artistValue, onClick = { jumpField(SongInfoJump.Artist, artistLabel, artistValue) })
-                ActionMenuIds.SONG_INFO_ALBUM ->
-                    SongInfoRow(albumLabel, albumValue, onClick = { jumpTo(songInfoJumpRoute(SongInfoJump.Album, song)) })
-                ActionMenuIds.SONG_INFO_ALBUM_ARTIST ->
-                    SongInfoRow(albumArtistLabel, albumArtistValue, onClick = {
-                        jumpField(SongInfoJump.AlbumArtist, albumArtistLabel, albumArtistValue)
-                    })
-                ActionMenuIds.SONG_INFO_GENRE ->
-                    SongInfoRow(genreLabel, genreValue, onClick = { jumpField(SongInfoJump.Genre, genreLabel, genreValue) })
-                ActionMenuIds.SONG_INFO_YEAR ->
-                    SongInfoRow(
-                        yearLabel,
-                        yearValue,
-                        onClick = yearValue.extractYear()?.let { { jumpField(SongInfoJump.Year, yearLabel, yearValue) } }
-                    )
-                ActionMenuIds.SONG_INFO_COMPOSER ->
-                    SongInfoRow(composerLabel, composerValue, onClick = {
-                        jumpField(SongInfoJump.Composer, composerLabel, composerValue)
-                    })
-                ActionMenuIds.SONG_INFO_ARRANGER ->
-                    SongInfoRow(arrangerLabel, arrangerValue, onClick = {
-                        jumpField(SongInfoJump.Arranger, arrangerLabel, arrangerValue)
-                    })
-                ActionMenuIds.SONG_INFO_LYRICIST ->
-                    SongInfoRow(lyricistLabel, lyricistValue, onClick = {
-                        jumpField(SongInfoJump.Lyricist, lyricistLabel, lyricistValue)
-                    })
-                ActionMenuIds.SONG_INFO_PRODUCER ->
-                    SongInfoRow(producerLabel, producerValue, onClick = {
-                        jumpField(SongInfoJump.Producer, producerLabel, producerValue)
-                    })
-                ActionMenuIds.SONG_INFO_COPYRIGHT ->
-                    SongInfoRow(copyrightLabel, copyrightValue)
-                ActionMenuIds.SONG_INFO_LANGUAGE ->
-                    SongInfoRow(languageLabel, languageValue)
-                ActionMenuIds.SONG_INFO_CUSTOM -> customRows.forEach { (key, value) ->
-                    SongInfoRow(customFieldLabelFor(key, customFieldLabels) ?: key, value)
-                }
-                ActionMenuIds.SONG_INFO_COMMENT ->
-                    SongInfoRow(stringResource(R.string.player_detail_comment), tagInfo?.displayComment.orEmpty())
-                ActionMenuIds.SONG_INFO_FORMAT -> SongInfoRow(
-                    formatLabelText,
-                    audioInfo?.let { detailedAudioInfo(it) }.orEmpty(),
-                    onClick = audioInfo?.let { { jumpTo(songInfoJumpRoute(SongInfoJump.Format, song, it)) } }
-                )
-                ActionMenuIds.SONG_INFO_BITRATE -> SongInfoRow(
-                    bitrateLabel,
-                    audioInfo?.let { formatBitRate(it.bitRate) }.orEmpty(),
-                    onClick = audioInfo?.let { { jumpTo(songInfoJumpRoute(SongInfoJump.Bitrate, song, it)) } }
-                )
-                ActionMenuIds.SONG_INFO_DURATION ->
-                    SongInfoRow(stringResource(R.string.song_more_detail_duration), song.durationText)
-                ActionMenuIds.SONG_INFO_PLAY_COUNT ->
-                    SongInfoRow(
-                        stringResource(R.string.song_more_detail_play_count),
-                        (playbackStats?.playCount ?: 0).toString()
-                    )
-                ActionMenuIds.SONG_INFO_LISTENED ->
-                    SongInfoRow(
-                        stringResource(R.string.song_more_detail_listened_duration),
-                        (playbackStats?.listenedMs ?: 0L).formatPlaybackDuration()
-                    )
-                ActionMenuIds.SONG_INFO_LAST_PLAYED ->
-                    SongInfoRow(
-                        stringResource(R.string.song_more_detail_last_played),
-                        playbackStats?.lastPlayedAt?.takeIf { it > 0L }?.formatSongDateTime().orEmpty()
-                    )
-                ActionMenuIds.SONG_INFO_SIZE ->
-                    SongInfoRow(stringResource(R.string.song_more_detail_size), formatFileSize(song.fileSize))
-                ActionMenuIds.SONG_INFO_MODIFIED ->
-                    SongInfoRow(
-                        modifiedLabel,
-                        displayedModifiedMs.formatSongDateTime(),
-                        onClick = {
-                            modifiedTimeDraft = displayedModifiedMs.formatSongDateTime().let { androidx.compose.ui.text.input.TextFieldValue(it, androidx.compose.ui.text.TextRange(0, it.length)) }
-                            editingModifiedTime = true
-                        }
-                    )
-                ActionMenuIds.SONG_INFO_ADDED ->
-                    SongInfoRow(stringResource(R.string.song_more_detail_added_time), song.dateAdded.formatSongDateTime())
-                ActionMenuIds.SONG_INFO_FILE_NAME ->
-                    SongInfoRow(
-                        stringResource(R.string.song_more_detail_file_name),
-                        song.fileName.ifBlank { song.path.substringAfterLast('/') }
-                    )
-                ActionMenuIds.SONG_INFO_PATH ->
-                    SongInfoRow(pathLabel, song.path, onClick = { jumpTo(songInfoJumpRoute(SongInfoJump.Path, song)) })
-                ActionMenuIds.SONG_INFO_DIRECTORY ->
-                    SongInfoRow(directoryLabel, directoryValue, onClick = { jumpTo(songInfoJumpRoute(SongInfoJump.Directory, song)) })
-                }
-            }
-        }
-        if (mediaInfoAtEnd && !mediaInfoAtStart) {
-            EllaMiuixActionMenuGroup {
-                SongMenuItem(stringResource(R.string.song_more_open_media_info), onOpenMediaInfo)
-            }
-        }
-    }
-    val modifiedFocusRequester = remember { FocusRequester() }
-    val modifiedKeyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(editingModifiedTime) {
-        if (editingModifiedTime) {
-            delay(180L)
-            runCatching { modifiedFocusRequester.requestFocus() }
-            modifiedKeyboard?.show()
-        }
-    }
-    EllaMiuixDialog(
-        show = editingModifiedTime,
-        title = modifiedLabel,
-        onDismissRequest = { editingModifiedTime = false }
-    ) {
-        TextField(
-            value = modifiedTimeDraft,
-            onValueChange = { modifiedTimeDraft = it },
-            label = "yyyy-MM-dd HH:mm:ss",
-            singleLine = true,
+
+        // Source banner
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(modifiedFocusRequester),
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                .clip(RoundedCornerShape(12.dp))
+                .background(sourceBg)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(
+                imageVector = sourceIcon,
+                contentDescription = null,
+                tint = linkColor,
+                modifier = Modifier.size(15.dp)
             )
-        )
-        Spacer(modifier = Modifier.padding(top = 12.dp))
-        EllaMiuixDialogActions(
-            cancelText = stringResource(R.string.common_cancel),
-            confirmText = stringResource(R.string.common_save),
-            onCancel = { editingModifiedTime = false },
-            onConfirm = {
-                val parsed = parseSongDateTime(modifiedTimeDraft.text)
-                if (parsed == null) {
-                    context.toast(R.string.song_more_modified_time_invalid)
-                    return@EllaMiuixDialogActions
-                }
-                scope.launch {
-                    val ok = onUpdateModifiedTime?.invoke(parsed) ?: java.io.File(song.path).setLastModified(parsed)
-                    if (ok) {
-                        displayedModifiedMs = parsed
-                        editingModifiedTime = false
-                    } else {
-                        context.toast(R.string.song_more_modified_time_failed)
-                    }
-                }
+            Text(
+                text = sourceSummary,
+                color = ink.copy(alpha = 0.82f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        // Streamlined metadata card (6-7 core fields)
+        val artistLabel = stringResource(R.string.player_detail_artist)
+        val rows = buildList<Triple<String, String, (() -> Unit)?>> {
+            add(Triple(stringResource(R.string.player_detail_song), titleValue, null))
+            add(
+                Triple(
+                    artistLabel,
+                    artistDisplay,
+                    if (song.hasStructuredArtist()) ({ jumpField(SongInfoJump.Artist, artistLabel, rawArtist) }) else null
+                )
+            )
+            if (song.hasStructuredAlbum() && albumDisplay.isNotBlank() && song.albumIdentityId() > 0L) {
+                add(
+                    Triple(
+                        stringResource(R.string.player_detail_album),
+                        albumDisplay
+                    ) { jumpTo(songInfoJumpRoute(SongInfoJump.Album, song)) }
+                )
+            } else {
+                add(Triple(stringResource(R.string.song_more_detail_directory), folderDisplay, null))
             }
+            if (yearValue.isNotBlank()) {
+                add(Triple(stringResource(R.string.song_more_detail_year), yearValue, null))
+            }
+            if (genreValue.isNotBlank()) {
+                add(Triple(stringResource(R.string.song_more_detail_genre), genreValue, null))
+            }
+            add(Triple(stringResource(R.string.song_info_play_history_label), playStatValue, null))
+            if (fileNameValue.isNotBlank()) {
+                add(Triple(stringResource(R.string.song_more_detail_file_name), fileNameValue, null))
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(cardBg)
+                .border(0.6.dp, cardBorder, RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 2.dp)
+        ) {
+            rows.forEachIndexed { idx, (label, value, click) ->
+                if (idx > 0) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(0.6.dp)
+                            .background(dividerColor)
+                    )
+                }
+                StreamlinedInfoRow(
+                    label = label,
+                    value = value,
+                    ink = if (click != null) linkColor else ink,
+                    muted = muted,
+                    showChevron = click != null,
+                    onClick = click
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun InfoSpecStatCard(
+    label: String,
+    value: String,
+    bg: Color,
+    border: Color,
+    ink: Color,
+    muted: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .border(0.6.dp, border, RoundedCornerShape(14.dp))
+            .padding(horizontal = 11.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = label,
+            color = muted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+        Text(
+            text = value,
+            color = ink,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 3.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun StreamlinedInfoRow(
+    label: String,
+    value: String,
+    ink: Color,
+    muted: Color,
+    showChevron: Boolean,
+    onClick: (() -> Unit)?
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = { onClick?.invoke() },
+                onLongClick = { copySongInfoValue(context, label, value) }
+            )
+            .padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = label,
+            color = muted,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = value,
+                color = ink,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (showChevron) {
+                Icon(
+                    imageVector = EllaIcons.ChevronForward,
+                    contentDescription = null,
+                    tint = ink.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .padding(start = 2.dp)
+                        .size(14.dp)
+                )
+            }
+        }
     }
 }
 
@@ -396,138 +434,8 @@ private data class SongInfoNamePicker(
     val jump: SongInfoJump
 )
 
-@Composable
-private fun NeteaseKeyEditField(
-    label: String,
-    value: String,
-    original: String,
-    singleLine: Boolean = true,
-    onValueChange: (String) -> Unit
-) {
-    var undoValue by remember(original) { mutableStateOf<String?>(null) }
-    var redoValue by remember(original) { mutableStateOf<String?>(null) }
-    fun change(next: String) {
-        if (next == value) return
-        undoValue = value
-        redoValue = null
-        onValueChange(next)
-    }
-    val showRedo = redoValue != null
-    val showUndo = !showRedo && undoValue != null
-    Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f), style = MiuixTheme.textStyles.subtitle, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-            if (showUndo) TextButton(stringResource(R.string.metadata_field_undo), onClick = {
-                val restored = undoValue ?: return@TextButton
-                redoValue = value
-                undoValue = null
-                onValueChange(restored)
-            }) else if (showRedo) TextButton(stringResource(R.string.metadata_field_redo), onClick = {
-                val restored = redoValue ?: return@TextButton
-                undoValue = value
-                redoValue = null
-                onValueChange(restored)
-            })
-        }
-        Box(Modifier.fillMaxWidth()) {
-            TextField(
-                value,
-                ::change,
-                label = "",
-                singleLine = singleLine,
-                minLines = if (singleLine) 1 else 3,
-                modifier = Modifier.fillMaxWidth()
-            )
-            if (value.isNotEmpty()) {
-                IconButton(
-                    onClick = { change("") },
-                    modifier = Modifier.align(if (singleLine) Alignment.CenterEnd else Alignment.TopEnd).padding(end = 2.dp, top = if (singleLine) 0.dp else 4.dp)
-                ) {
-                    Icon(EllaIcons.Close, stringResource(R.string.common_clear), tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(16.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SongInfoRow(label: String, value: String, onClick: (() -> Unit)? = null) {
-    if (value.isBlank()) return
-    val context = LocalContext.current
-    BasicComponent(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = { onClick?.invoke() },
-                onLongClick = { copySongInfoValue(context, label, value) }
-            ),
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.body2,
-            fontWeight = FontWeight.Bold,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-        )
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.body1,
-            color = MiuixTheme.colorScheme.onSurface
-        )
-    }
-}
-
-@Composable
-private fun SongInfoActionRow(label: String, value: String, onClick: () -> Unit) {
-    val context = LocalContext.current
-    BasicComponent(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = { copySongInfoValue(context, label, value) }
-            ),
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.body2,
-            fontWeight = FontWeight.Bold,
-            color = MiuixTheme.colorScheme.primary
-        )
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.body1,
-            color = MiuixTheme.colorScheme.onSurface
-        )
-    }
-}
-
 internal fun copySongInfoValue(context: Context, label: String, value: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(label, value))
     context.toast(context.getString(R.string.song_more_copied, label))
-}
-
-private fun openUrl(context: Context, url: String) {
-    if (url.isBlank()) return
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-}
-
-private fun formatFileSize(bytes: Long): String {
-    if (bytes <= 0L) return ""
-    val kb = bytes / 1024.0
-    val mb = kb / 1024.0
-    val gb = mb / 1024.0
-    return when {
-        gb >= 1 -> String.format(Locale.ROOT, "%.2f GB", gb)
-        mb >= 1 -> String.format(Locale.ROOT, "%.2f MB", mb)
-        else -> String.format(Locale.ROOT, "%.0f KB", kb)
-    }
-}
-
-private fun Long.formatSongDateTime(): String {
-    if (this <= 0L) return ""
-    val millis = if (this < 10_000_000_000L) this * 1000L else this
-    return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(millis))
 }

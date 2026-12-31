@@ -64,11 +64,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ella.music.LocalMainPageActive
 import com.ella.music.R
 import com.ella.music.data.BottomBarStyle
+import com.ella.music.data.LibraryNormalizer
 import com.ella.music.data.MusicCatalog
 import com.ella.music.data.MusicScope
 import com.ella.music.data.NameSplitConfigStore
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.audioQualitySummary
+import com.ella.music.data.hasStructuredAlbum
 import com.ella.music.data.model.Song
 import com.ella.music.data.model.albumIdentityId
 import com.ella.music.ui.components.AudioQualityListBadge
@@ -465,7 +467,7 @@ internal fun LibrarySearchScreen(
                             "${stringResource(activeScope.label)} · $title · ${stringResource(R.string.browse_tracks, activeBucket.songs.size)}"
                         }
                         else -> {
-                            val albumCount = scopedSongs.distinctBy { it.albumIdentityId() }.size
+                            val albumCount = scopedSongs.filter(Song::hasStructuredAlbum).distinctBy { it.albumIdentityId() }.size
                             "${stringResource(activeScope.label)} · ${stringResource(R.string.sr_song_count, scopedSongs.size)} · ${stringResource(R.string.browse_album_count, albumCount)}"
                         }
                     }
@@ -1720,8 +1722,14 @@ private fun SearchSongRow(
             runCatching { audioQualitySummary(mainViewModel.getAudioQualityInfo(song)).listTag }.getOrNull()
         }
     }
-    val subLine = remember(song.artist, song.album) {
-        listOf(song.artist.replace(" • ", " · "), song.album)
+    val unknownArtist = stringResource(R.string.player_unknown_artist)
+    val subLine = remember(song.artist, song.album, catalog, unknownArtist) {
+        val artistPart = LibraryNormalizer.cleanedArtistText(song.artist)
+            .ifBlank { unknownArtist }
+            .replace(" • ", " · ")
+        val placePart = LibraryNormalizer.cleanedAlbumText(song.album)
+            .ifBlank { catalog.folderOf(song) }
+        listOf(artistPart, placePart)
             .filter(String::isNotBlank)
             .joinToString(" · ")
     }
@@ -1741,7 +1749,6 @@ private fun SearchSongRow(
             modifier = Modifier
                 .size(47.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .clickable(onClick = onCoverClick)
         )
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(

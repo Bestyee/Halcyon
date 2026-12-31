@@ -7,9 +7,11 @@ import android.net.NetworkCapabilities
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -29,8 +31,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,8 +74,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.R
+import com.ella.music.data.LibraryNormalizer
+import com.ella.music.data.MusicCatalog
 import com.ella.music.data.PlaybackHistoryEntry
 import com.ella.music.data.RawWaveformCache
+import com.ella.music.data.hasStructuredAlbum
 import com.ella.music.player.PlaybackService
 import com.ella.music.viewmodel.currentLyricIndexAt
 import com.ella.music.data.SongPlaybackStats
@@ -365,13 +372,23 @@ private fun isCurrentlyOnline(context: Context): Boolean {
 
 @Composable
 internal fun OfflineDownloadsBanner(
-    downloadedCount: Int,
+    offlineCount: Int,
+    downloadedCount: Int = offlineCount,
+    phoneCount: Int = 0,
     isDark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val bg = if (isDark) Color(0x26EBA848) else Color(0xFFF7ECDD)
     val ink = if (isDark) Color(0xFFF2BE70) else Color(0xFF8C5519)
+    val bannerText = when {
+        phoneCount > 0 && downloadedCount > 0 ->
+            stringResource(R.string.home_offline_banner_mixed, offlineCount, downloadedCount, phoneCount)
+        phoneCount > 0 ->
+            stringResource(R.string.home_offline_banner_phone, phoneCount)
+        else ->
+            stringResource(R.string.home_offline_banner, downloadedCount)
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -394,7 +411,7 @@ internal fun OfflineDownloadsBanner(
                 modifier = Modifier.size(16.dp)
             )
             Text(
-                text = stringResource(R.string.home_offline_banner, downloadedCount),
+                text = bannerText,
                 color = ink,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -894,11 +911,13 @@ internal fun HomeSongsTabbedSection(
     recentItems: List<EditorialRecentSongItem>,
     fallbackRecentSongs: List<Song>,
     frequentItems: List<EditorialFrequentSongItem>,
+    catalog: MusicCatalog = MusicCatalog(emptyList()),
     currentSongId: Long?,
     downloadedRevision: Long,
     mainViewModel: MainViewModel,
     isDark: Boolean,
     onSongClick: (Song) -> Unit,
+    onSongMore: (Song, Boolean) -> Unit = { _, _ -> },
     onSeeAllClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -985,6 +1004,7 @@ internal fun HomeSongsTabbedSection(
                     recentItems.forEachIndexed { index, item ->
                         EditorialHomeTrackRow(
                             song = item.song,
+                            catalog = catalog,
                             isCurrent = item.song.id == currentSongId,
                             trailingText = formatHomeRelativeTime(item.playedAtMs, nowMs, relativeLabels),
                             showFavoriteHeart = false,
@@ -996,13 +1016,15 @@ internal fun HomeSongsTabbedSection(
                             faintColor = faintColor,
                             showDivider = index < recentItems.lastIndex,
                             dividerColor = dividerColor,
-                            onClick = { onSongClick(item.song) }
+                            onClick = { onSongClick(item.song) },
+                            onMore = { onSongMore(item.song, true) }
                         )
                     }
                 } else if (fallbackRecentSongs.isNotEmpty()) {
                     fallbackRecentSongs.forEachIndexed { index, song ->
                         EditorialHomeTrackRow(
                             song = song,
+                            catalog = catalog,
                             isCurrent = song.id == currentSongId,
                             trailingText = formatHomeDuration(song.duration),
                             showFavoriteHeart = false,
@@ -1014,7 +1036,8 @@ internal fun HomeSongsTabbedSection(
                             faintColor = faintColor,
                             showDivider = index < fallbackRecentSongs.lastIndex,
                             dividerColor = dividerColor,
-                            onClick = { onSongClick(song) }
+                            onClick = { onSongClick(song) },
+                            onMore = { onSongMore(song, false) }
                         )
                     }
                 } else {
@@ -1037,6 +1060,7 @@ internal fun HomeSongsTabbedSection(
                         }
                         EditorialHomeTrackRow(
                             song = item.song,
+                            catalog = catalog,
                             isCurrent = item.song.id == currentSongId,
                             trailingText = trailing,
                             showFavoriteHeart = item.isFavorite,
@@ -1048,7 +1072,8 @@ internal fun HomeSongsTabbedSection(
                             faintColor = faintColor,
                             showDivider = index < frequentItems.lastIndex,
                             dividerColor = dividerColor,
-                            onClick = { onSongClick(item.song) }
+                            onClick = { onSongClick(item.song) },
+                            onMore = { onSongMore(item.song, false) }
                         )
                     }
                 } else {
@@ -1097,9 +1122,11 @@ private fun InlineSectionTab(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EditorialHomeTrackRow(
     song: Song,
+    catalog: MusicCatalog,
     isCurrent: Boolean,
     trailingText: String,
     showFavoriteHeart: Boolean,
@@ -1111,8 +1138,11 @@ private fun EditorialHomeTrackRow(
     faintColor: Color,
     showDivider: Boolean,
     dividerColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onMore: () -> Unit
 ) {
+    val isLocalPhone = catalog.local(song)
+    val folderLabel = catalog.folderOf(song)
     val coverState = rememberSongArtworkState(
         song = song,
         albumArtUri = mainViewModel.getAlbumArtUri(song.albumId),
@@ -1139,8 +1169,8 @@ private fun EditorialHomeTrackRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onClick)
-                .padding(vertical = 8.dp, horizontal = 2.dp),
+                .combinedClickable(onClick = onClick, onLongClick = onMore)
+                .padding(start = 2.dp, top = 8.dp, bottom = 8.dp, end = 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SafeCoverImage(
@@ -1165,12 +1195,29 @@ private fun EditorialHomeTrackRow(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 2.dp)
                 ) {
+                    if (isLocalPhone) {
+                        Icon(
+                            imageVector = Icons.Default.Smartphone,
+                            contentDescription = stringResource(R.string.browse_phone),
+                            tint = Color(0xFF597BD1),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
                     if (!qualityTag.isNullOrBlank()) {
                         AudioQualityListBadge(qualityTag)
                         Spacer(Modifier.width(5.dp))
                     }
+                    val artistLabel = LibraryNormalizer.cleanedArtistText(song.artist)
+                        .ifBlank { stringResource(R.string.player_unknown_artist) }
+                        .replace(" • ", " · ")
+                    val secondaryText = if (!song.hasStructuredAlbum() && folderLabel.isNotBlank()) {
+                        "$artistLabel · $folderLabel"
+                    } else {
+                        artistLabel
+                    }
                     Text(
-                        text = song.artist.ifBlank { stringResource(R.string.player_unknown_artist) },
+                        text = secondaryText,
                         color = mutedColor,
                         fontSize = 12.sp,
                         maxLines = 1,
@@ -1189,7 +1236,7 @@ private fun EditorialHomeTrackRow(
                 }
             }
             if (showFavoriteHeart || trailingText.isNotBlank()) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1212,6 +1259,7 @@ private fun EditorialHomeTrackRow(
                     }
                 }
             }
+            RoundAction(Icons.Default.MoreVert, R.string.browse_details, tint = faintColor, size = 32, action = onMore)
         }
         if (showDivider) {
             Box(

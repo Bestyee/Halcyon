@@ -67,8 +67,6 @@ internal fun RecordDetail(
     val showPlayer by vm.settingsManager.openPlayerOnPlay.collectAsState(initial = false)
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
-    val selection = rememberLibrarySelectionState<Long>()
-    val requestDeleteSongs = rememberSongDeleteRequester(vm)
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var directOnly by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -78,15 +76,12 @@ internal fun RecordDetail(
     var releaseField by rememberSaveable { mutableIntStateOf(0) }
     var releaseDesc by rememberSaveable { mutableStateOf(true) }
     var more by remember { mutableStateOf(false) }
+    var showInfoSheet by remember { mutableStateOf(false) }
     var coverPreviewVisible by remember { mutableStateOf(false) }
     var actionSong by remember { mutableStateOf<Song?>(null) }
     var playlistPickerSongs by remember { mutableStateOf<List<Song>?>(null) }
-    var batchEditSongs by remember { mutableStateOf<List<Song>?>(null) }
     var createPlaylistSongs by remember { mutableStateOf<List<Song>?>(null) }
-    var pendingDeleteSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var albumArtistChoices by remember { mutableStateOf<List<String>>(emptyList()) }
-    val pins = remember { context.getSharedPreferences("library_pins", 0) }
-    var pinned by remember(key) { mutableStateOf(pins.getBoolean(key, false)) }
     val onNavigateToAlbum: (Long) -> Unit = { openAlbum(it, range) }
     val onNavigateToArtist: (String) -> Unit = { openArtist(it, range) }
     fun artistLink(credit: String) {
@@ -119,9 +114,9 @@ internal fun RecordDetail(
     }
     val albumPreviewModel = art?.first
     val paper = browsePaper
-    val info = tab == if (artist) 3 else 1
-    val overview = artist && tab == 0
-    val albumTab = artist && tab == 2
+    val effectiveTab = if (artist) tab.coerceIn(0, 2) else 0
+    val overview = artist && effectiveTab == 0
+    val albumTab = artist && effectiveTab == 2
     val field = if (albumTab) releaseField else trackField
     val desc = if (albumTab) releaseDesc else trackDesc
     val fields = if (albumTab) listOf(R.string.browse_sort_year, R.string.playlist_sort_song_count,
@@ -141,12 +136,12 @@ internal fun RecordDetail(
     }
     val counts = remember(stats) { stats.associate { it.songId to it.playCount } }
     val frequent = remember(counts, entries) { entries.count { (counts[it.id] ?: 0) > 0 } >= 3 }
-    val tracks = remember(entries, trackField, trackDesc, query, directOnly, tab, counts) {
-        val base = if (artist && tab == 1 && directOnly) direct else entries
+    val tracks = remember(entries, trackField, trackDesc, query, directOnly, effectiveTab, counts) {
+        val base = if (artist && effectiveTab == 1 && directOnly) direct else entries
         val result = base.filter { query.isBlank() || it.title.contains(query, true) ||
             it.artist.contains(query, true) || it.album.contains(query, true) || it.fileName.contains(query, true) }
         if (overview) result.sortedWith(compareByDescending<Song> { counts[it.id] ?: 0 }.thenByDescending { it.year })
-        else if (artist && tab != 1) result
+        else if (artist && effectiveTab != 1) result
         else when (trackField) {
             0 -> if (artist) result.sortedBy { it.title.musicSortKey() } else result
             1 -> if (artist) result.sortedForAlbumDetail(AlbumDetailSongSortMode.Track).sortedBy { it.album.musicSortKey() }
@@ -167,24 +162,19 @@ internal fun RecordDetail(
         entries.flatMap { it.credits() }.distinct().filter { it != (artistName ?: credit) && it.isNotBlank() }
     }
     val offlineCount = entries.count { catalog.local(it) || it.id in catalog.downloaded }
-    val ids = remember(tracks, overview) { (if (overview) tracks.take(4) else tracks).map { it.id } }
-    val index = remember(ids) { ids.withIndex().associate { it.value to it.index } }
-    val selected = tracks.filter { it.id in selection.selectedIds }
     fun changeTab(next: Int) {
-        selection.finishSelectionMode()
-        tab = next
+        tab = if (artist) next.coerceIn(0, 2) else 0
         query = ""
         searching = false
         if (list.firstVisibleItemIndex > 0) scope.launch { list.scrollToItem(1) }
     }
     fun back() {
         when {
-            selection.selectionMode -> selection.finishSelectionMode()
             searching -> { searching = false; query = "" }
             else -> onBack()
         }
     }
-    BackHandler(selection.selectionMode || searching) { back() }
+    BackHandler(searching) { back() }
     fun play(queue: List<Song>, start: Int = 0, shuffle: Boolean = false) {
         if (queue.isEmpty()) return
         if (shuffle) playerViewModel.setShuffledPlaylist(queue, resumeCategoryKey = key)
@@ -217,7 +207,7 @@ internal fun RecordDetail(
             Box(Modifier.fillMaxWidth().height(heroHeight).graphicsLayer {
                 translationY = if (list.firstVisibleItemIndex > 0) -size.height else -list.firstVisibleItemScrollOffset.toFloat()
             }.background(Color(0xFF222735))) {
-                SafeCoverImage(albumPreviewModel, title, Modifier.fillMaxSize())
+                SafeCoverImage(albumPreviewModel, title, Modifier.fillMaxSize(), showDefaultPlaceholder = false)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
                     Color.Black.copy(.54f), Color.Black.copy(.10f), Color.Black.copy(.56f), Color.Black.copy(.84f)))))
             }
@@ -227,8 +217,7 @@ internal fun RecordDetail(
             }.background(Brush.verticalGradient(listOf((art?.second ?: browseRed).copy(.22f), paper))))
         }
         LazyColumn(state = list, contentPadding = PaddingValues(bottom = 130.dp),
-            modifier = Modifier.fillMaxSize().padding(top = top).dragSelectList(list, selection, ids,
-                remember(ids) { ids.associate { "track:$it" to listOf(it) } })) {
+            modifier = Modifier.fillMaxSize().padding(top = top)) {
             item("hero") {
                 Column(Modifier.fillMaxWidth().then(if (artist) Modifier.height(213.dp) else Modifier)
                     .padding(horizontal = 19.dp), verticalArrangement = Arrangement.Bottom) {
@@ -260,11 +249,7 @@ internal fun RecordDetail(
             }
             stickyHeader("tabs") {
                 Column(Modifier.background(paper)) {
-                    if (selection.selectionMode) {
-                        SongSelectionActionRow(selected.size, ids.size, selection.isRangeSelectionAvailable(index),
-                            selected.size == ids.size, { selection.applyRangeSelection(ids, index) },
-                            { selection.toggleSelectAll(ids) }, { selection.invertSelection(ids) }, Modifier.padding(12.dp))
-                    } else if (searching) {
+                    if (searching) {
                         BrowseSearchBar(
                             query = query,
                             onQueryChange = { query = it },
@@ -272,13 +257,33 @@ internal fun RecordDetail(
                             onClose = { query = ""; searching = false },
                             autoFocus = true
                         )
-                    } else BrowseTabs(if (artist) listOf(R.string.browse_overview, R.string.browse_songs,
-                        R.string.browse_albums, R.string.browse_profile) else listOf(R.string.browse_songs, R.string.browse_info),
-                        tab, ::changeTab) {
-                        if (!info && !overview) DetailSort(fields, field, desc, artist) { f, d ->
-                            if (albumTab) { releaseField = f; releaseDesc = d }
-                            else { trackField = f; trackDesc = d }
-                            if (list.firstVisibleItemIndex > 0) scope.launch { list.scrollToItem(1) }
+                    } else if (artist) {
+                        BrowseTabs(
+                            listOf(R.string.browse_overview, R.string.browse_songs, R.string.browse_albums),
+                            effectiveTab,
+                            ::changeTab
+                        ) {
+                            if (!overview) DetailSort(fields, field, desc, true) { f, d ->
+                                if (albumTab) { releaseField = f; releaseDesc = d }
+                                else { trackField = f; trackDesc = d }
+                                if (list.firstVisibleItemIndex > 0) scope.launch { list.scrollToItem(1) }
+                            }
+                        }
+                    } else {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp)
+                                .height(48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Label(stringResource(R.string.browse_tracklist_heading), 16.5f, browseInk, true)
+                            Spacer(Modifier.width(7.dp))
+                            Label(stringResource(R.string.browse_tracks, entries.size), 12f, modifier = Modifier.weight(1f))
+                            DetailSort(fields, field, desc, false) { f, d ->
+                                trackField = f; trackDesc = d
+                                if (list.firstVisibleItemIndex > 0) scope.launch { list.scrollToItem(1) }
+                            }
                         }
                     }
                 }
@@ -290,9 +295,7 @@ internal fun RecordDetail(
                 Section(stringResource(range.label), stringResource(R.string.browse_all_versions)) { range = MusicScope.All }
             }
             if (entries.isEmpty()) item { Label(stringResource(R.string.browse_empty), modifier = Modifier.padding(18.dp)) }
-            else if (info) {
-                item { Facts(entries, title, credit, artist, issued.size, appeared.size, direct.size, offlineCount, vm) { artistLink(credit) } }
-            } else if (albumTab) {
+            else if (albumTab) {
                 if (issued.isNotEmpty()) {
                     item { Section(stringResource(R.string.browse_released) + "  " + issued.size) }
                     releaseGrid(issued, vm, 2, onNavigateToAlbum) { play(it) }
@@ -308,7 +311,7 @@ internal fun RecordDetail(
                     item { Section(stringResource(if (frequent) R.string.browse_frequent else R.string.browse_songs),
                         stringResource(R.string.browse_all_songs, entries.size)) { changeTab(1) } }
                 }
-                if (artist && !overview && direct.isNotEmpty() && direct.size < entries.size && !selection.selectionMode) item {
+                if (artist && !overview && direct.isNotEmpty() && direct.size < entries.size) item {
                     Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf(R.string.browse_works, R.string.browse_credits).forEachIndexed { i, label ->
                             val active = directOnly == (i == 1)
@@ -325,15 +328,11 @@ internal fun RecordDetail(
                         Section(stringResource(R.string.browse_disc, song.safeDiscNumber()),
                             lengthLabel(visible.filter { it.safeDiscNumber() == song.safeDiscNumber() }))
                     }
-                    val selectedMode = selection.selectionMode
                     BrowseTrack(song, vm, catalog, current?.id == song.id,
                         number = if (artist) null else (song.trackNumber.takeIf { it > 0 } ?: (entries.indexOf(song) + 1)).toString().padStart(2, '0'),
                         title = if (trackField == 2 && !overview) song.fileName else song.title,
-                        checked = if (selectedMode) song.id in selection.selectedIds else null,
-                        onCover = if (artist && !selectedMode) ({ onNavigateToAlbum(song.albumIdentityId()) }) else null,
-                        onCredit = if (artist || selectedMode) null else ({ artistLink(song.artist) }),
-                        onPlay = { if (selectedMode) selection.toggleSelection(song.id) else play(tracks, i) },
-                        onLong = { selection.selectionMode = true; selection.toggleSelection(song.id) },
+                        onPlay = { play(tracks, i) },
+                        onLong = { actionSong = song },
                         onMore = { actionSong = song })
                 }
                 if (!artist && others.isNotEmpty() && !searching) {
@@ -341,8 +340,8 @@ internal fun RecordDetail(
                     item { Shelf(others, vm, onNavigateToAlbum) { play(it) } }
                 }
             }
-            if ((info || !artist) && participants.isNotEmpty() && !searching) {
-                item { Section(stringResource(if (artist) R.string.browse_related else R.string.browse_participants)) }
+            if (!artist && participants.isNotEmpty() && !searching) {
+                item { Section(stringResource(R.string.browse_participants)) }
                 items(participants) { name ->
                     Row(Modifier.fillMaxWidth().clickable { onNavigateToArtist(name) }.padding(horizontal = 18.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -353,36 +352,63 @@ internal fun RecordDetail(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().background(if (solid || selection.selectionMode) paper else Color.Transparent)
+        Row(Modifier.fillMaxWidth().background(if (solid) paper else Color.Transparent)
             .statusBarsPadding().height(48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundAction(if (selection.selectionMode || searching) EllaIcons.Close else EllaIcons.ChevronBackward,
-                R.string.browse_back, if (selection.selectionMode) browseInk else tint, action = ::back)
-            Label(if (solid && !selection.selectionMode) title else "", 16f, tint, true, Modifier.weight(1f))
-            if (selection.selectionMode) {
-                SelectionActionButtons(onDownload = { download(selected) },
-                    onBatchEdit = { withSelectedSongs(context, selected) { batchEditSongs = it } },
-                    onAddToPlaylist = { withSelectedSongs(context, selected) { playlistPickerSongs = it } },
-                    onDelete = { withSelectedSongs(context, selected) { pendingDeleteSongs = it } })
-            } else {
-                RoundAction(EllaIcons.Search, R.string.common_search, tint) {
-                    if (searching) back() else { changeTab(if (artist) 1 else 0); searching = true }
+            RoundAction(if (searching) EllaIcons.Close else EllaIcons.ChevronBackward,
+                R.string.browse_back, tint, action = ::back)
+            Label(if (solid) title else "", 16f, tint, true, Modifier.weight(1f))
+            RoundAction(EllaIcons.Search, R.string.common_search, tint) {
+                if (searching) back() else { changeTab(if (artist) 1 else 0); searching = true }
+            }
+            Box {
+                RoundAction(Icons.Default.MoreHoriz, R.string.browse_details, tint) { more = true }
+                if (more) BrowsePopup({ more = false }) {
+                    MenuLine(stringResource(R.string.player_add_to_playlist), EllaIcons.Playlist) {
+                        more = false; if (tracks.isNotEmpty()) playlistPickerSongs = tracks
+                    }
+                    MenuLine(stringResource(R.string.browse_queue), EllaIcons.Add) {
+                        more = false; playerViewModel.addToPlaylist(tracks)
+                    }
+                    MenuLine(stringResource(if (artist) R.string.browse_profile else R.string.browse_info), EllaIcons.Info) {
+                        more = false; showInfoSheet = true
+                    }
                 }
-                RoundAction(if (pinned) EllaIcons.FavoriteFill else EllaIcons.FavoriteOutline, R.string.browse_pin,
-                    if (pinned) browseRed else tint) {
-                    pinned = !pinned
-                    pins.edit().putBoolean(key, pinned).apply()
-                }
-                Box {
-                    RoundAction(Icons.Default.MoreHoriz, R.string.browse_details, tint) { more = true }
-                    if (more) BrowsePopup({ more = false }) {
-                        MenuLine(stringResource(R.string.player_add_to_playlist), EllaIcons.Playlist) {
-                            more = false; if (tracks.isNotEmpty()) playlistPickerSongs = tracks
-                        }
-                        MenuLine(stringResource(R.string.browse_queue), EllaIcons.Add) {
-                            more = false; playerViewModel.addToPlaylist(tracks)
-                        }
-                        MenuLine(stringResource(if (artist) R.string.browse_profile else R.string.browse_info), EllaIcons.Info) {
-                            more = false; changeTab(if (artist) 3 else 1)
+            }
+        }
+
+        if (showInfoSheet) {
+            EllaMiuixBottomSheet(
+                show = true,
+                title = stringResource(if (artist) R.string.browse_profile else R.string.browse_info),
+                onDismissRequest = { showInfoSheet = false }
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 18.dp)
+                ) {
+                    Facts(entries, title, credit, artist, issued.size, appeared.size, direct.size, offlineCount, vm) {
+                        showInfoSheet = false
+                        artistLink(credit)
+                    }
+                    if (artist && participants.isNotEmpty()) {
+                        Section(stringResource(R.string.browse_related))
+                        participants.forEach { name ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showInfoSheet = false
+                                        onNavigateToArtist(name)
+                                    }
+                                    .padding(horizontal = 18.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                BrowseCover(entries.first { name in it.credits() }, vm, Modifier.size(38.dp).clip(CircleShape), true)
+                                Label(name, 14f, browseInk, true, Modifier.weight(1f).padding(horizontal = 12.dp))
+                                Icon(EllaIcons.ChevronForward, null, Modifier.size(16.dp), tint = browseMuted)
+                            }
                         }
                     }
                 }
@@ -417,7 +443,6 @@ internal fun RecordDetail(
             }
         }
 
-        com.ella.music.ui.category.SongBatchEditSheetHost(batchEditSongs, mainViewModel) { batchEditSongs = null }
         playlistPickerSongs?.let { songsToAdd ->
             EllaMiuixBottomSheet(
                 show = true,
@@ -442,7 +467,6 @@ internal fun RecordDetail(
                             mainViewModel.addSongsToPlaylist(playlist.id, songsToAdd, appendToEnd)
                         }
                         playlistPickerSongs = null
-                        selection.finishSelectionMode()
                     }
                 )
             }
@@ -455,24 +479,10 @@ internal fun RecordDetail(
                     mainViewModel.createPlaylistOrShowDuplicateToast(context, playlistName) { playlist ->
                         mainViewModel.addSongsToPlaylist(playlist.id, songsToAdd)
                         createPlaylistSongs = null
-                        selection.finishSelectionMode()
                     }
                 }
             )
         }
-        ConfirmDangerDialog(
-            show = pendingDeleteSongs.isNotEmpty(),
-            title = stringResource(R.string.song_more_delete_song_title),
-            message = stringResource(R.string.library_delete_selected_message, pendingDeleteSongs.size),
-            confirmText = stringResource(R.string.song_more_delete_permanently),
-            onDismiss = { pendingDeleteSongs = emptyList() },
-            onConfirm = {
-                val songsToDelete = pendingDeleteSongs
-                pendingDeleteSongs = emptyList()
-                requestDeleteSongs(songsToDelete)
-                selection.finishSelectionMode()
-            }
-        )
         if (coverPreviewVisible && albumPreviewModel != null) {
             CoverPreviewDialog(model = albumPreviewModel,
                 imageKind = if (artist) ExportImageKind.Artist else ExportImageKind.Album,
