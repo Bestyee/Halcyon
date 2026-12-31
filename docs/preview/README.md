@@ -1,6 +1,6 @@
 # Halcyon 交互预览
 
-[Halcyon.html](./Halcyon.html) 是首页、音乐库、专辑、艺人和歌单的单页预览源码。可以直接用浏览器打开，也可以在仓库根目录运行以下命令。
+[Halcyon.html](./Halcyon.html) 是首页、音乐库、专辑、艺人、歌单和搜索的单页预览源码。可以直接用浏览器打开，也可以在仓库根目录运行以下命令。
 
 ```sh
 node docs/preview/serve.cjs
