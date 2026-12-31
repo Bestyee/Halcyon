@@ -100,20 +100,15 @@ class EditorialSettingsHelpersTest {
     }
 
     @Test
-    fun playerStyleCatalogCoversAllNineRealStyles() {
+    fun playerStyleCatalogCoversAllFourRealStyles() {
         val expectedIds = setOf(
+            SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL,
+            SettingsManager.PLAYER_PAGE_STYLE_HALF_DISC,
             SettingsManager.PLAYER_PAGE_STYLE_HALCYON,
-            SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC,
-            SettingsManager.PLAYER_PAGE_STYLE_IMMERSIVE_LYRICS,
-            SettingsManager.PLAYER_PAGE_STYLE_VINYL_TURNTABLE,
-            SettingsManager.PLAYER_PAGE_STYLE_FAN_CARDS,
-            SettingsManager.PLAYER_PAGE_STYLE_CINEMASCOPE,
-            SettingsManager.PLAYER_PAGE_STYLE_SIGNAL,
-            SettingsManager.PLAYER_PAGE_STYLE_EDITORIAL,
-            SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL
+            SettingsManager.PLAYER_PAGE_STYLE_SIGNAL
         )
         val actualIds = editorialPlayerStyleOptions.map { it.styleId }
-        assertEquals(9, actualIds.size)
+        assertEquals(4, actualIds.size)
         assertEquals(expectedIds, actualIds.toSet())
         expectedIds.forEach { styleId ->
             assertTrue(playerStyleLabelRes(styleId) != 0)

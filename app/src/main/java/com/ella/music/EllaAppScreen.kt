@@ -83,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -117,6 +118,8 @@ import com.ella.music.ui.navigation.EXTRA_SHORTCUT_ACTION
 import com.ella.music.ui.navigation.SHORTCUT_ACTION_PLAY
 import com.ella.music.ui.navigation.SHORTCUT_ACTION_SHUFFLE_ALL
 import com.ella.music.ui.player.PlayerScreen
+import com.ella.music.ui.player.withPlayerFauxWordTiming
+import com.ella.music.data.model.primaryEndMs
 import com.ella.music.ui.player.AppNowPlayingFlowBackground
 import com.ella.music.ui.player.rememberAppNowPlayingArtwork
 import com.ella.music.ui.search.LocalLibrarySearchDockState
@@ -489,7 +492,9 @@ fun EllaApp(
                         playerViewModel.playRestoredQueue()
                     }
                     else -> {
-                        val songs = mainViewModel.songs.first { it.isNotEmpty() }
+                        val songs = mainViewModel.librarySources.catalog
+                            .map { it.tracks(com.ella.music.data.MusicScope.All) }
+                            .first { it.isNotEmpty() }
                         playerViewModel.setPlaylist(songs, 0)
                     }
                 }
@@ -509,7 +514,9 @@ fun EllaApp(
         if (handoffUri != null) {
             val handoffId = handoffUri.getQueryParameter("id")?.toLongOrNull()
             val handoffPath = handoffUri.getQueryParameter("path")
-            val songs = mainViewModel.songs.first { it.isNotEmpty() }
+            val songs = mainViewModel.librarySources.catalog
+                .map { it.tracks(com.ella.music.data.MusicScope.All) }
+                .first { it.isNotEmpty() }
             val handoffSong = songs.firstOrNull { song ->
                 (handoffId != null && song.id == handoffId) ||
                     (!handoffPath.isNullOrBlank() && song.path == handoffPath)
@@ -552,7 +559,8 @@ fun EllaApp(
     }
 
     @Suppress("DEPRECATION")
-    LaunchedEffect(isPlayerVisible, isDarkTheme) {
+    val wizardVisible = currentRoute == Screen.SettingsWizard.route
+    LaunchedEffect(isPlayerVisible, isDarkTheme, wizardVisible) {
         val window = (view.context as ComponentActivity).window
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
@@ -560,8 +568,8 @@ fun EllaApp(
             window.isNavigationBarContrastEnforced = false
         }
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = if (isPlayerVisible) false else !isDarkTheme
-            isAppearanceLightNavigationBars = if (isPlayerVisible) false else !isDarkTheme
+            isAppearanceLightStatusBars = !isPlayerVisible && (wizardVisible || !isDarkTheme)
+            isAppearanceLightNavigationBars = !isPlayerVisible && (wizardVisible || !isDarkTheme)
         }
     }
 
@@ -591,7 +599,8 @@ fun EllaApp(
 
     val currentSong by playerViewModel.currentSong.collectAsState()
     val isPlaying by playerViewModel.isPlaying.collectAsState()
-    val librarySongs by mainViewModel.songs.collectAsState()
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
+    val librarySongs = remember(catalog) { catalog.tracks(com.ella.music.data.MusicScope.All) }
     val showAlbumArtists by settingsManager.showAlbumArtists.collectAsState(initial = true)
     val parseFeaturedArtists by settingsManager.parseFeaturedArtists.collectAsState(initial = false)
     val artistWordmarkDownload by settingsManager.artistWordmarkDownload.collectAsState(initial = null)
@@ -681,15 +690,16 @@ fun EllaApp(
         }
     }
 
-    val currentLyricLine = lyrics.getOrNull(currentLyricIndex)
+    val timedLyrics = remember(lyrics) { lyrics.withPlayerFauxWordTiming() }
+    val currentLyricLine = timedLyrics.getOrNull(currentLyricIndex)?.takeUnless { it.isOpeningMetadata }
     val allowTabletExpandedMiniLyrics = isTabletDevice && bottomDockMode == BottomDockMode.Expanded
     val miniPlayerLyricsVisible = miniPlayerLyricsEnabled || allowTabletExpandedMiniLyrics
-    val miniPlayerLyricText = if (isPlaying && miniPlayerLyricsVisible) {
+    val miniPlayerLyricText = if (miniPlayerLyricsVisible) {
         currentLyricLine?.text?.takeIf { it.isNotBlank() && !it.isMusicSymbolOnly() }
     } else {
         null
     }
-    val miniPlayerLyricSecondaryText = if (isPlaying && miniPlayerLyricsVisible) {
+    val miniPlayerLyricSecondaryText = if (miniPlayerLyricText != null) {
         com.ella.music.ui.components.miniPlayerBackingText(currentLyricLine)
             ?: when (miniPlayerLyricSecondary) {
             SettingsManager.LYRIC_SECONDARY_TRANSLATION -> currentLyricLine?.translation?.takeIf { it.isNotBlank() }
@@ -701,13 +711,11 @@ fun EllaApp(
     }
 
     val nextLyricLine = lyrics.getOrNull(currentLyricIndex + 1)
-    val miniPlayerLyricTiming = if (isPlaying && miniPlayerLyricsVisible && currentLyricLine != null) {
+    val miniPlayerLyricTiming = if (miniPlayerLyricText != null && currentLyricLine != null) {
         val lineStartMs = currentLyricLine.timeMs
         MiniPlayerLyricTiming(
             lineStartMs = lineStartMs,
-            lineEndMs = currentLyricLine.endMs
-                ?: nextLyricLine?.timeMs
-                ?: (lineStartMs + 5_000L),
+            lineEndMs = currentLyricLine.primaryEndMs(nextLine = nextLyricLine),
             words = currentLyricLine.words,
             agent = currentLyricLine.agent,
             backgroundWords = currentLyricLine.backgroundWords,
@@ -1295,7 +1303,9 @@ fun EllaApp(
                 onConfirm = {
                     pendingShuffleAllConfirmation = false
                     scope.launch {
-                        val songs = mainViewModel.songs.first { it.isNotEmpty() }
+                        val songs = mainViewModel.librarySources.catalog
+                            .map { it.tracks(com.ella.music.data.MusicScope.All) }
+                            .first { it.isNotEmpty() }
                         playerViewModel.setShuffledPlaylist(songs, 0)
                         runCatching {
                             navController.navigate(Screen.Player.route) {

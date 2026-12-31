@@ -133,7 +133,7 @@ class NavidromeLyricsParserTest {
                       "lang": "zho",
                       "synced": true,
                       "line": [
-                        {"start": 500, "value": "第一句"},
+                        {"start": 500, "end": 1600, "value": "第一句"},
                         {"start": 3500, "value": "第二句"}
                       ]
                     }
@@ -148,10 +148,28 @@ class NavidromeLyricsParserTest {
         assertNotNull(lyrics)
         assertEquals(2, lyrics!!.size)
         assertEquals(500L, lyrics[0].timeMs)
+        assertEquals(1600L, lyrics[0].endMs)
         assertEquals("第一句", lyrics[0].text)
         assertFalse(lyrics[0].hasExplicitWordTiming)
         assertEquals(3500L, lyrics[1].timeMs)
         assertEquals("第二句", lyrics[1].text)
+    }
+
+    @Test
+    fun keepsLineEndBesideAnIndependentlyTimedVocal() {
+        val json = JSONObject(
+            """
+            {"subsonic-response":{"lyricsList":{"structuredLyrics":[{
+                "synced":true,
+                "line":[{"start":100,"value":"Hi"},{"start":2000,"end":3500,"value":"Next line"}],
+                "cueLine":[{"index":0,"start":100,"end":800,"value":"Hi",
+                            "cue":[{"start":100,"end":800,"value":"Hi"}]}]
+            }]}}}
+            """.trimIndent()
+        )
+        val lyrics = parseSubsonicStructuredLyrics(json)!!
+        assertEquals(3500L, lyrics[1].endMs)
+        assertFalse(lyrics[1].hasExplicitWordTiming)
     }
 
     @Test

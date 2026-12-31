@@ -105,8 +105,7 @@ fun PlayerScreen(
     val coverSwipeEnabled = playerSettings.coverSwipeEnabled
     val playerTitlePosition = playerSettings.playerTitlePosition
     val playerPageStyle = playerSettings.playerPageStyle
-    val defaultAppleMusicShowLyrics = isLargeScreenDevice &&
-        SettingsManager.normalizePlayerPageStyle(playerPageStyle) == SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC
+    val defaultAppleMusicShowLyrics = false
     val playerLandscapeStyle = playerSettings.playerLandscapeStyle
     val selectedQueueIndex by playerViewModel.currentQueueIndex.collectAsState()
     val playerKeepScreenOn = playerSettings.playerKeepScreenOn
@@ -192,7 +191,8 @@ fun PlayerScreen(
     val sleepTimerCustomMinutes = playerSettings.sleepTimerCustomMinutes
     val sleepTimerStopAfterCurrent = playerSettings.sleepTimerStopAfterCurrent
     val playlists by mainViewModel.playlists.collectAsState()
-    val librarySongs by mainViewModel.songs.collectAsState()
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
+    val librarySongs = remember(catalog) { catalog.tracks(com.ella.music.data.MusicScope.All) }
     val artistCoverFolderUri by settingsManager.artistCoverFolderUri.collectAsState(initial = "")
     val playlist by playerViewModel.playlist.collectAsState()
     val lyrics by playerViewModel.lyrics.collectAsState()
@@ -506,8 +506,8 @@ fun PlayerScreen(
                 userScrollEnabled = !dismissingPlayer &&
                     !(
                         (
-                            playerPageStyle == SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC ||
-                                playerPageStyle == SettingsManager.PLAYER_PAGE_STYLE_IMMERSIVE_LYRICS
+                            playerPageStyle == SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL ||
+                                playerPageStyle == SettingsManager.PLAYER_PAGE_STYLE_HALF_DISC
                             ) &&
                             playerPagerState.currentPage == PLAYER_PAGE_COVER
                         ),
@@ -660,6 +660,7 @@ fun PlayerScreen(
                         onLyricShare = {},
                         navigateToArtistOrChoose = ::navigateToArtistOrChoose,
                         onShowLyrics = onShowLyrics,
+                        onDismissPlayer = onBack,
                         onSwipePrevious = { playerViewModel.skipToPreviousTrack() },
                         drawBackground = false,
                         modifier = pageModifier

@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
 import android.util.LruCache
+import com.ella.music.data.PhoneLocalSidecars
 import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.isHttpAudioSource
 import com.ella.music.data.isMediaStoreAlbumArtworkUri
@@ -117,7 +118,13 @@ internal class MusicCoverArtManager(
     ): Bitmap? {
         val targetSize = maxSize.coerceIn(64, 3000)
         val sidecar = songSidecarFile(song)
-        val sidecarStamp = sidecar?.let { "${it.absolutePath}:${it.lastModified()}:${it.length()}" } ?: "none"
+        val contentSidecarUri = song.songNamedSidecarCoverUri()
+        val contentFolderUri = song.folderAlbumCoverUri()
+        val sidecarStamp = buildString {
+            append(sidecar?.let { "${it.absolutePath}:${it.lastModified()}:${it.length()}" } ?: "none")
+            if (contentSidecarUri != null) append("|sc=$contentSidecarUri")
+            if (contentFolderUri != null) append("|fc=$contentFolderUri")
+        }
         val exactKey = "${song.coverDataCacheKey()}:sidecar=$sidecarStamp:${usage.name}:v2:$targetSize"
         coverBitmapCache.get(exactKey)?.let { return it }
         return synchronized(coverArtLock) {
@@ -129,7 +136,7 @@ internal class MusicCoverArtManager(
                 val masterKey = "${song.coverDataCacheKey()}:sidecar=$sidecarStamp:v2"
                 var master = coverBitmapCache.get(masterKey)
                 if (master == null) {
-                    master = decodeCoverMaster(song, sidecar)
+                    master = decodeCoverMaster(song, sidecar, contentSidecarUri, contentFolderUri)
                     if (master != null) coverBitmapCache.put(masterKey, master)
                 }
                 if (master == null) return null
@@ -138,7 +145,7 @@ internal class MusicCoverArtManager(
                 if (scaled !== master) coverBitmapCache.put(exactKey, scaled)
                 return scaled
             }
-            decodeCoverBitmapDirect(song, sidecar, targetSize, usage, exactKey)
+            decodeCoverBitmapDirect(song, sidecar, contentSidecarUri, contentFolderUri, targetSize, usage, exactKey)
         }
     }
 
@@ -147,7 +154,12 @@ internal class MusicCoverArtManager(
      * folder `cover.jpg`, then MediaStore album art. List thumbnails must not skip
      * embedded artwork in favor of a shared album URI.
      */
-    private fun decodeCoverMaster(song: Song, sidecar: File?): Bitmap? {
+    private fun decodeCoverMaster(
+        song: Song,
+        sidecar: File?,
+        contentSidecarUri: Uri?,
+        contentFolderUri: Uri?
+    ): Bitmap? {
         if (song.prefersEmbeddedArtwork()) {
             getCoverArt(song)?.let { data ->
                 decodeCoverDataToBitmap(data, MASTER_COVER_SIZE)?.let { return it }
@@ -156,11 +168,17 @@ internal class MusicCoverArtManager(
         if (sidecar != null) {
             decodeBitmapFile(sidecar, MASTER_COVER_SIZE, Bitmap.Config.ARGB_8888)?.let { return it }
         }
+        if (contentSidecarUri != null) {
+            decodeBitmapUri(contentSidecarUri, MASTER_COVER_SIZE, Bitmap.Config.ARGB_8888)?.let { return it }
+        }
         getCoverArt(song)?.let { data ->
             decodeCoverDataToBitmap(data, MASTER_COVER_SIZE)?.let { return it }
         }
         song.folderAlbumCoverFile()?.let { folderCover ->
             decodeBitmapFile(folderCover, MASTER_COVER_SIZE, Bitmap.Config.ARGB_8888)?.let { return it }
+        }
+        if (contentFolderUri != null) {
+            decodeBitmapUri(contentFolderUri, MASTER_COVER_SIZE, Bitmap.Config.ARGB_8888)?.let { return it }
         }
         getSharedAlbumArtBitmap(song.albumId)?.let { return it }
         song.songThumbnailCoverFile()?.let { thumbFile ->
@@ -173,6 +191,8 @@ internal class MusicCoverArtManager(
     private fun decodeCoverBitmapDirect(
         song: Song,
         sidecar: File?,
+        contentSidecarUri: Uri?,
+        contentFolderUri: Uri?,
         targetSize: Int,
         usage: CoverUsage,
         exactKey: String
@@ -190,6 +210,11 @@ internal class MusicCoverArtManager(
                 ?.also { coverBitmapCache.put(exactKey, it) }
                 ?.let { return it }
         }
+        if (contentSidecarUri != null) {
+            decodeBitmapUri(contentSidecarUri, targetSize, config)
+                ?.also { coverBitmapCache.put(exactKey, it) }
+                ?.let { return it }
+        }
         getCoverArt(song)?.let { data ->
             decodeCoverDataToBitmap(data, targetSize)
                 ?.also { coverBitmapCache.put(exactKey, it) }
@@ -197,6 +222,11 @@ internal class MusicCoverArtManager(
         }
         song.folderAlbumCoverFile()?.let { folderCover ->
             decodeBitmapFile(folderCover, targetSize, config)
+                ?.also { coverBitmapCache.put(exactKey, it) }
+                ?.let { return it }
+        }
+        if (contentFolderUri != null) {
+            decodeBitmapUri(contentFolderUri, targetSize, config)
                 ?.also { coverBitmapCache.put(exactKey, it) }
                 ?.let { return it }
         }
@@ -278,8 +308,10 @@ internal class MusicCoverArtManager(
             getCoverArt(song)?.let { return it }
         }
         return song.songNamedSidecarCoverFile()
+            ?: song.songNamedSidecarCoverUri()
             ?: getCoverArt(song)
             ?: song.folderAlbumCoverFile()
+            ?: song.folderAlbumCoverUri()
             ?: readableAlbumArtUri(song.albumId)
             ?: song.songThumbnailCoverFile()
     }
@@ -297,8 +329,10 @@ internal class MusicCoverArtManager(
             getCoverArt(song)?.let { return it }
         }
         return song.songNamedSidecarCoverFile()
+            ?: song.songNamedSidecarCoverUri()
             ?: getCoverArt(song)
             ?: song.folderAlbumCoverFile()
+            ?: song.folderAlbumCoverUri()
             ?: readableAlbumArtUri(song.albumId)
             ?: song.songThumbnailCoverFile()
     }
@@ -373,6 +407,25 @@ internal class MusicCoverArtManager(
         return BitmapFactory.decodeFile(file.absolutePath, options)
     }
 
+    private fun decodeBitmapUri(uri: Uri, targetSize: Int, preferredConfig: Bitmap.Config): Bitmap? {
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sampleSize = 1
+            while ((bounds.outWidth / sampleSize) > targetSize || (bounds.outHeight / sampleSize) > targetSize) sampleSize *= 2
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize.coerceAtLeast(1)
+                inPreferredConfig = preferredConfig
+            }
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        }.getOrElse { error ->
+            if (error is OutOfMemoryError) clearArtworkCachesAfterOom()
+            Log.d("MusicRepo", "Failed to decode sidecar cover URI $uri", error)
+            null
+        }
+    }
+
     private fun decodeAlbumArtBitmap(albumId: Long, targetSize: Int, usage: CoverUsage): Bitmap? {
         if (albumId <= 0L) return null
         val albumCacheKey = "album:$albumId:${usage.name}:$targetSize"
@@ -445,6 +498,28 @@ internal class MusicCoverArtManager(
         if (!directory.isDirectory) return null
         return folderAlbumCoverFileCandidates(directory)
             .firstOrNull { it.exists() && it.isFile && it.length() > 0L }
+    }
+
+    private fun Song.songNamedSidecarCoverUri(): Uri? {
+        val metadataPath = effectiveLocalPathForMetadataBlocking(
+            settingsManager,
+            httpClient,
+            remoteAudioCacheDir,
+            remoteMetadataHeaderCacheDir
+        )
+        if (!metadataPath.isContentAudioSource()) return null
+        return PhoneLocalSidecars.songCoverUri(metadataPath)?.let(Uri::parse)
+    }
+
+    private fun Song.folderAlbumCoverUri(): Uri? {
+        val metadataPath = effectiveLocalPathForMetadataBlocking(
+            settingsManager,
+            httpClient,
+            remoteAudioCacheDir,
+            remoteMetadataHeaderCacheDir
+        )
+        if (!metadataPath.isContentAudioSource()) return null
+        return PhoneLocalSidecars.folderCoverUri(metadataPath)?.let(Uri::parse)
     }
 }
 

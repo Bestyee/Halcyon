@@ -16,7 +16,7 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
-val appVersionName = "1.3.1"
+val appVersionName = "2.0.0"
 val originOsTestBuild = providers.gradleProperty("ellaOriginOsTest").orNull == "true"
 val supportedAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 val configuredAbis = providers.gradleProperty("ellaAbi")
@@ -146,8 +146,8 @@ android {
         applicationId = if (originOsTestBuild) "com.ella.music.kano" else "com.ella.music"
         minSdk = 29
         targetSdk = 37
-        versionCode = 41
-        versionName = appVersionName + if (originOsTestBuild) "-originos-test" else ""
+        versionCode = 42
+        versionName = appVersionName
     }
 
     splits {
@@ -261,6 +261,12 @@ android {
 }
 
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        // AppLocale uses Simplified Chinese, including zh-rCN resources from dependencies.
+        variant.androidResources.localeFilters.addAll("zh", "zh-rCN", "en")
+        variant.packaging.dex.useLegacyPackaging.set(true)
+    }
+
     onVariants(selector().all()) { variant ->
         val variantName = variant.name
         val variantNameCapitalized = variantName.replaceFirstChar {

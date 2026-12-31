@@ -397,6 +397,11 @@ fun SettingsScreen(
                     trailingValue = "v${BuildConfig.VERSION_NAME}",
                     onClick = onNavigateToAbout
                 )
+                EditorialRowDivider()
+                EditorialNavRow(
+                    title = stringResource(R.string.welcome_reopen),
+                    onClick = onNavigateToSetupWizard
+                )
             }
 
             Spacer(modifier = Modifier.height(18.dp))

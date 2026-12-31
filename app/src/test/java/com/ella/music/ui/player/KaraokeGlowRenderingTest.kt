@@ -3,6 +3,7 @@ package com.ella.music.ui.player
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -25,6 +26,9 @@ import androidx.compose.ui.unit.sp
 import com.ella.music.data.model.playlistIdentityKey
 import com.ella.music.data.model.LyricWord
 import com.ella.music.data.model.LyricLine
+import com.ella.music.ui.components.MiniPlayerAnimatedText
+import com.ella.music.ui.components.MiniPlayerLyricTiming
+import com.ella.music.ui.components.MiniPlayerTextState
 import com.ella.music.data.SettingsManager
 import com.ella.music.R
 import sh.calvin.reorderable.ReorderableItem
@@ -475,6 +479,119 @@ class KaraokeGlowRenderingTest {
         output.outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         compose.runOnIdle { below.value = true }
         checkAlignment()
+    }
+
+    @Test fun compactLyricsHoldTheHighlightDuringAnAuthoredVocalRest() {
+        val position = mutableLongStateOf(0L)
+        val words = listOf(LyricWord("MM ", 0, 300), LyricWord("MM", 1800, 2100))
+        val timing = MiniPlayerLyricTiming(0, 2100, words)
+        val state = MiniPlayerTextState(1, "MM MM", "Test", true, false, false, false, false)
+        compose.setContent {
+            MiuixTheme {
+                Row {
+                    Box(Modifier.size(190.dp, 60.dp).background(Color.Black).testTag("hero")) {
+                        CompactKaraokeLine(state.primary, words, position, Color.White, 13, FontWeight.Medium)
+                    }
+                    Box(Modifier.size(190.dp, 60.dp).background(Color.Gray).testTag("mini")) {
+                        MiniPlayerAnimatedText(state, 1, 0f, position.longValue, timing, isPlaying = false)
+                    }
+                }
+            }
+        }
+        fun snapshot(ms: Long): List<android.graphics.Bitmap> {
+            compose.runOnIdle { position.longValue = ms }
+            return listOf("hero", "mini").map { compose.onNodeWithTag(it).captureToImage().asAndroidBitmap() }
+        }
+        val before = snapshot(0)
+        val rest = snapshot(450)
+        val held = snapshot(1700)
+        val end = snapshot(2100)
+        for (i in rest.indices) {
+            assertFalse(before[i].sameAs(rest[i]))
+            assertTrue("The second word must wait for its cue", rest[i].sameAs(held[i]))
+            assertFalse(end[i].sameAs(held[i]))
+        }
+    }
+
+    @Test fun pausedVinylSeekScrollsFromTheFirstWordToTheLastWithoutWaitingForPlayback() {
+        val position = mutableLongStateOf(1000L)
+        val text = "WW ".repeat(12) + "i ".repeat(20) + "i"
+        val lines = listOf(LyricLine(1000, text, endMs = 8000))
+        compose.setContent {
+            Box(Modifier.size(96.dp, 152.dp).background(Color.Black).testTag("vinyl-long")) {
+                TwilightLyrics(lines, 0, loading = false, font = null, showTranslation = false,
+                    wordLiftEnabled = false, currentPosition = position.longValue, active = false)
+            }
+        }
+        fun inkPixels(): Int {
+            val image = compose.onNodeWithTag("vinyl-long").captureToImage().asAndroidBitmap()
+            var count = 0
+            for (y in 0 until image.height) for (x in 0 until image.width) {
+                if ((image.getPixel(x, y) and 255) > 40) count++
+            }
+            return count
+        }
+        val wideLetters = inkPixels()
+        compose.runOnIdle { position.longValue = 8000L }
+        val narrowLetters = inkPixels()
+        assertTrue("Expected the narrow final letters after seek ($wideLetters vs $narrowLetters)",
+            narrowLetters in 1 until wideLetters)
+        compose.runOnIdle { position.longValue = 1000L }
+        assertEquals(wideLetters, inkPixels())
+    }
+
+    @Test fun pausedSeekRevealsOneWordAtATimeOnBothLyricSurfaces() {
+        val position = mutableLongStateOf(1000L)
+        val lines = listOf(LyricLine(1000, "MM MM", translation = "Translation", endMs = 2000))
+        compose.setContent {
+            MiuixTheme {
+                Row {
+                    Box(Modifier.size(300.dp, 152.dp).background(Color.Black).testTag("vinyl")) {
+                        TwilightLyrics(lines, 0, loading = false, font = null, showTranslation = true,
+                            wordLiftEnabled = false, currentPosition = position.longValue, active = false)
+                    }
+                    Box(Modifier.size(300.dp, 152.dp).background(Color.Black).testTag("full")) {
+                        AppleMusicLyricsView(
+                            lines, 0, position.longValue, isPlaying = false, autoWordTiming = true,
+                            showTranslation = true, showPronunciation = false, fontFamily = null,
+                            fontWeight = FontWeight.Bold, fontScale = 1f, secondaryFontScale = 1f,
+                            primaryTextSizeSp = 24f, secondaryTextSizeSp = 16f,
+                            lyricTextAlign = SettingsManager.PLAYER_LYRIC_ALIGN_CENTER,
+                            contentColor = Color.White, wordLiftEnabled = false,
+                            onLineClick = {}, onLineLongClick = {}, topContentPadding = 0.dp,
+                            bottomContentPadding = 0.dp, edgeFeatherEnabled = false
+                        )
+                    }
+                }
+            }
+        }
+        fun capture(tag: String) = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+        compose.onAllNodesWithText("Translation").assertCountEquals(2)
+        val surfaces = listOf("vinyl", "full")
+        val start = surfaces.associateWith(::capture)
+        compose.runOnIdle { position.longValue = 1500 }
+        val middle = surfaces.associateWith(::capture)
+        compose.runOnIdle { position.longValue = 2000 }
+        val end = surfaces.associateWith(::capture)
+        compose.runOnIdle { position.longValue = 1000 }
+        for (tag in surfaces) {
+            val before = start.getValue(tag)
+            val half = middle.getValue(tag)
+            val after = end.getValue(tag)
+            var firstLit = 0
+            var secondLit = 0
+            for (y in 0 until before.height) for (x in 0 until before.width) {
+                val initial = before.getPixel(x, y) and 255
+                val partial = half.getPixel(x, y) and 255
+                val final = after.getPixel(x, y) and 255
+                if (x < before.width / 2) {
+                    if (partial > initial + 30 && partial == final) firstLit++
+                } else if (final > partial + 30 && partial == initial) secondLit++
+            }
+            assertTrue("$tag should reveal the left word first", firstLit > 50)
+            assertTrue("$tag should leave the right word dim until the second half", secondLit > 50)
+            assertTrue("$tag should restore the initial fill on backward seek", before.sameAs(capture(tag)))
+        }
     }
 
     @Test fun goldenGlowWaitsUntilTheRevealActuallyReachesAGlyphStroke() {

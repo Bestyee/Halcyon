@@ -1,5 +1,47 @@
 # Unreleased
 
+# 2.0.0
+
+- Halcyon 从 2.0.0（版本代码 42）开始独立编号。Kano 版的 Debug 和 Release 均显示 2.0.0，去掉了版本号末尾的测试标记。
+- Halcyon now follows its own version sequence starting at 2.0.0 (version code 42). Both Debug and Release builds of Kano display 2.0.0 without the test suffix.
+
+- 修复纯本地文件夹曲库的首页「最近添加专辑」、本地歌词与完整元数据支持（保持取舍 A）：
+  - **首页「最近添加专辑」纯本地回退（保持取舍 A）**：当未配置 Navidrome 服务器时，首页自动按结构化本地专辑展示「最近添加专辑」及真实专辑总数（过滤无专辑标签散曲），点击卡片直达专辑详情并补齐艺人副标题回退；存在 Navidrome 服务器时继续仅展示 Navidrome 精整理专辑；同步将听歌统计、排行、聆听日历、艺人选择器与快捷播放入口接入完整 `MusicCatalog`。
+  - **打通本地外挂歌词与内嵌歌词读取**：SAF 文件夹扫描时同步索引同目录的 `.ttml` / `.lrc` / `.elrc` 外挂歌词与同名 / `cover.jpg` 等外挂封面（持久化进 v2 扫描缓存并支持 UTF-8 / UTF-16 / GB18030 解码与扫描完成自动刷新）；新增纯 Kotlin 内嵌标签读取器 `EmbeddedTagReader`（支持 `content://` 与本地文件，覆盖 FLAC / OGG / Opus Vorbis Comment、ID3v2 `USLT`/`SYLT`/`TXXX`、MP4/M4A `©lyr`/`ilst` 与 WAV `id3 `），同步恢复完整发行日期/年份、多艺人、作词/编曲/制作人、厂牌与 ReplayGain 音量均衡读取，并补齐 SAF 下 MP4/M4A 大尺寸内嵌封面读取。
+- Fixed Recently Added Albums on Home, local lyrics, and rich metadata for pure local folder libraries (preserving Tradeoff A):
+  - **Pure-Local Home Album Shelf Fallback (Tradeoff A Preserved)**: when no Navidrome server is configured, Home now surfaces structured local albums and accurate album counts (excluding untagged loose tracks) with artist-subtitle fallback and direct album-detail navigation, while keeping Home strictly Navidrome-only whenever a server library exists; also wired Analytics, Listening Calendar, Artist Picker, Player detail lookups, and app shortcuts to the full `MusicCatalog`.
+  - **Local Sidecar & Embedded Lyrics/Tags**: SAF folder scans now index adjacent `.ttml`/`.lrc`/`.elrc` lyrics and song/folder covers (`cover.jpg`, `folder.jpg`, etc.) into a versioned scan cache with UTF-8/UTF-16/GB18030 decoding and live reload; added pure-Kotlin `EmbeddedTagReader` for `content://` and file paths across FLAC/OGG/Opus Vorbis Comments, ID3v2 (`USLT`/`SYLT`/`TXXX`), MP4/M4A (`©lyr`/`ilst`), and WAV (`id3 `), restoring embedded lyrics, full release dates/years, multi-artist tags, lyricist/arranger/producer/label credits, ReplayGain, and large M4A embedded covers over SAF.
+
+- 升级「暮光黑胶 2.0」完整歌词页、新增独立「半盘暮光」播放页风格，并将播放页风格精简至 4 款（同步落地至 `docs/preview/Halcyon.html` 交互原型与 Android 端）：
+  - **暮光黑胶 2.0 完整歌词页**：轻触唱片页三行歌词进入居中逐字高亮完整歌词，采用「柔雾长虹光幕」背景（18 道细长圆柱玻璃折射专辑封面并随封面明暗自适应提亮/抑亮、叠柔雾消边与轻柔微光）；顶部改为无框旋转小黑胶 + 歌名/歌手（点击返回唱片）与双语 `译` 切换胶囊；支持按行距渐隐景深（手动滚动时自动恢复清晰）、滚动中心时间戳定位线与一键跳播、前奏三点呼吸提示，底部采用紧凑实时动态波形进度条（轻触空白收起控件为安静波形，返回手势自动退回唱片视图）。
+  - **新增独立「半盘暮光」播放页风格**：顶部居中探出半张旋转黑胶唱片（点击播/停、横滑切歌），下方紧贴歌名与歌手，背景为封面五区流动漫射色场，主区域直接铺满居中逐字歌词与底部紧凑动态波形。
+  - **精简「播放页风格」为 4 款核心主题并默认启用暮光黑胶 2.0**：默认播放页风格调整为「暮光黑胶」，并仅保留「暮光黑胶」「半盘暮光」「Halcyon」「电波」，移除 Apple Music、沉浸歌词、黑胶唱机、折扇卡片、宽银幕与编辑刊物 6 款旧版播放页，设置页风格选择器同步收口为 2×2 卡片网格。
+- Upgraded Twilight Vinyl 2.0 full lyrics, added the standalone Half-Disc Twilight player style, and trimmed Player Styles to 4 curated themes across `docs/preview/Halcyon.html` and Android:
+  - **Twilight Vinyl 2.0 Full Lyrics**: tapping the three-line lyric preview opens centered word-highlighted full lyrics over a softened Frosted Fluted Glass backdrop (18 cylindrical glass ribs refracting the album cover with adaptive dark-cover lift and bright-cover guard, blurred rib seams, and subtle audio-reactive aura); added a frameless spinning mini-vinyl header (tap to return to disc), bilingual `Tr` toggle pill, distance-based depth-of-field fade that clears while scrolling, browsing time-guide line with tap-to-seek, intro breathing dots, compact dynamic waveform scrubber footer (tap blank space for quiet waveform mode), and back-gesture return to the disc view.
+  - **Standalone Half-Disc Twilight Player Style**: top-docked peeking spinning half-disc (tap to play/pause, swipe horizontally to skip) paired with a drifting 5-zone ambient cover mesh, full centered word-highlighted lyrics, and a compact dynamic waveform footer.
+  - **Curated 4 Player Styles (Twilight Vinyl 2.0 Default)**: made Twilight Vinyl the default player style and kept only Twilight Vinyl, Half-Disc Twilight, Halcyon, and Signal in a 2×2 Settings picker, removing 6 legacy layouts (Apple Music, Immersive Lyrics, Vinyl Turntable, Fan Cards, Cinemascope, and Editorial).
+
+- 文档区分了 Debug 真机调试和 Release 验收打包，标明哪些命令会安装到手机。
+- The build guide separates Debug device testing from Release packaging and identifies which commands install the app.
+
+- Windows 一键打包脚本使用简短文件名，例如 `Halcyon-2.0.0.apk`。
+- The Windows release script now saves APKs with shorter names such as `Halcyon-2.0.0.apk`.
+
+- Release APK 只保留简体中文和英文所需的语言资源，并压缩 DEX。保留内置 MiSans、Inter 字体和 FFmpeg 音频解码器。
+- Release APKs now compress DEX files and keep only the language resources needed for Simplified Chinese and English. Both bundled fonts (MiSans and Inter) and the FFmpeg audio decoder remain included.
+
+- 网页原型新增暮光黑胶 2.0，支持封面取色、旋转唱片与三行逐字歌词。播放控件收起后，动态波形用明暗显示进度，可直接拖动定位。
+- The web prototype now previews Twilight Vinyl 2.0 with cover-based colors, a spinning record and three lines of word-highlighted lyrics. When controls fade out, a moving waveform shows playback progress. Drag it to seek.
+
+- Android 首次使用引导和交互原型同步更新。可扫描指定文件夹或系统音乐库，按需连接 Navidrome，也可以稍后设置。支持在设置中重看引导。
+- Android and the interactive prototype share a new first-time setup. Scan folders or the device music library, optionally connect Navidrome, or set up later. Replay the walkthrough in Settings.
+
+- 首页播放卡片和迷你播放条也能逐字高亮，暂停与拖动时保留同步。暮光黑胶换句时先淡出旧行，避免重影。新增电脑端离线歌词对齐工具，可批量分析本地录音并输出待检查的 TTML 文件。
+- Home and the mini player now highlight words and follow pauses and seeks. Twilight Vinyl fades out the previous line before showing the next. A desktop tool can batch-align local recordings with lyrics and export TTML for review.
+
+- 暮光黑胶与完整歌词页自动逐字高亮。四处显示都优先保留原有逐字时间。只有逐行歌词时，根据音节、标点和附近几句的节奏估算字词时间，为换气和间奏留出空白。支持读取服务器提供的行结束时间。暮光黑胶的长句随演唱位置滚动，翻译保持整句显示。
+- Twilight Vinyl and the full lyrics page now highlight words. All four views preserve existing word timings and estimate missing ones from syllables, punctuation and the pace of nearby lines. The estimates respect line endings supplied by the server and leave room for breaths and instrumental breaks. Long lines in Twilight Vinyl scroll with the vocals while translations stay static.
+
 - 重构设置页为极简暖纸编辑风单屏设计（同步落地至 `docs/preview/Halcyon.html` 交互原型与 Android 端）：
   - **收口 200+ 旧版配置为 4 组 15 项清晰单屏**：移除冗余顶部「搜索设置项」与多层嵌套子页，统一使用暖纸白/深色编辑风卡片、沉稳开关与内联胶囊控件；高阶音频解码、无缝播放与断点续播默认采用最优配置不再暴露复杂参数。
   - **音乐来源与存储**：顶层实时状态点展示「Navidrome 服务器」「手机本地音乐（点击直接呼出文件夹/系统扫描面板）」「离线与存储」；同步将「Navidrome 服务器」管理页重构为紧凑暖纸列表（所有服务器收进单卡片、当前生效项高亮绿点与「当前使用」徽章、点击非当前服务器一键切换并同步曲库、行尾 `⋮` 收纳编辑与删除，底部提供添加服务器与立即同步曲库）；新增暖纸风「离线与存储」二级页，展示离线音频与封面/歌词缓存的真实磁盘占用进度条、直达已下载列表、独立清除封面与歌词缓存（不误删离线音频）以及二次确认清空离线音频。

@@ -232,4 +232,42 @@ class LibrarySourcesPlanCTest {
         )
         assertEquals(listOf(-2L), phoneOnlyCatalog.structuredTracks(MusicScope.All, forArtists = false).map { it.id })
     }
+
+    @Test
+    fun safDirectorySidecarsMatchExactLyricsAndCoverPriority() {
+        val lyrics = listOf(
+            "01 - 红昭愿.elrc" to "content://tree/doc/elrc",
+            "01 - 红昭愿.lrc" to "content://tree/doc/lrc",
+            "01 - 红昭愿.ttml" to "content://tree/doc/ttml",
+            "other.lrc" to "content://tree/doc/other"
+        )
+        val images = listOf(
+            "front.png" to "content://tree/doc/front",
+            "cover.jpg" to "content://tree/doc/cover",
+            "01 - 红昭愿.png" to "content://tree/doc/songcover"
+        )
+
+        val sidecars = matchDirectorySidecars(
+            audioFileName = "01 - 红昭愿.flac",
+            lyricFiles = lyrics,
+            imageFiles = images
+        )
+
+        assertEquals("content://tree/doc/ttml", sidecars.ttmlUri)
+        assertEquals("content://tree/doc/lrc", sidecars.lrcUri)
+        assertEquals("content://tree/doc/songcover", sidecars.songCoverUri)
+        assertEquals("content://tree/doc/cover", sidecars.folderCoverUri)
+
+        val beforeRev = PhoneLocalSidecars.revision
+        PhoneLocalSidecars.update(mapOf("content://tree/doc/song.flac" to sidecars))
+        try {
+            assertTrue(PhoneLocalSidecars.revision > beforeRev)
+            assertEquals("content://tree/doc/ttml", PhoneLocalSidecars.lyricUri("content://tree/doc/song.flac", preferTtml = true))
+            assertEquals("content://tree/doc/lrc", PhoneLocalSidecars.lyricUri("content://tree/doc/song.flac", preferTtml = false))
+            assertEquals("content://tree/doc/songcover", PhoneLocalSidecars.songCoverUri("content://tree/doc/song.flac"))
+            assertEquals("content://tree/doc/cover", PhoneLocalSidecars.folderCoverUri("content://tree/doc/song.flac"))
+        } finally {
+            PhoneLocalSidecars.update(emptyMap())
+        }
+    }
 }

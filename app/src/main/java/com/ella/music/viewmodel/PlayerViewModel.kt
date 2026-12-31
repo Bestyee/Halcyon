@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -544,6 +545,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 lyricSourceMode = safeMode
                 currentSong.value?.let { reloadLyrics(it, force = true) }
             }
+        }
+        viewModelScope.launch {
+            com.ella.music.data.PhoneLocalSidecars.revisionFlow
+                .drop(1)
+                .collect {
+                    val active = currentSong.value ?: return@collect
+                    if (active.path.startsWith("content://", ignoreCase = true) ||
+                        com.ella.music.data.PhoneLocalMirror.localPathFor(active) != null
+                    ) {
+                        reloadLyrics(active, force = true)
+                    }
+                }
         }
     }
 

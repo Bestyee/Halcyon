@@ -107,6 +107,11 @@ class KaraokePositionInterpolatorTest {
     }
 
     @Test
+    fun backwardSeekResetsTheSweepEvenWhenTheSampleAlreadyCaughtUp() {
+        assertEquals(1200L, lyricFramePositionMs(1200L, 91000L, 1200L, 16L, true))
+    }
+
+    @Test
     fun liveClockDoesNotPredictPastABufferingPlayerOrIgnoreASeek() {
         val futureWord = AppleMusicRenderWord(
             com.ella.music.data.model.LyricWord("again", 1_200L, 3_000L), 3_000L)

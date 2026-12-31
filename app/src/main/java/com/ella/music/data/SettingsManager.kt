@@ -993,15 +993,10 @@ class SettingsManager(private val context: Context) :
         const val PLAYER_TITLE_POSITION_BELOW_COVER = 0
         const val PLAYER_TITLE_POSITION_ABOVE_COVER = 1
         const val PLAYER_PAGE_STYLE_HALCYON = 0
-        const val PLAYER_PAGE_STYLE_APPLE_MUSIC = 1
-        const val PLAYER_PAGE_STYLE_IMMERSIVE_LYRICS = 2
-        const val PLAYER_PAGE_STYLE_VINYL_TURNTABLE = 3
-        const val PLAYER_PAGE_STYLE_FAN_CARDS = 4
-        const val PLAYER_PAGE_STYLE_CINEMASCOPE = 5
         const val PLAYER_PAGE_STYLE_SIGNAL = 6
-        const val PLAYER_PAGE_STYLE_EDITORIAL = 7
         const val PLAYER_PAGE_STYLE_TWILIGHT_VINYL = 8
-        const val DEFAULT_PLAYER_PAGE_STYLE = PLAYER_PAGE_STYLE_HALCYON
+        const val PLAYER_PAGE_STYLE_HALF_DISC = 9
+        const val DEFAULT_PLAYER_PAGE_STYLE = PLAYER_PAGE_STYLE_TWILIGHT_VINYL
         const val PLAYER_PROGRESS_STYLE_GLOW = 0
         const val PLAYER_PROGRESS_STYLE_WAVEFORM = 1
         const val PLAYER_PROGRESS_STYLE_SEGMENTS = 2
@@ -1054,14 +1049,9 @@ class SettingsManager(private val context: Context) :
 
         fun normalizePlayerPageStyle(style: Int?): Int = when (style) {
             PLAYER_PAGE_STYLE_HALCYON,
-            PLAYER_PAGE_STYLE_APPLE_MUSIC,
-            PLAYER_PAGE_STYLE_IMMERSIVE_LYRICS,
-            PLAYER_PAGE_STYLE_VINYL_TURNTABLE,
-            PLAYER_PAGE_STYLE_FAN_CARDS,
-            PLAYER_PAGE_STYLE_CINEMASCOPE,
             PLAYER_PAGE_STYLE_SIGNAL,
-            PLAYER_PAGE_STYLE_EDITORIAL,
-            PLAYER_PAGE_STYLE_TWILIGHT_VINYL -> style
+            PLAYER_PAGE_STYLE_TWILIGHT_VINYL,
+            PLAYER_PAGE_STYLE_HALF_DISC -> style
             else -> DEFAULT_PLAYER_PAGE_STYLE
         }
 

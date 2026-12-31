@@ -1,8 +1,11 @@
 package com.ella.music.data.repository
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
+import com.ella.music.data.PhoneLocalSidecars
 import com.ella.music.data.SettingsManager
+import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.model.LyricLine
 import com.ella.music.data.model.Song
 import com.ella.music.data.metadata.AudioTagRepository
@@ -39,7 +42,7 @@ internal class MusicLyricsManager(
         val safeMode = sourceMode.coerceIn(SettingsManager.LYRIC_SOURCE_AUTO, SettingsManager.LYRIC_SOURCE_EMBEDDED)
         val sourcePriority = settingsManager.lyricSourcePriority.first()
         val ignoreHeaderTags = settingsManager.ignoreLyricHeaderTags.first()
-        val cacheKey = "${song.metadataCacheKey()}:lyrics:$safeMode:$sourcePriority:$ignoreHeaderTags:${song.onlineLyrics.hashCode()}:${song.onlineLyricTranslation.hashCode()}:${song.onlineLyricPronunciation.hashCode()}"
+        val cacheKey = "${song.metadataCacheKey()}:lyrics:$safeMode:$sourcePriority:$ignoreHeaderTags:sc=${PhoneLocalSidecars.revision}:${song.onlineLyrics.hashCode()}:${song.onlineLyricTranslation.hashCode()}:${song.onlineLyricPronunciation.hashCode()}"
         lyricsCache[cacheKey]?.let { cached ->
             // A WebDAV song can be requested before its cancellable metadata window arrives. Do
             // not let that transient empty result suppress the later retry after hydration.
@@ -108,7 +111,7 @@ internal class MusicLyricsManager(
     }
 
     suspend fun getLyricFormatAvailability(song: Song): MusicRepository.LyricFormatAvailability = withContext(Dispatchers.IO) {
-        val cacheKey = "${song.metadataCacheKey()}:availability"
+        val cacheKey = "${song.metadataCacheKey()}:availability:sc=${PhoneLocalSidecars.revision}"
         lyricFormatAvailabilityCache[cacheKey]?.let { cached ->
             // Do not retain a temporary "no lyrics" result for a WebDAV song while its
             // cancellable metadata header is still being hydrated.
@@ -134,7 +137,7 @@ internal class MusicLyricsManager(
     suspend fun reloadLyricsByFormat(song: Song, preferTtml: Boolean): List<LyricLine> = withContext(Dispatchers.IO) {
         val sourcePriority = settingsManager.lyricSourcePriority.first()
         val ignoreHeaderTags = settingsManager.ignoreLyricHeaderTags.first()
-        val cacheKey = "${song.metadataCacheKey()}:format:$preferTtml:$sourcePriority:$ignoreHeaderTags"
+        val cacheKey = "${song.metadataCacheKey()}:format:$preferTtml:$sourcePriority:$ignoreHeaderTags:sc=${PhoneLocalSidecars.revision}"
         lyricsCache.remove(cacheKey)
         lyricFormatAvailabilityCache.removeKeysMatching { it.startsWith("${song.metadataCachePrefix()}:") }
         val effectivePath = song.effectiveLocalPathForMetadataBlocking(settingsManager, httpClient, remoteAudioCacheDir, remoteMetadataHeaderCacheDir)
@@ -201,11 +204,26 @@ internal class MusicLyricsManager(
     }
 
     private suspend fun loadExternalLyricsByFormat(song: Song, effectivePath: String, preferTtml: Boolean, ignoreHeaderTags: Boolean = false): List<LyricLine>? {
-        val content = findExternalLyricContentByFormat(effectivePath, preferTtml)
-            ?: return null
+        val content = if (effectivePath.isContentAudioSource()) {
+            readContentSidecarLyric(effectivePath, preferTtml)
+        } else {
+            findExternalLyricContentByFormat(effectivePath, preferTtml)
+        } ?: return null
         val parsed = LrcParser.parse(content, ignoreHeaderTags)
-        val lyrics = parsed.lyrics.takeIf { it.isNotEmpty() } ?: return null
-        return lyrics.takeIf { lines -> lines.any { it.isTtml } == preferTtml }
+        val lyrics = parsed.lyrics.takeIf { it.isNotEmpty() }
+            ?: if (!preferTtml) parseEmbeddedLyrics(song, content, ignoreHeaderTags) else null
+        return lyrics?.takeIf { lines -> lines.any { it.isTtml } == preferTtml }
+    }
+
+    private fun readContentSidecarLyric(audioPath: String, preferTtml: Boolean): String? {
+        val lyricUri = PhoneLocalSidecars.lyricUri(audioPath, preferTtml) ?: return null
+        return runCatching {
+            context.contentResolver.openInputStream(Uri.parse(lyricUri))?.use { stream ->
+                decodeLyricBytes(stream.readBytes())
+            }
+        }.onFailure { error ->
+            Log.d("MusicLyricsManager", "Failed to read sidecar lyric URI $lyricUri", error)
+        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
     private fun loadEmbeddedLyricsByFormat(

@@ -46,7 +46,8 @@ internal fun ColumnScope.ArtistPickerRows(
     onArtistSelected: (String) -> Unit,
     categoryType: String? = null
 ) {
-    val songs by mainViewModel.songs.collectAsState()
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
+    val songs = remember(catalog) { catalog.tracks(com.ella.music.data.MusicScope.All) }
     val artistCoverFolderUri by mainViewModel.settingsManager.artistCoverFolderUri
         .collectAsState(initial = "")
 

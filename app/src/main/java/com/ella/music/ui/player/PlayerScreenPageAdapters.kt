@@ -151,6 +151,7 @@ internal fun CoverPageContent(
     onLyricShare: () -> Unit,
     navigateToArtistOrChoose: (String) -> Unit,
     onShowLyrics: () -> Unit,
+    onDismissPlayer: () -> Unit = {},
     onSwipePrevious: () -> Unit,
     drawBackground: Boolean = true,
     modifier: Modifier = Modifier
@@ -258,6 +259,7 @@ internal fun CoverPageContent(
             onDismissMenu = { onMenuExpandedChange(false) },
             onToggleQueue = { onQueueExpandedChange(!queueExpanded) },
             onDismissQueue = { onQueueExpandedChange(false) },
+            onDismissPlayer = onDismissPlayer,
             onShowLyrics = onShowLyrics,
             onLyricLineClick = { line -> playerViewModel.seekTo(line.timeMs) },
             // #727: scrubbing the opening blank lyric row previews on the seek bar and

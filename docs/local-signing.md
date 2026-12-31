@@ -36,7 +36,9 @@ git pull
   .\gradlew.bat :app:compileDebugKotlin -PellaAbi=arm64-v8a -PellaOriginOsTest=true
   ```
 
-### 3. 需要打包或安装到手机时
+### 3. 日常安装 Debug 或打包 Release
+
+下方命令会直接安装 Debug。只需 APK 或准备验收 Release 时，见 [Debug 与 Release 操作对照](arm64-release.md)。
 
 明确需要安装真机包时，统一使用 `-PellaOriginOsTest=true`（不要再另起 `.preview` 等临时包名）：
 

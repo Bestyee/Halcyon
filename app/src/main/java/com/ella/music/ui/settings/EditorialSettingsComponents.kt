@@ -670,19 +670,14 @@ internal data class PlayerStyleOption(
 
 internal val editorialPlayerStyleOptions = listOf(
     PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL, R.string.settings_player_page_style_twilight_vinyl),
+    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_HALF_DISC, R.string.settings_player_page_style_half_disc),
     PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_HALCYON, R.string.settings_player_page_style_halcyon),
-    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC, R.string.settings_player_page_style_apple_music),
-    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_IMMERSIVE_LYRICS, R.string.settings_player_page_style_immersive_lyrics),
-    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_VINYL_TURNTABLE, R.string.settings_player_page_style_vinyl_turntable),
-    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_EDITORIAL, R.string.settings_player_page_style_editorial),
-    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_SIGNAL, R.string.settings_player_page_style_signal),
-    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_CINEMASCOPE, R.string.settings_player_page_style_cinemascope),
-    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_FAN_CARDS, R.string.settings_player_page_style_fan_cards)
+    PlayerStyleOption(SettingsManager.PLAYER_PAGE_STYLE_SIGNAL, R.string.settings_player_page_style_signal)
 )
 
 internal fun playerStyleLabelRes(styleId: Int): Int =
     editorialPlayerStyleOptions.firstOrNull { it.styleId == styleId }?.labelRes
-        ?: R.string.settings_player_page_style_halcyon
+        ?: R.string.settings_player_page_style_twilight_vinyl
 
 @Composable
 internal fun PlayerStylePickerSheet(
@@ -710,7 +705,7 @@ internal fun PlayerStylePickerSheet(
                 fontSize = 12.5.sp,
                 modifier = Modifier.padding(bottom = 14.dp)
             )
-            editorialPlayerStyleOptions.chunked(3).forEachIndexed { rowIdx, rowItems ->
+            editorialPlayerStyleOptions.chunked(2).forEachIndexed { rowIdx, rowItems ->
                 if (rowIdx > 0) Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -803,20 +798,20 @@ private fun PlayerStyleMiniArt(styleId: Int) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF1F2438), Color(0xFF10121B)))),
+                    .background(Brush.verticalGradient(listOf(Color(0xFF2B3552), Color(0xFF151622)))),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF0A0B0F))
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(18.dp)
+                            .size(20.dp)
                             .clip(CircleShape)
                             .background(Color(0xFFCF4843))
                     )
@@ -824,132 +819,47 @@ private fun PlayerStyleMiniArt(styleId: Int) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp)
-                        .width(34.dp)
+                        .padding(bottom = 10.dp)
+                        .width(42.dp)
                         .height(3.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.45f))
+                        .background(Color.White.copy(alpha = 0.55f))
                 )
             }
         }
-        SettingsManager.PLAYER_PAGE_STYLE_HALCYON -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF34425B), Color(0xFF1B2230))))
-                    .padding(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFFD88878), Color(0xFF7B5780))))
-                )
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.width(38.dp).height(3.5.dp).clip(CircleShape).background(Color.White.copy(0.85f)))
-                    Box(Modifier.width(26.dp).height(2.5.dp).clip(CircleShape).background(Color.White.copy(0.4f)))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(5.dp).clip(CircleShape).background(Color.White.copy(0.6f)))
-                    Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White))
-                    Box(Modifier.size(5.dp).clip(CircleShape).background(Color.White.copy(0.6f)))
-                }
-            }
-        }
-        SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(Color(0xFF6A2E47), Color(0xFF28203B))))
-                    .padding(9.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFFE58C7D)))
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Box(Modifier.width(26.dp).height(3.dp).clip(CircleShape).background(Color.White.copy(0.9f)))
-                        Box(Modifier.width(18.dp).height(2.dp).clip(CircleShape).background(Color.White.copy(0.45f)))
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.fillMaxWidth(0.75f).height(4.dp).clip(CircleShape).background(Color.White.copy(0.4f)))
-                    Box(Modifier.fillMaxWidth(0.92f).height(5.dp).clip(CircleShape).background(Color.White))
-                    Box(Modifier.fillMaxWidth(0.62f).height(4.dp).clip(CircleShape).background(Color.White.copy(0.35f)))
-                }
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(0.35f)))
-            }
-        }
-        SettingsManager.PLAYER_PAGE_STYLE_IMMERSIVE_LYRICS -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF243440), Color(0xFF121820))))
-                    .padding(horizontal = 9.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(Modifier.fillMaxWidth(0.65f).height(4.dp).clip(CircleShape).background(Color.White.copy(0.28f)))
-                Spacer(Modifier.height(6.dp))
-                Box(Modifier.fillMaxWidth(0.92f).height(6.dp).clip(CircleShape).background(Color.White))
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.fillMaxWidth(0.72f).height(4.dp).clip(CircleShape).background(Color.White.copy(0.72f)))
-                Spacer(Modifier.height(6.dp))
-                Box(Modifier.fillMaxWidth(0.55f).height(4.dp).clip(CircleShape).background(Color.White.copy(0.28f)))
-            }
-        }
-        SettingsManager.PLAYER_PAGE_STYLE_VINYL_TURNTABLE -> {
+        SettingsManager.PLAYER_PAGE_STYLE_HALF_DISC -> {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF2B231D), Color(0xFF171310)))),
-                contentAlignment = Alignment.Center
+                    .background(Brush.verticalGradient(listOf(Color(0xFF25324E), Color(0xFF12131E))))
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .align(Alignment.TopCenter)
+                        .offset(y = (-24).dp)
+                        .size(54.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF121214))
-                        .border(2.dp, Color(0xFF42372F), CircleShape),
+                        .background(Color(0xFF0D0E14))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.24f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(16.dp)
+                            .size(24.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFD6A468))
+                            .background(Color(0xFFCF4843))
                     )
                 }
-                Box(
+                Column(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 10.dp)
-                        .width(3.dp)
-                        .height(26.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFD4CFC7))
-                )
-            }
-        }
-        SettingsManager.PLAYER_PAGE_STYLE_EDITORIAL -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFFF3EFE6))
-                    .padding(9.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(Modifier.width(24.dp).height(2.5.dp).clip(CircleShape).background(Color(0xFFCF4843)))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF3E4A59), Color(0xFF8C6954))))
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Box(Modifier.fillMaxWidth(0.8f).height(4.dp).clip(CircleShape).background(Color(0xFF1A1B20)))
-                    Box(Modifier.fillMaxWidth(0.55f).height(2.5.dp).clip(CircleShape).background(Color(0xFF7D7B76)))
+                        .align(Alignment.Center)
+                        .padding(top = 24.dp, start = 16.dp, end = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(Modifier.fillMaxWidth(0.58f).height(3.dp).clip(CircleShape).background(Color.White.copy(0.36f)))
+                    Box(Modifier.fillMaxWidth(0.82f).height(4.dp).clip(CircleShape).background(Color.White))
+                    Box(Modifier.fillMaxWidth(0.54f).height(3.dp).clip(CircleShape).background(Color.White.copy(0.36f)))
                 }
             }
         }
@@ -958,13 +868,13 @@ private fun PlayerStyleMiniArt(styleId: Int) {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color(0xFF151923), Color(0xFF0D1017))))
-                    .padding(9.dp),
+                    .padding(12.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E6E65)))
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF2E6E65)))
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(20.dp),
+                    modifier = Modifier.fillMaxWidth().height(24.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -981,58 +891,31 @@ private fun PlayerStyleMiniArt(styleId: Int) {
                 Box(Modifier.fillMaxWidth(0.6f).height(3.dp).clip(CircleShape).background(Color.White.copy(0.5f)))
             }
         }
-        SettingsManager.PLAYER_PAGE_STYLE_CINEMASCOPE -> {
+        else -> {
+            // Halcyon
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF0E0F12)),
-                verticalArrangement = Arrangement.Center
+                    .background(Brush.verticalGradient(listOf(Color(0xFF34425B), Color(0xFF1B2230))))
+                    .padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp)
-                        .background(Brush.linearGradient(listOf(Color(0xFF9E5A4C), Color(0xFF2F3E56))))
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFFD88878), Color(0xFF7B5780))))
                 )
-                Spacer(Modifier.height(7.dp))
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .width(40.dp)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(0.75f))
-                )
-            }
-        }
-        else -> {
-            // Fan Cards
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF2C263B), Color(0xFF16131F)))),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = (-10).dp, y = 2.dp)
-                        .size(width = 28.dp, height = 36.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF6B5B95).copy(alpha = 0.65f))
-                )
-                Box(
-                    modifier = Modifier
-                        .offset(x = 10.dp, y = 2.dp)
-                        .size(width = 28.dp, height = 36.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF4F7A8A).copy(alpha = 0.65f))
-                )
-                Box(
-                    modifier = Modifier
-                        .size(width = 32.dp, height = 40.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFFE07A5F), Color(0xFF8E5572))))
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.width(44.dp).height(3.5.dp).clip(CircleShape).background(Color.White.copy(0.85f)))
+                    Box(Modifier.width(30.dp).height(2.5.dp).clip(CircleShape).background(Color.White.copy(0.4f)))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(5.dp).clip(CircleShape).background(Color.White.copy(0.6f)))
+                    Box(Modifier.size(13.dp).clip(CircleShape).background(Color.White))
+                    Box(Modifier.size(5.dp).clip(CircleShape).background(Color.White.copy(0.6f)))
+                }
             }
         }
     }

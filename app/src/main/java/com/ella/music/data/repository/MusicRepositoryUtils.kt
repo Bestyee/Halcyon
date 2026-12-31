@@ -157,19 +157,38 @@ internal fun AudioTagInfo.embeddedLyricsContent(preferTtml: Boolean): String? {
         names.forEach { target ->
             customTags.firstMatchingTagValue(target)?.takeIf { it.looksLikeTtmlLyrics() }?.let { return it }
         }
+        customTags.entries.forEach { (key, values) ->
+            if (key.isLyricLikeTagKey()) {
+                values.firstOrNull { it.isNotBlank() && it.looksLikeTtmlLyrics() }?.let { return it }
+            }
+        }
         return lyrics?.takeIf { it.isNotBlank() && it.looksLikeTtmlLyrics() }
     } else {
+        lyrics?.takeIf { it.isNotBlank() && !it.looksLikeTtmlLyrics() }?.let { return it }
         val names = listOf(
-            "SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS",
-            "USLT", "SYLT", "LYRIC", "LYR",
+            "SYNCEDLYRICS", "SYLT", "LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS",
+            "USLT", "LYRIC", "LYR",
             // iTunes / M4A extended lyric tags
             "----:com.apple.iTunes:Lyrics", "ITUNESLYRICS"
         )
         names.forEach { target ->
             customTags.firstMatchingTagValue(target)?.takeIf { !it.looksLikeTtmlLyrics() }?.let { return it }
         }
-        return lyrics?.takeIf { it.isNotBlank() && !it.looksLikeTtmlLyrics() }
+        customTags.entries.forEach { (key, values) ->
+            if (key.isLyricLikeTagKey()) {
+                values.firstOrNull { it.isNotBlank() && !it.looksLikeTtmlLyrics() }?.let { return it }
+            }
+        }
+        return null
     }
+}
+
+private fun String.isLyricLikeTagKey(): Boolean {
+    val upper = trim().uppercase()
+    return upper.startsWith("LYRICS:") ||
+        upper.startsWith("UNSYNCEDLYRICS:") ||
+        upper.startsWith("SYNCEDLYRICS:") ||
+        upper.startsWith("USLT:")
 }
 
 internal fun Map<String, List<String>>.firstMatchingTagValue(target: String): String? {
@@ -211,11 +230,40 @@ internal fun findExternalLyricContentByFormat(songPath: String, preferTtml: Bool
     }.getOrNull()
 }
 
+internal fun decodeLyricBytes(bytes: ByteArray): String {
+    if (bytes.isEmpty()) return ""
+    // UTF-8 BOM
+    if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
+        return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+    }
+    // UTF-16LE BOM
+    if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+        return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+    }
+    // UTF-16BE BOM
+    if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) {
+        return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+    }
+    val strictUtf8 = runCatching {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes))
+            .toString()
+    }.getOrNull()
+    if (strictUtf8 != null) return strictUtf8
+    return runCatching {
+        String(bytes, java.nio.charset.Charset.forName("GB18030"))
+    }.getOrElse {
+        String(bytes, Charsets.UTF_8)
+    }
+}
+
 internal fun readTextIfExists(path: String): String? =
     runCatching {
         val file = File(path)
         if (!file.exists()) return null
-        file.readText()
+        decodeLyricBytes(file.readBytes())
     }.getOrNull()
 
 internal fun String?.usableTagText(): String =

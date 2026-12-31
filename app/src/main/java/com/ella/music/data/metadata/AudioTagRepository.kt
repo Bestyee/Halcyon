@@ -103,20 +103,22 @@ class AudioTagRepository(
         val key = cacheKey(path) ?: return@withContext null
         tagsCache.get(key)?.let { return@withContext it }
         var tags = readWithFallback("tags", path) { it.readTags(path) }?.takeIf { it.hasUsefulTagData() }
-        // For WAV files, always try to supplement missing fields from WavMetadataReader
-        // because LyricoAudioTagReader may return non-null but empty-tag AudioTagInfo
-        if (isWavFile(path)) {
-            val wavTags = WavMetadataReader.read(path)?.toAudioTagInfo()
-            if (wavTags != null) {
-                tags = if (tags != null) {
-                    tags.mergeMissingFieldsFrom(wavTags)
-                } else {
-                    wavTags.takeIf { it.hasUsefulTagData() }
+        if (!path.isContentAudioSource()) {
+            // For WAV files, always try to supplement missing fields from WavMetadataReader
+            // because tag readers may miss legacy LIST/INFO fields.
+            if (isWavFile(path)) {
+                val wavTags = WavMetadataReader.read(path)?.toAudioTagInfo()
+                if (wavTags != null) {
+                    tags = if (tags != null) {
+                        tags.mergeMissingFieldsFrom(wavTags)
+                    } else {
+                        wavTags.takeIf { it.hasUsefulTagData() }
+                    }
                 }
             }
-        }
-        if (tags == null) {
-            tags = WavMetadataReader.read(path)?.toAudioTagInfo()?.takeIf { it.hasUsefulTagData() }
+            if (tags == null) {
+                tags = WavMetadataReader.read(path)?.toAudioTagInfo()?.takeIf { it.hasUsefulTagData() }
+            }
         }
         tags?.also { tagsCache.put(key, it) }
     }
@@ -163,6 +165,7 @@ class AudioTagRepository(
 
     fun readQualityInfoBlocking(path: String): AudioQualityInfo? {
         val key = cacheKey(path) ?: return null
+        if (path.isContentAudioSource()) return null
         qualityCache.get(key)?.let { return it }
         val wavMetadata = WavMetadataReader.read(path)
         val quality = runCatching {
@@ -239,6 +242,7 @@ class AudioTagRepository(
 
     private fun cacheKey(path: String): String? {
         if (path.isBlank() || path.isHttpAudioSource()) return null
+        if (path.isContentAudioSource()) return "content:$path"
         val file = File(path)
         if (!file.exists() || !file.isFile) return null
         return "${file.absolutePath}:${file.lastModified()}:${file.length()}"
@@ -311,10 +315,20 @@ class AudioTagRepository(
     }
 }
 
-class LyricoAudioTagReaderWriter(context: Context? = null) : AudioTagReader, AudioTagWriter {
-    override suspend fun readTags(path: String): AudioTagInfo? = null
-    override suspend fun readEmbeddedCover(path: String): AudioCoverInfo? = null
-    override suspend fun readEmbeddedLyrics(path: String): String? = null
+class LyricoAudioTagReaderWriter(private val context: Context? = null) : AudioTagReader, AudioTagWriter {
+    override suspend fun readTags(path: String): AudioTagInfo? =
+        EmbeddedTagReader.readTags(path, context)
+
+    override suspend fun readEmbeddedCover(path: String): AudioCoverInfo? =
+        EmbeddedArtworkReader.extractCoverArt(path, context)
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { AudioCoverInfo(bytes = it, mimeType = "") }
+
+    override suspend fun readEmbeddedLyrics(path: String): String? =
+        EmbeddedTagReader.readTags(path, context)?.let { tags ->
+            tags.ttmlLyrics?.takeIf { it.isNotBlank() } ?: tags.lyrics?.takeIf { it.isNotBlank() }
+        }
+
     override suspend fun writeTags(path: String, tags: AudioTagInfo): Result<Unit> =
         Result.failure(UnsupportedOperationException("Local tag writing is disabled"))
     override suspend fun writeEmbeddedCover(path: String, cover: AudioCoverInfo): Result<Unit> =

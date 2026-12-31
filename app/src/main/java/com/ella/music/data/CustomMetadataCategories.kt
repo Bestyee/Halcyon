@@ -257,9 +257,14 @@ private fun Song.rawCustomCategoryValues(key: String, applySeparators: Boolean):
 /** Lyrics remain in their existing cache rather than being duplicated in every library record. */
 internal fun Map<String, List<String>>.libraryCustomTags(): Map<String, List<String>> = filterKeys { key ->
     val normalized = key.uppercase(Locale.ROOT)
-    normalized.replace(" ", "") !in setOf("LYRICS", "LYRIC", "SYNCEDLYRICS", "UNSYNCEDLYRICS",
+    val compact = normalized.replace(" ", "")
+    compact !in setOf("LYRICS", "LYRIC", "SYNCEDLYRICS", "UNSYNCEDLYRICS",
         "TTMLLYRICS", "TTMLLYRIC", "TTML", "USLT", "SYLT", "©LYR", "163KEY", "NETEASEKEY",
-        "----:COM.APPLE.ITUNES:LYRICS")
+        "----:COM.APPLE.ITUNES:LYRICS") &&
+        !compact.startsWith("LYRICS:") &&
+        !compact.startsWith("UNSYNCEDLYRICS:") &&
+        !compact.startsWith("SYNCEDLYRICS:") &&
+        !compact.startsWith("USLT:")
 }
 
 fun metadataCategoryEditKey(type: String): String? = when (type) {

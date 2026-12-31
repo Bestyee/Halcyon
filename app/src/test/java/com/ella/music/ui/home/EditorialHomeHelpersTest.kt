@@ -2,10 +2,12 @@ package com.ella.music.ui.home
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.ella.music.data.MusicCatalog
 import com.ella.music.data.PlaybackHistoryEntry
 import com.ella.music.data.SongPlaybackStats
 import com.ella.music.data.model.Album
 import com.ella.music.data.model.Song
+import com.ella.music.data.model.albumIdentityId
 import com.ella.music.data.model.playlistIdentityKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -87,6 +89,96 @@ class EditorialHomeHelpersTest {
         val items = buildRecentlyAddedAlbums(albums, listOf(oldSong, newSong), limit = 5)
         assertEquals(listOf(20L, 10L), items.map { it.album.id })
         assertEquals(2L, items.first().representativeSong.id)
+    }
+
+    @Test
+    fun homeAlbumShelfFallsBackToStructuredLocalAlbumsInPureLocalMode() {
+        val localOld = Song(
+            id = -101L,
+            title = "赤伶",
+            artist = "HITA",
+            album = "赤伶",
+            albumId = -101L,
+            duration = 240_000L,
+            path = "content://tree/doc/chiling.flac",
+            fileName = "赤伶.flac",
+            dateAdded = 1_000L,
+            dateModified = 1_000L,
+            year = "2018"
+        )
+        val localNew = Song(
+            id = -102L,
+            title = "Lumière",
+            artist = "Lorien Testard",
+            album = "Clair Obscur: Expedition 33",
+            albumId = -102L,
+            duration = 210_000L,
+            path = "content://tree/doc/lumiere.flac",
+            fileName = "Lumière.flac",
+            dateAdded = 5_000L,
+            dateModified = 5_000L,
+            albumArtist = "Lorien Testard",
+            year = "2025"
+        )
+        val looseLocal = Song(
+            id = -103L,
+            title = "随手录音",
+            artist = "",
+            album = "",
+            albumId = -103L,
+            duration = 120_000L,
+            path = "content://tree/doc/loose.mp3",
+            fileName = "loose.mp3",
+            dateAdded = 9_000L,
+            dateModified = 9_000L
+        )
+        val pureLocalCatalog = MusicCatalog(
+            server = emptyList(),
+            phone = listOf(localOld, localNew, looseLocal)
+        )
+
+        val shelf = buildHomeAlbumShelfData(
+            catalog = pureLocalCatalog,
+            libraryAlbums = emptyList(),
+            librarySongs = emptyList(),
+            limit = 10
+        )
+        assertEquals(2, shelf.totalAlbumCount)
+        assertEquals(listOf(localNew.albumIdentityId(), localOld.albumIdentityId()), shelf.items.map { it.album.id })
+        assertEquals("Clair Obscur: Expedition 33", shelf.items.first().album.name)
+        assertEquals(localNew.id, shelf.items.first().representativeSong.id)
+    }
+
+    @Test
+    fun homeAlbumShelfKeepsTradeoffAStrictToNavidromeWhenServerExists() {
+        val navSong = song(1L, "Nav Track", albumId = 10L, album = "Nav Album", dateAdded = 100L)
+            .copy(onlineSource = "navidrome", onlineId = "nv1")
+        val navAlbum = Album(id = navSong.albumIdentityId(), name = "Nav Album", artist = "Artist", songCount = 1, year = "2024")
+        val localOnlySong = Song(
+            id = -200L,
+            title = "Phone Track",
+            artist = "Local Artist",
+            album = "Local Album",
+            albumId = -200L,
+            duration = 200_000L,
+            path = "content://tree/doc/local.flac",
+            fileName = "local.flac",
+            dateAdded = 9_999L,
+            dateModified = 9_999L
+        )
+        val dualCatalog = MusicCatalog(
+            server = listOf(navSong),
+            phone = listOf(localOnlySong)
+        )
+
+        val shelf = buildHomeAlbumShelfData(
+            catalog = dualCatalog,
+            libraryAlbums = listOf(navAlbum),
+            librarySongs = listOf(navSong),
+            limit = 10
+        )
+        assertEquals(1, shelf.totalAlbumCount)
+        assertEquals(listOf("Nav Album"), shelf.items.map { it.album.name })
     }
 
     @Test

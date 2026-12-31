@@ -61,7 +61,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -877,7 +876,6 @@ private fun CompactBottomDock(
     val compactDockHeight = if (os4Style) 54.dp else 64.dp
     val compactControlSize = if (os4Style) 54.dp else androidx.compose.ui.unit.lerp(64.dp, 60.dp, collapse)
     val compactIconScale = 1f - 0.14f * collapse
-    val showCompactLyrics = mergeSearch || LocalConfiguration.current.smallestScreenWidthDp >= 600
     val isHomeSelected = currentTabRoute == Screen.Home.route
     val leftIcon = currentTab?.icon ?: if (isHomeSelected) EllaIcons.HomeOutline else EllaIcons.Music1
     val leftLabel = currentTab?.label ?: if (isHomeSelected) stringResource(R.string.tab_home) else stringResource(R.string.tab_library)
@@ -909,11 +907,11 @@ private fun CompactBottomDock(
                 song = song,
                 isPlaying = isPlaying,
                 progress = progress,
-                lyricText = if (showCompactLyrics) lyricText else null,
-                lyricTranslation = if (showCompactLyrics) lyricTranslation else null,
-                lyricProgress = if (showCompactLyrics) lyricProgress else 0f,
+                lyricText = lyricText,
+                lyricTranslation = lyricTranslation,
+                lyricProgress = lyricProgress,
                 lyricPositionMs = lyricPositionMs,
-                lyricTiming = if (showCompactLyrics) lyricTiming else null,
+                lyricTiming = lyricTiming,
                 coverRotationEnabled = coverRotationEnabled,
                 albumArtUri = albumArtUri,
                 loadCoverArt = loadCoverArt,

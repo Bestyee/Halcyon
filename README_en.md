@@ -276,6 +276,12 @@ Keys are full MV file names, values are seconds. Positive delays captions/lyrics
 
 ## 🛠 Build
 
+### Local Kano builds
+
+Use **Debug** for frequent device installs and **Release** for final checks and packaging. Both use `com.ella.music.kano`. See the [build and install guide (Chinese)](docs/arm64-release.md).
+
+### Upstream application ID (`com.ella.music`)
+
 ```bash
 git clone https://github.com/Kifranei/Halcyon.git
 cd Halcyon

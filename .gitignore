@@ -28,3 +28,4 @@ local.properties
 HANDOFF*.md
 extract_mf.js
 mf_extracted.js
+/tools/__pycache__/

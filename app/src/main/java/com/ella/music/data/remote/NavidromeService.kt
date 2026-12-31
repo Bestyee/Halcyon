@@ -757,7 +757,7 @@ private fun parsePrimaryStructuredLyric(entry: JSONObject): List<LyricLine> {
                 val value = lineObj.optString("value").trim()
                 if (value.isEmpty()) continue
                 val startMs = if (synced || lineObj.has("start")) lineObj.optLong("start", 0L).coerceAtLeast(0L) else i * 3_000L
-                result += LyricLine(timeMs = startMs, text = value, words = emptyList(), hasExplicitWordTiming = false)
+                result += LyricLine(timeMs = startMs, text = value, endMs = lineObj.optLong("end").takeIf { it > startMs })
             }
         }
         return result.sortedBy { it.timeMs }
@@ -777,8 +777,7 @@ private fun parsePrimaryStructuredLyric(entry: JSONObject): List<LyricLine> {
         plainLines += LyricLine(
             timeMs = startMs,
             text = value,
-            words = emptyList(),
-            hasExplicitWordTiming = false
+            endMs = lineObj.optLong("end").takeIf { it > startMs }
         )
     }
     return plainLines

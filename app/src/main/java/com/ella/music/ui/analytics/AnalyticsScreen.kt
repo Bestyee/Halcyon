@@ -52,7 +52,8 @@ fun AnalyticsScreen(
 ) {
     val context = LocalContext.current
     val replay = replayPalette()
-    val songs by mainViewModel.songs.collectAsState()
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
+    val songs = remember(catalog) { catalog.tracks(com.ella.music.data.MusicScope.All) }
     val playbackStats by mainViewModel.playbackStats.collectAsState()
     val playbackHistory by mainViewModel.playbackHistory.collectAsState()
     val dailyListenMs by mainViewModel.dailyListenMs.collectAsState()

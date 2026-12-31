@@ -113,6 +113,7 @@ internal fun AppleMusicLyricsView(
     reserveExtraLyricSpace: Boolean = false,
     singleLine: Boolean = false,
     followWordFocus: Boolean = false,
+    autoWordTiming: Boolean = false,
     showBackgroundText: Boolean = true,
     linePresentation: ((Int, LyricLine) -> MiniLyricLinePresentation?)? = null,
     modifier: Modifier = Modifier
@@ -146,10 +147,9 @@ internal fun AppleMusicLyricsView(
         .collectAsState(initial = residentPreferences?.blockAlign ?: SettingsManager.PLAYER_LYRIC_BLOCK_ALIGN_TOP)
     val fauxWordTimingEnabled by remember(context) { SettingsManager.getInstance(context).playerLyricFauxWordTiming }
         .collectAsState(initial = residentPreferences?.fauxWordTiming ?: false)
-    // #781 「逐行歌词逐字化」: line-timed rows can be swept like real karaoke once each line
-    // carries synthesized per-word timings.
-    val renderedLyrics = remember(lyrics, fauxWordTimingEnabled) {
-        if (fauxWordTimingEnabled) lyrics.withPlayerFauxWordTiming() else lyrics
+    val useWordTiming = autoWordTiming || fauxWordTimingEnabled
+    val renderedLyrics = remember(lyrics, useWordTiming) {
+        if (useWordTiming) lyrics.withPlayerFauxWordTiming() else lyrics
     }
     val sustainThresholdMs by remember(context) {
         SettingsManager.getInstance(context).appleMusicLyricsSustainThresholdMs
@@ -184,7 +184,7 @@ internal fun AppleMusicLyricsView(
     // are not a scrolling timeline: render every row as a readable, centered card instead of
     // pinning the first row to the normal lyric focus offset.
     val singleTimestampTimeline = renderedLyrics.firstOrNull()?.timeMs?.let { timestamp ->
-        renderedLyrics.all { it.timeMs == timestamp }
+        renderedLyrics.all { it.timeMs == timestamp && !it.hasExplicitWordTiming }
     } == true
     if (singleTimestampTimeline) {
         Box(modifier = modifier.fillMaxSize().lyricViewportEdges(edgeFeatherEnabled, userScrollEnabled).playerLyricPerspective(perspectiveEffectEnabled, perspectiveYAngle, lyricTextAlign), contentAlignment = Alignment.Center) {
@@ -229,7 +229,7 @@ internal fun AppleMusicLyricsView(
                         showPrimaryText = presentation?.showPrimaryText ?: true,
                         onClick = { onLineClick(line) },
                         onDoubleClick = effectiveLineDoubleClick,
-                        onLongClick = { onLineLongClick(line) },
+                        onLongClick = { onLineLongClick(lyrics[index]) },
                         onWordClick = if (wordSeekEnabled && !line.isOpeningMetadata) {
                             { positionMs -> onLineClick(line.copy(timeMs = positionMs)) }
                         } else null,
@@ -499,6 +499,7 @@ internal fun AppleMusicLyricsView(
             bottomContentPadding
         }
         androidx.compose.runtime.CompositionLocalProvider(
+            LocalKaraokeWordGlow provides autoWordTiming,
             LocalReferenceLyricMotion provides sustainMotion,
             LocalLyricSustainTailExtended provides (sustainTailMode != SettingsManager.APPLE_MUSIC_LYRICS_SUSTAIN_TAIL_IMMEDIATE)
         ) {
@@ -592,7 +593,7 @@ internal fun AppleMusicLyricsView(
                         showPrimaryText = presentation?.showPrimaryText ?: true,
                         onClick = { onLineClick(line) },
                         onDoubleClick = effectiveLineDoubleClick,
-                        onLongClick = { onLineLongClick(line) },
+                        onLongClick = { onLineLongClick(lyrics[index]) },
                         onWordClick = if (wordSeekEnabled && !line.isOpeningMetadata) {
                             { positionMs -> onLineClick(line.copy(timeMs = positionMs)) }
                         } else null,
@@ -857,10 +858,8 @@ internal fun lyricFramePositionMs(
     val live = livePositionMs?.coerceAtLeast(0L)
     if (live != null) {
         if (!playing) return live
-        // Real seeks land far from the last authoritative sample; anything within the window
-        // is engine jitter. Clamp it so a stuttering live read cannot rewind the karaoke
-        // sweep by more than the drift tolerance (#727).
-        if (abs(live - sampledMs) > seekThresholdMs) return live
+        // The controller and the UI sample may already agree after a seek or a track change.
+        if (abs(live - sampledMs) > seekThresholdMs || abs(live - displayMs) > seekThresholdMs) return live
         return live.coerceAtLeast(displayMs - backwardToleranceMs)
     }
     return nextSmoothLyricPositionMs(

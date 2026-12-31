@@ -57,8 +57,8 @@ internal class MusicAudioInfoProvider(
         if (replayGainMissingCache.contains(cacheKey)) return null
         val path = metadataPathResolver(song)
         val gain = runCatching {
-            val file = File(path)
-            if (!file.exists()) null
+            val readable = path.isContentAudioSource() || File(path).exists()
+            if (!readable) null
             else runBlocking(Dispatchers.IO) {
                 val tags = audioTagRepository.readTags(path)
                 val raw = when (safeMode) {

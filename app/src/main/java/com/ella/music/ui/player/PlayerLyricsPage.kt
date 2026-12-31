@@ -218,6 +218,7 @@ internal fun LyricsPlayerPage(
                             lyrics = lyrics,
                             currentIndex = currentLyricIndex,
                             currentPositionMs = currentPositionMs,
+                            autoWordTiming = true,
                             isPlaying = isPlaying,
                             isPaused = isPaused,
                             pageVisible = pageVisible,

@@ -79,7 +79,8 @@ internal fun AnalyticsRankingScreen(
     val view = LocalView.current
     val settings = SettingsManager.getInstance(context)
     val scope = rememberCoroutineScope()
-    val songs by mainViewModel.songs.collectAsState()
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
+    val songs = remember(catalog) { catalog.tracks(com.ella.music.data.MusicScope.All) }
     val playbackHistory by mainViewModel.playbackHistory.collectAsState()
     // The page-local range defaults to the card's configured range (#698).
     val cardRange by settings.analyticsRankingRange(kind).collectAsState(initial = "all")

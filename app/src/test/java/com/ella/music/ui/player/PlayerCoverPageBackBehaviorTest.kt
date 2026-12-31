@@ -7,34 +7,37 @@ import org.junit.Test
 
 class PlayerCoverPageBackBehaviorTest {
     @Test
-    fun largeScreenDefaultAppleMusicLyricsDoNotConsumeBack() {
-        assertFalse(
-            shouldInterceptAppleMusicLyricsBack(
-                showLyrics = true,
-                playerPageStyle = SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC,
-                preserveLyricsOnBack = true
-            )
-        )
-    }
-
-    @Test
-    fun phoneAppleMusicLyricsStillConsumeBack() {
+    fun twilightVinylFullLyricsConsumeBackToReturnToDisc() {
         assertTrue(
-            shouldInterceptAppleMusicLyricsBack(
-                showLyrics = true,
-                playerPageStyle = SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC,
-                preserveLyricsOnBack = false
+            shouldInterceptTwilightLyricsBack(
+                readingLyrics = true,
+                playerPageStyle = SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL
             )
         )
     }
 
     @Test
-    fun nonAppleMusicPagesNeverUseAppleMusicLyricsBackHandler() {
+    fun twilightVinylDiscViewDoesNotConsumeBack() {
         assertFalse(
-            shouldInterceptAppleMusicLyricsBack(
-                showLyrics = true,
-                playerPageStyle = SettingsManager.PLAYER_PAGE_STYLE_HALCYON,
-                preserveLyricsOnBack = false
+            shouldInterceptTwilightLyricsBack(
+                readingLyrics = false,
+                playerPageStyle = SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL
+            )
+        )
+    }
+
+    @Test
+    fun halfDiscAndHalcyonDoNotUseTwilightLyricsBackHandler() {
+        assertFalse(
+            shouldInterceptTwilightLyricsBack(
+                readingLyrics = true,
+                playerPageStyle = SettingsManager.PLAYER_PAGE_STYLE_HALF_DISC
+            )
+        )
+        assertFalse(
+            shouldInterceptTwilightLyricsBack(
+                readingLyrics = true,
+                playerPageStyle = SettingsManager.PLAYER_PAGE_STYLE_HALCYON
             )
         )
     }

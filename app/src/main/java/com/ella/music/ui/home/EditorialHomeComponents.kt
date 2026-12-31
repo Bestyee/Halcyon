@@ -74,8 +74,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ella.music.R
+import com.ella.music.data.LibraryAlbumAggregator
 import com.ella.music.data.LibraryNormalizer
 import com.ella.music.data.MusicCatalog
+import com.ella.music.data.MusicScope
 import com.ella.music.data.PlaybackHistoryEntry
 import com.ella.music.data.RawWaveformCache
 import com.ella.music.data.hasStructuredAlbum
@@ -87,6 +89,7 @@ import com.ella.music.data.model.Album
 import com.ella.music.data.model.AudioInfo
 import com.ella.music.data.model.LyricLine
 import com.ella.music.data.model.Song
+import com.ella.music.data.model.albumIdentityId
 import com.ella.music.data.model.playlistIdentityKey
 import com.ella.music.data.repository.RemoteAudioCache
 import com.ella.music.ui.components.ArtworkUsage
@@ -95,6 +98,9 @@ import com.ella.music.ui.components.EllaIcons
 import com.ella.music.ui.components.SafeCoverImage
 import com.ella.music.ui.components.rememberSongArtworkState
 import com.ella.music.ui.player.PlayerPalette
+import com.ella.music.ui.player.CompactKaraokeLine
+import com.ella.music.ui.player.rememberLyricFramePosition
+import com.ella.music.ui.player.withPlayerFauxWordTiming
 import com.ella.music.ui.player.loadPaletteCoverBitmap
 import com.ella.music.viewmodel.MainViewModel
 import com.ella.music.viewmodel.PlayerViewModel
@@ -121,6 +127,11 @@ internal data class EditorialAlbumItem(
     val album: Album,
     val representativeSong: Song,
     val latestAddedKey: Long
+)
+
+internal data class HomeAlbumShelfData(
+    val items: List<EditorialAlbumItem>,
+    val totalAlbumCount: Int
 )
 
 internal data class EditorialRecentSongItem(
@@ -155,16 +166,43 @@ internal fun buildSongWaveformHeights(songKey: String, barCount: Int = 38): List
     }
 }
 
+/**
+ * Tradeoff A for Home's Recently Added Albums shelf:
+ * - When a Navidrome server library exists, Home stays strictly on curated Navidrome albums.
+ * - In pure local mode (no Navidrome server tracks), Home falls back to structured local albums
+ *   while still filtering out loose untagged tracks.
+ */
+internal fun buildHomeAlbumShelfData(
+    catalog: MusicCatalog,
+    libraryAlbums: List<Album>,
+    librarySongs: List<Song>,
+    limit: Int = 10
+): HomeAlbumShelfData {
+    val (albumsSource, songsSource) = if (catalog.server.isNotEmpty()) {
+        val structuredServer = catalog.structuredTracks(MusicScope.All, forArtists = false)
+        val effectiveSongs = librarySongs.ifEmpty { structuredServer }
+        val effectiveAlbums = libraryAlbums.ifEmpty { LibraryAlbumAggregator.toAlbums(structuredServer) }
+        effectiveAlbums to effectiveSongs
+    } else {
+        val structuredLocal = catalog.structuredTracks(MusicScope.All, forArtists = false)
+        LibraryAlbumAggregator.toAlbums(structuredLocal) to structuredLocal
+    }
+    val items = buildRecentlyAddedAlbums(albums = albumsSource, songs = songsSource, limit = limit)
+    return HomeAlbumShelfData(items = items, totalAlbumCount = albumsSource.size)
+}
+
 internal fun buildRecentlyAddedAlbums(
     albums: List<Album>,
     songs: List<Song>,
     limit: Int = 10
 ): List<EditorialAlbumItem> {
     if (albums.isEmpty() || songs.isEmpty()) return emptyList()
+    val songsByIdentityId = songs.groupBy { it.albumIdentityId() }
     val songsByAlbumId = songs.groupBy { it.albumId }
     val songsByAlbumName = songs.groupBy { it.album.trim().lowercase(Locale.ROOT) }
     return albums.mapNotNull { album ->
-        val candidates = songsByAlbumId[album.id]
+        val candidates = songsByIdentityId[album.id]
+            ?: songsByAlbumId[album.id]
             ?: songsByAlbumName[album.name.trim().lowercase(Locale.ROOT)]
             ?: return@mapNotNull null
         val newest = candidates.maxWithOrNull(
@@ -512,7 +550,8 @@ internal fun HomeNowPlayingWaveformHero(
     val previewIndex = if (draggingRatio != null) {
         currentLyricIndexAt(displayPosMs, lyrics, suppressLeadingZero = false).index
     } else currentLyricIndex
-    val lyric = lyrics.getOrNull(previewIndex)?.takeIf { isCurrentSongLoaded && !it.isOpeningMetadata }
+    val timedLyrics = remember(lyrics) { lyrics.withPlayerFauxWordTiming() }
+    val lyric = timedLyrics.getOrNull(previewIndex)?.takeIf { isCurrentSongLoaded && !it.isOpeningMetadata }
     val preview = lyric?.text?.trim()?.takeIf { it.isNotEmpty() } ?: song.album
     val playing = isPlaying && isCurrentSongLoaded
     val playWhenReady by playerViewModel.playWhenReady.collectAsState()
@@ -623,11 +662,23 @@ internal fun HomeNowPlayingWaveformHero(
                             }
                         }
                     }
-                    Text(
-                        text = preview, color = Color.White.copy(alpha = 0.94f),
-                        fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+                    if (lyric != null && lyric.words.isNotEmpty() && lyric.text.isNotBlank()) {
+                        key(song.id, song.path) {
+                            val clock = rememberLyricFramePosition(
+                                displayPosMs, playing = playing && draggingRatio == null, active = animate
+                            )
+                            CompactKaraokeLine(
+                                lyric.text, lyric.words, clock, Color.White, 13, FontWeight.Medium,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = preview, color = Color.White.copy(alpha = 0.94f),
+                            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -891,8 +942,11 @@ private fun EditorialAlbumShelfCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 7.dp)
         )
+        val displayArtist = item.album.artist.ifBlank {
+            LibraryNormalizer.cleanedArtistText(item.representativeSong.artist)
+        }.replace(" • ", " · ")
         Text(
-            text = listOf(item.album.artist, item.album.year)
+            text = listOf(displayArtist, item.album.year)
                 .filter { it.isNotBlank() }
                 .joinToString(" · "),
             color = mutedColor,

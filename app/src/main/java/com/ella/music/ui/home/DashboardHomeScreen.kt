@@ -145,10 +145,16 @@ fun HomeScreen(
             .sortedWith(compareByDescending<Song> { it.dateAdded }.thenByDescending { it.dateModified })
             .take(HOME_TRACK_LIMIT)
     }
-    // Plan C: Home album shelf stays strictly structured Navidrome albums.
-    val recentAlbums = remember(albums, songs) {
-        buildRecentlyAddedAlbums(albums = albums, songs = songs, limit = 10)
+    // Tradeoff A: Navidrome albums when a server library is present; structured local albums in pure local mode.
+    val homeAlbumShelf = remember(catalog, albums, songs) {
+        buildHomeAlbumShelfData(
+            catalog = catalog,
+            libraryAlbums = albums,
+            librarySongs = songs,
+            limit = 10
+        )
     }
+    val recentAlbums = homeAlbumShelf.items
     // Plan C: Recent/Most Played and Hero resolve against all playable sources (including device songs).
     val recentPlayedItems = remember(allPlayableSongs, playbackHistory) {
         buildRecentlyPlayedItems(songs = allPlayableSongs, history = playbackHistory)
@@ -355,7 +361,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(22.dp))
                         HomeRecentAlbumsShelf(
                             albums = recentAlbums,
-                            totalAlbumCount = albums.size,
+                            totalAlbumCount = homeAlbumShelf.totalAlbumCount,
                             mainViewModel = mainViewModel,
                             isDark = isDark,
                             onAlbumClick = { albumId ->

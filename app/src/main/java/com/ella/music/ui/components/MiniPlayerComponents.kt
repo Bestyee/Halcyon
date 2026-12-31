@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.ella.music.R
 import com.ella.music.data.model.LyricWord
 import com.ella.music.data.model.Song
+import com.ella.music.ui.player.CompactKaraokeLine
 import kotlinx.coroutines.isActive
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -92,7 +93,13 @@ internal fun MiniPlayerAnimatedText(
         timing = lyricTiming
     )
     Column(modifier = modifier) {
-        AnimatedContent(
+        if (textState.showingLyric && lyricTiming != null && lyricTiming.words.isNotEmpty()) {
+            CompactKaraokeLine(
+                textState.primary, lyricTiming.words, smoothedPositionMs, MiuixTheme.colorScheme.onSurface,
+                primaryFontSize, primaryFontWeight, font = MiuixTheme.textStyles.main.fontFamily,
+                alignEnd = miniPlayerAlignEnd(lyricTiming.agent)
+            )
+        } else AnimatedContent(
             targetState = textState,
             transitionSpec = { miniPlayerTextTransition(transitionDirection) },
             label = "MiniPlayerPrimaryText",
@@ -484,8 +491,6 @@ private fun AutoScrollingMiniText(
         val textWidth = textLayout.size.width.toFloat()
         val smoothPositionMs = smoothedPositionMs.value
         val timingProgress = lyricTiming?.progressAt(smoothPositionMs)
-        // Only real per-word timing drives the karaoke sweep; a line-level lyric stays plain
-        // instead of faking a word-by-word highlight out of the whole-line duration.
         val hasWordTiming = wordTiming.isNotEmpty() && lyricTiming != null
         val safeProgress = if (highlightWithProgress && hasWordTiming) {
             miniPlayerWordProgress(

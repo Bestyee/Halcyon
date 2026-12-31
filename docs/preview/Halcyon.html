@@ -836,17 +836,329 @@ button.stRow:hover{background:#faf9f7}
 .stBrandMark svg{width:30px;height:30px;stroke-width:2.1}
 .stBrand h3{font-size:20px;font-weight:760;color:#181920;margin:0 0 4px}
 .stBrand p{font-size:12.5px;color:#7e808a;margin:0;line-height:1.5}
-.stStyleGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.stStyleGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:4px}
 .stStyleItem{background:#fff;border:1.5px solid #181c2c0e;border-radius:14px;padding:10px 6px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .stStyleItem.on{border-color:var(--red);background:#fdf6f5}
 .stStyleThumb{width:46px;height:62px;border-radius:9px;background:linear-gradient(160deg,#2c2330,#1a1c24);position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .stStyleThumb .disc{width:24px;height:24px;border-radius:50%;border:2px solid #ffffff55;background:radial-gradient(circle,#d3534c 0 24%,#1a1c24 25% 100%)}
+.stStyleThumb .halfDisc{position:absolute;top:-15px;left:50%;transform:translateX(-50%);width:30px;height:30px;border-radius:50%;border:2px solid #ffffff66;background:radial-gradient(circle,#d3534c 0 36%,#1a1c24 38% 100%);box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.stStyleThumb .halfLines{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:16px}
 .stStyleThumb .artSq{width:26px;height:26px;border-radius:5px;background:linear-gradient(135deg,#c96c62,#506896)}
 .stStyleThumb .bar{width:26px;height:3px;border-radius:2px;background:#ffffff55}
 .stStyleThumb .bar.short{width:18px;opacity:.6}
 .stStyleItem b{font-size:12px;font-weight:660;color:#1d1e25}
 .stStyleItem small{font-size:10px;color:#8a8c95;line-height:1.2}
 .stFootNote{font-size:11.5px;color:#93959e;padding:10px 6px 0;line-height:1.55}
+/* First launch */
+body:has(.onboarding){background:radial-gradient(ellipse at 20% 19%,#fff7e9,transparent 60%),linear-gradient(132deg,#f0ede8,#dbe7e7)}
+.onboarding .status{background:transparent;color:#17282b;pointer-events:none;z-index:17}
+#onboard{--sea:#175f61;--muted:#697674;position:absolute;inset:0;z-index:16;overflow:auto;overscroll-behavior:contain;color:#1b282b;
+ background:radial-gradient(ellipse 90% 38% at 26% 14%,#ffe1bb82,transparent 85%),radial-gradient(ellipse 75% 36% at 89% 20%,#cee5e8a8,transparent 90%),#faf9f6}
+.phone.onboarding:after{content:"";width:104px;height:4px;position:absolute;z-index:17;bottom:7px;left:50%;transform:translateX(-50%);background:#182024;border-radius:10px;pointer-events:none}
+.obOptional{margin-left:8px;padding:2px 6px;border-radius:6px;font-size:11px;vertical-align:2px;background:#e6f2ef;color:#226664;font-weight:550}
+#onboard[data-page=server] .obTitle{padding-block:clamp(13px,3cqh,32px)}
+#onboard[data-page=server] .obFoot{padding-top:15px}
+#onboard[data-page=server] .obForm label{margin-bottom:13px}
+.obAlbums img:only-child{transform:none}
+.obPage{display:flex;flex-direction:column;min-height:100%;padding:var(--top) clamp(18px,6.6cqw,29px) clamp(24px,4.8cqh,48px)}
+.obHead{min-height:46px;gap:16px}
+.obHead button{display:flex;align-items:center;height:42px;font-size:13px;font-weight:550;color:#526462}
+.obHead button svg{margin-left:-6px;width:21px}
+.obSteps{display:flex;gap:5px;align-items:center;flex:1}
+.obSteps i{width:7px;height:7px;border-radius:10px;background:#1a616233;transition:width .2s}
+.obSteps i.now{width:24px;background:var(--sea)}
+.obSteps i.done{background:#72a09c}
+.obIntro{margin:auto 0;text-align:center;padding:2cqh 0 3.5cqh}
+.obArt{position:relative;width:min(88%,42cqh);aspect-ratio:1.48;margin:0 auto clamp(24px,4.8cqh,48px);isolation:isolate;transform:rotate(-7deg)}
+.obSleeve{position:absolute;inset:0 auto 0 0;aspect-ratio:1;width:auto;height:100%;border-radius:3px;box-shadow:inset 0 0 0 1px #0001,1px 2px 3px #1a222c35,0 12px 21px -6px #1e3f4560}
+.obSleeve canvas{width:100%;height:100%;border-radius:inherit}
+.obSleeve:after{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#0002,#fff4 1%,transparent 2%,transparent 98%,#0001 99%,#fff4);border:1px solid #1337351c}
+.obVinyl{position:absolute;right:0;top:2%;height:96%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:repeating-radial-gradient(circle closest-side,transparent 0 1px,#06071183 1.3px 1.75px,#dbe0f530 1.95px 2.15px),conic-gradient(from 12deg,#131419,#676970 38deg,#202127 72deg,#0c0e11 122deg,#41434b 154deg,#17181b 192deg,#666972 230deg,#131418 279deg,#323336 328deg,#131419);box-shadow:inset 0 0 0 2px #121417,inset 0 0 0 3px #5e5d61,0 10px 16px -6px #19242663;animation:obSlide .8s cubic-bezier(.22,.77,.28,1)}
+.obVinyl:before{content:'';position:absolute;inset:30%;border-radius:50%;background:radial-gradient(circle,#fff9e3 0 4%,#7b3720 5% 6%,#eb8851 7% 30%,#a34924 31%,#f3975b 32% 60%,#ffe1a7 61% 62%,#e37544 63%);box-shadow:0 0 0 5px #141418,0 0 0 6px #ffffff40}
+.obVinyl:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0b1216ef 23%,#0b12165e 52%,transparent 65%)}
+@keyframes obSlide{from{transform:translateX(-44%) rotate(-26deg)}}
+.obPage h2{font-size:clamp(25px,7.1cqw,31px);letter-spacing:-.9px;font-weight:750;line-height:1.3}
+.obPage p{font-size:14px;color:var(--muted);line-height:1.6;margin:9px 0 0}
+.obGroup{display:grid;gap:12px}
+.obOption{display:flex;align-items:center;gap:14px;text-align:left;min-height:clamp(72px,9.8cqh,88px);width:100%;border-radius:19px;padding:13px 16px;background:#fff;box-shadow:0 3px 9px #26393804,inset 0 0 0 1px #20354111;transition:background .18s,box-shadow .18s}
+.obOption:hover{background:#f5f8f7}
+.obOption[aria-pressed=true]{background:#eff7f5;box-shadow:inset 0 0 0 1.6px #297476}
+.obEmblem{display:grid;place-items:center;flex:none;width:45px;height:45px;border-radius:15px;background:#d8ede9;color:#176065}
+.obEmblem.local{color:#aa562c;background:#fce8d7}
+.obEmblem svg{width:25px;height:25px;stroke-width:1.9}
+.obOption b{font-size:16px;letter-spacing:-.25px}.obOption small{display:block;color:#64716f;font-size:12px;margin-top:5px;line-height:1.4}
+.obRadio{display:grid;place-items:center;border:1.5px solid #c9cecf;border-radius:50%;width:21px;height:21px;flex:none;color:transparent}
+.obRadio svg{width:14px;height:14px;stroke-width:3}
+[aria-pressed=true] .obRadio,.obCheck[aria-checked=true] .obRadio{background:var(--sea);color:white;border-color:var(--sea)}
+.obFoot{margin-top:auto;padding-top:clamp(18px,4cqh,42px);text-align:center}
+.obPrimary{background:var(--sea);height:54px;color:white;border-radius:18px;font-size:16px;font-weight:650;display:flex;width:100%;justify-content:center;align-items:center;gap:10px;box-shadow:0 6px 15px -7px #1046475e}
+.obPrimary svg{width:19px}.obPrimary:disabled{opacity:.45;cursor:default}.obPrimary:not(:disabled):hover{background:#104e52}
+.obFoot p{font-size:12px;margin-top:14px}
+.obLink{color:var(--sea);font-size:14px;font-weight:600;min-height:44px;margin-top:5px}
+.obTitle{padding:clamp(22px,5cqh,54px) 0 3.6cqh}
+.obTitle h2{font-size:clamp(23px,6.6cqw,28px);margin-top:18px}
+.obTitle .obEmblem{width:56px;height:56px;border-radius:18px}
+.obTitle .obEmblem svg{width:30px;height:30px}
+.obForm label{font-weight:600;font-size:13px;display:block;margin-bottom:17px}
+.obForm input{cursor:text;background:#ffffffef;box-shadow:inset 0 0 0 1px #23373618;width:100%;min-height:52px;border-radius:15px;margin-top:8px;padding:0 16px;user-select:text;font-size:15px;font-weight:450}
+.obForm input:focus{outline:2px solid #237a73;outline-offset:0}
+.obForm p,.obGroup p{font-size:12px}.obForm .obError{margin:0;color:#ad3527;font-size:13px}
+.obDirs{background:#fff;padding:3px 16px;border-radius:16px}
+.obCheck{display:flex;align-items:center;gap:10px;width:100%;font-size:13px;height:48px;text-align:left}
+.obCheck+.obCheck{border-top:1px solid #23252d0b}
+.obCheck .obRadio{border-radius:6px;width:19px;height:19px}
+.obCheck small{color:#727779}
+.obAlbums{display:flex;justify-content:center;align-items:center;margin:4cqh 0 7cqh;isolation:isolate}
+.obAlbums img{width:39%;aspect-ratio:1;border-radius:13%;box-shadow:0 14px 26px -10px #1f343975,0 0 0 1px #0818281a}
+.obAlbums img:first-child{transform:translate(34%,8%) rotate(-14deg) scale(.9);z-index:-1}
+.obAlbums img:last-child{transform:translate(-34%,8%) rotate(14deg) scale(.9);z-index:-1}
+.obResult{display:flex;gap:12px;align-items:center;padding:16px 4px;border-top:1px solid #19262614;font-size:14px;font-weight:600}
+.obResult svg{color:var(--sea)}.obResult small{font-size:13px;color:#697674;font-weight:500}
+.obEnter{animation:obEnter .28s ease-out}
+@keyframes obEnter{from{opacity:.2;transform:translateY(8px)}}
+@container (max-height:720px){
+ .obHead{min-height:40px}.obIntro{padding:10px 0 22px}.obArt{width:min(78%,36cqh);margin-bottom:24px}
+ .obGroup{gap:9px}.obOption{min-height:66px;padding:10px 13px}.obFoot{padding-top:18px}.obPrimary{height:48px}
+ .obFoot p{margin-top:10px}.obTitle{padding:16px 0 18px}.obTitle h2{margin-top:13px}.obForm label{margin-bottom:12px}
+}
+@container (max-width:350px){.obOption{gap:9px;padding:10px}.obOption small{font-size:11px}.obEmblem{width:39px;height:39px}.obPage{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){.obEnter,.obVinyl{animation:none}}
+#panel.obSide{--ink:#182f34;color:var(--ink)}
+#panel.obSide .brand,#panel.obSide .reset,#panel.obSide .choice>svg{color:#226967}
+#panel.obSide h1{font-size:30px;letter-spacing:-.6px}
+#panel.obSide .stats,#panel.obSide .foot{display:none}
+#panel.obSide .label{margin-top:23px}
+#panel.obSide .compare{background:#36565310}
+#panel.obSide .compare .on{color:#195b5c}
+#panel.obSide .choice{min-height:68px}
+#panel.obSide .choice.selected svg:last-child{color:var(--sea,#176565)}
+#panel.obSide .choice small,#panel.obSide p{color:#5a6f71}
+#panel.obSide .choice.selected,#panel.obSide .choice:hover{color:#176565}
+#obNote{font-size:12px;border-top:1px solid #1e2f5818;padding-top:15px}
+#panel:not(.obSide) #obNote{display:none}
+.obOption>svg{color:#81908f;width:18px;height:18px}
+#onboard[data-page=source] .obFoot{padding-top:1cqh;margin:0 0 2.5cqh}
+#onboard[data-page=source] .obIntro{padding-bottom:5cqh}
+#onboard[data-page=source] .obGroup{margin-bottom:auto}
+#onboard[data-page=source] .obOption{min-height:clamp(70px,10.5cqh,94px)}
+#onboard[data-page=source] .obOption:hover{box-shadow:inset 0 0 0 1px #246a6977}
+#onboard:focus{outline:none}
+/* Twilight Vinyl */
+#hero .info{cursor:pointer}
+body:has(.inVinyl){background:radial-gradient(ellipse at 25% 24%,#fbf4ee,transparent 62%),linear-gradient(135deg,#e7eafa,#eee7ec 52%,#dbdeed)}
+.phone.inVinyl .status{background:transparent!important;color:white!important;z-index:8;pointer-events:none;transition:opacity .32s}
+.phone.inVinyl .status .battery{background:white!important;color:#323044!important}
+.inVinyl .battery:after{background:#fffc}
+#twilight{position:absolute;inset:0;z-index:7;background:#2c293f;color:#fff;outline:0;isolation:isolate;overflow:hidden;user-select:none;
+ --rim:clamp(17px,6.8cqw,33px);--control:clamp(50px,7.9cqh,68px);--lyric:21px;--slot:clamp(32px,5.1cqh,48px);
+ display:flex;flex-direction:column;align-items:center;padding:var(--top) var(--rim) clamp(25px,4cqh,42px)}
+#twilight:after{content:"";position:absolute;bottom:7px;width:30%;height:4px;background:#fffd;border-radius:6px;pointer-events:none}
+.twSky{position:absolute;inset:0;z-index:-2;transition:opacity .85s ease;opacity:0}
+.twSky.show{opacity:1}
+/* Full-lyrics frosted fluted-glass atmosphere + standalone Half-Disc Twilight ambient mesh */
+.twArtBg{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .55s ease}
+#twilight:is(.reading,.halfdisc) .twArtBg{opacity:1}
+.twArtImg,.twFxCanvas,.twMeshCanvas{position:absolute;inset:-6%;width:112%;height:112%;object-fit:cover;opacity:0;transition:opacity .48s ease,filter .55s ease,transform .45s ease-out;will-change:opacity,transform}
+.twFxCanvas{inset:-4%;width:108%;height:108%;object-fit:fill;filter:blur(2.4px);transform:translate3d(0,var(--art-shift,0px),0)}
+.twMeshCanvas{inset:-10%;width:120%;height:120%;filter:blur(26px) saturate(1.22);transform:scale(1.04)}
+.twAura,.twArtWash,.twArtGrain{position:absolute;inset:0;pointer-events:none;transition:background .55s ease,opacity .55s ease}
+.twAura{mix-blend-mode:screen;opacity:var(--aura-alpha,.34);background:radial-gradient(ellipse 68% 44% at 16% 24%,var(--aura1,hsla(216 70% 60%/.34)),transparent 74%),radial-gradient(ellipse 72% 48% at 84% 74%,var(--aura2,hsla(28 65% 58%/.26)),transparent 76%)}
+.twArtGrain{opacity:.045;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* Twilight Vinyl 2.0 Full Lyrics: Softened frosted fluted-glass curtain */
+#twilight.reading .twFxCanvas.show{opacity:.92}
+#twilight.reading .twArtImg,#twilight.reading .twMeshCanvas{opacity:0!important}
+#twilight.reading .twAura{opacity:calc(var(--aura-alpha,.34) * .72)}
+#twilight.reading .twArtWash{background:radial-gradient(ellipse 74% 68% at 50% 48%,rgba(8,7,18,var(--flute-scrim,.28)) 0%,rgba(7,6,16,.44) 100%),linear-gradient(180deg,rgba(8,7,18,.56) 0%,rgba(8,7,18,.12) 20%,rgba(8,7,18,.14) 76%,rgba(6,5,14,.84) 100%)}
+/* Standalone Theme: Half-Disc Twilight (peeking spinning vinyl + multi-quadrant ambient mesh) */
+#twilight.halfdisc .twMeshCanvas{opacity:.92}
+#twilight.halfdisc .twArtImg{filter:blur(22px) saturate(var(--hd-sat,1.12)) brightness(var(--hd-bright,.74)) contrast(.96);transform:translate3d(0,var(--art-shift,0px),0) scale(1.06)}
+#twilight.halfdisc .twArtImg.show{opacity:.38}
+#twilight.halfdisc .twFxCanvas{opacity:0!important}
+#twilight.halfdisc .twArtWash{background:radial-gradient(ellipse 75% 28% at 50% 8%,rgba(255,255,255,.09),transparent 72%),radial-gradient(ellipse 84% 62% at 50% 54%,rgba(8,7,18,var(--hd-scrim,.28)) 0%,rgba(7,5,16,.66) 100%),linear-gradient(180deg,rgba(8,7,18,.42) 0%,rgba(8,7,18,.16) 32%,rgba(6,5,15,.84) 100%)}
+.twHead{width:calc(100% + 24px);height:clamp(38px,6cqh,55px);flex:none;font-size:13px;font-weight:600;letter-spacing:1px;text-shadow:0 1px 4px #25213322;position:relative;z-index:5;pointer-events:none}
+.twHead>*{pointer-events:auto}
+.twHead button,.twKeys button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;transition:transform .15s,background .2s,color .2s}
+.twHeadRight{display:flex;align-items:center;gap:2px}
+#twTrBtn{width:34px;height:34px;font-size:12.5px;font-weight:650;letter-spacing:0;color:rgba(255,255,255,.88);background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+#twTrBtn[aria-pressed="false"]{color:rgba(255,255,255,.45);background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+#twTrBtn[hidden]{display:none}
+/* Frameless spinning mini-vinyl header in full lyrics mode */
+.twHead .twMiniHead{display:flex;align-items:center;gap:9px;width:auto;max-width:66%;height:40px;padding:4px 10px 4px 6px;border-radius:999px;background:transparent;text-align:left;letter-spacing:0}
+.twHead .twMiniHead:hover{background:rgba(255,255,255,.1)}
+.twHead .twMiniHead[hidden]{display:none}
+#twMiniCover{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 2.5px #121118,0 0 0 3.2px rgba(255,255,255,.22),0 3px 10px rgba(0,0,0,.42);animation:twRevolve 20s linear infinite}
+.paused #twMiniCover{animation-play-state:paused}
+.twMiniText{min-width:0;display:flex;flex-direction:column;line-height:1.22}
+#twMiniName{font-size:13.5px;font-weight:650;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.45)}
+#twMiniArtist{font-size:11px;font-weight:450;color:rgba(255,255,255,.68);margin-top:1px;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+.twArcMeta{position:absolute;top:calc(var(--top) + 14.2cqh);left:50%;transform:translateX(-50%);z-index:5;display:none;flex-direction:column;align-items:center;max-width:74%;padding:5px 14px;border-radius:999px;text-align:center;color:#fff;cursor:pointer;transition:opacity .32s,background .2s}
+.twArcMeta:active{transform:translateX(-50%) scale(.97)}
+.twArcMeta:hover{background:rgba(255,255,255,.1)}
+#twilight.halfdisc .twArcMeta{display:flex}
+#twArcName{font-size:14px;font-weight:680;letter-spacing:.2px;text-shadow:0 1px 10px rgba(0,0,0,.48);max-width:100%}
+#twArcArtist{font-size:11.5px;color:rgba(255,255,255,.7);margin-top:2px;max-width:100%}
+.twHead svg{width:26px;height:26px}.twHead #twMore svg{stroke-width:3.4}
+#twilight button:focus-visible,#twSeek:focus-visible{outline-color:white}
+.twHead button:hover,.twKeys button:hover{background:#fff2}
+.twHead,.twFoot{transition:opacity .28s ease,transform .32s ease}
+.twDeck{flex:1.65;min-height:0;width:100%;display:grid;place-items:center;position:relative;container-type:size;z-index:2;transition:opacity .42s ease}
+#twRecord{position:absolute;width:min(81cqw,92cqh);aspect-ratio:1;touch-action:pan-y;border-radius:50%;transition:transform .62s cubic-bezier(.22,1,.36,1),opacity .48s ease,filter .48s ease}
+#twRecord:active{transform:scale(.975)}
+.twDisc,.twDisc:before,.twSpin,.twDisc:after{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.twDisc{background:#101017;box-shadow:0 20px 28px -8px #110e2466,0 6px 10px -2px #110b2044,0 1px 1px 1px #17141d,inset 0 1px 1px #ffffff6b}
+.twDisc:before{content:"";inset:1%;background:conic-gradient(from 15deg,#0c0b10,#26232c 28deg,#111116 72deg,#35343e 111deg,#15151c 137deg,#090911 168deg,#23242d 213deg,#0e0d12 246deg,#3b3b44 287deg,#17161c 319deg,#0c0b10)}
+.twSpin{inset:1%;background:repeating-radial-gradient(circle closest-side,#01000850 0 .6px,#ffffff12 .95px 1.22px,transparent 1.45px 2.1px),repeating-radial-gradient(circle closest-side,transparent 0 12.7%,#03010b85 13%,#fff2 13.6%,transparent 14.4%),conic-gradient(from 25deg,#fff0 0deg,#fff2 10deg,#fff0 21deg,#fff0 139deg,#fff1 169deg,#fff0 191deg,#fff0);
+ animation:twRevolve 23s linear infinite}
+@keyframes twRevolve{to{transform:rotate(360deg)}}
+.paused .twSpin{animation-play-state:paused}
+.twSpin:before{content:"";position:absolute;inset:2%;border-radius:50%;background:repeating-conic-gradient(#fff5 0 .56deg,transparent .65deg 2.6deg);mask:radial-gradient(circle closest-side,transparent 98.8%,#000 99%)}
+.twDisc:after{content:"";box-shadow:inset 0 0 0 1px #ffffff26;background:conic-gradient(from 35deg,#fff0 0deg,#fff2 12deg,#fff0 23deg,#fff0 166deg,#ffffff1a 194deg,#fff0 218deg,#fff0);mix-blend-mode:screen}
+#twCover{position:absolute;inset:18.1%;width:63.8%;aspect-ratio:1;box-shadow:0 0 0 4px #121117,0 0 0 5px #ffffff2b,0 0 0 8px #08070cad;border-radius:50%;pointer-events:none}
+#twArm{position:absolute;inset:-9% -16% auto auto;width:38%;height:84%;overflow:visible;pointer-events:none;stroke:none;filter:drop-shadow(2px 4px 3px #09081473);transition:opacity .42s ease,transform .48s ease}
+#twNeedle{transform-origin:86px 35px;transition:transform .65s cubic-bezier(.35,.02,.17,1);transform:rotate(var(--groove,0deg))}
+.paused #twNeedle,.twChanging #twNeedle{transform:rotate(-15deg)}
+.twMeta{flex:none;width:100%;text-align:center;padding:1cqh 0}
+#twName{font-size:clamp(20px,5.65cqw,24px);font-weight:700;letter-spacing:-.4px;line-height:1.35;text-shadow:0 2px 9px #180d2038}
+#twArtist{color:#ffffffc7;font-size:clamp(13px,3.65cqw,16px);line-height:1.5;margin:5px 0 0}
+#twWords{width:calc(100% + 12px);flex:1;min-height:0;display:grid;place-content:center;grid-template-columns:100%;text-align:center;font-family:var(--tw-font,inherit);position:relative;transition:transform .4s}
+.twNeighbor{height:var(--slot);line-height:var(--slot);opacity:.43;font-size:clamp(13px,3.8cqw,16px);font-weight:500}
+/* Both transports share a slot so toggling controls never moves the lyrics. */
+.twWaveSlot{position:relative;width:72cqw;height:0;flex:none}
+.twWaveZone{position:absolute;inset:clamp(16px,2.6cqh,26px) 0 auto;height:clamp(50px,7.2cqh,68px);opacity:0;pointer-events:none;transition:opacity .15s}
+.quiet .twWaveZone{opacity:1;pointer-events:auto;transition:opacity .34s .15s}
+#twWave{width:100%;height:100%;display:block;mask-image:linear-gradient(90deg,#0002,#000 13% 87%,#0002);pointer-events:none}
+#twScrub{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:none;appearance:none}
+#twScrub::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+#twScrub::-moz-range-thumb{width:1px;border:0}
+.twWaveZone:has(:focus-visible){outline:1px solid #fff9;outline-offset:2px;border-radius:10px}
+.twCenter{display:grid;justify-items:center;align-content:center;min-height:var(--slot);padding:2px 0;gap:3px}
+#twFocus{width:100%;display:flex;overflow:hidden;justify-content:safe center;line-height:1.55;font-weight:700;font-size:min(var(--lyric),5.45cqw);white-space:pre}
+#twInk{display:inline-flex;flex:none;align-items:baseline;direction:ltr;will-change:transform;transition:transform .22s linear}
+#twInk span,#twFull .active span{display:inline-block;color:transparent;background:linear-gradient(90deg,#fff var(--lit,0%),#ffffffa6 var(--lit,0%));background-clip:text;-webkit-background-clip:text}
+#twInk .sung,#twFull .active .sung{color:#fff}
+#twInk .sing,#twFull .active .sing{filter:drop-shadow(0 0 4px #fff6);transform:translateY(-1.2px)}
+#twWords:disabled{cursor:default;pointer-events:none}
+#twWords:disabled #twInk{font-size:15px;font-weight:500;opacity:.65;letter-spacing:1px}
+#twTranslation{font-size:clamp(12px,3.6cqw,15px);opacity:.83;max-width:100%}
+#twTranslation:empty{display:none}
+.twFoot{width:100%;flex:none;padding:0 0 1cqh;position:relative;isolation:isolate}
+.twFoot:before{content:"";position:absolute;inset:-5cqh calc(-1 * var(--rim)) -8cqh;z-index:-1;pointer-events:none;background:linear-gradient(transparent,#100c2040 40%,#0805197d)}
+#twSeek{display:block;width:100%;height:40px;appearance:none;background:transparent;touch-action:none;cursor:pointer}
+#twSeek::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,white var(--played),#ffffff42 var(--played))}
+#twSeek::-webkit-slider-thumb{appearance:none;width:10px;height:10px;margin-top:-3px;border-radius:50%;background:white;box-shadow:0 0 10px #ffffff5e;transition:transform .2s}
+#twSeek:active::-webkit-slider-thumb{transform:scale(1.5)}
+#twSeek::-moz-range-track{height:4px;border-radius:4px;background:#ffffff42}
+#twSeek::-moz-range-progress{background:white;height:4px}
+#twSeek::-moz-range-thumb{border:none;background:white;height:10px;width:10px}
+.twTimes{position:absolute;inset:32px 0 auto;pointer-events:none;font-size:12px;line-height:16px;color:#ffffffbc;font-variant-numeric:tabular-nums;letter-spacing:.3px;transition:color .18s}
+#twSeek:is(:active,:focus-visible)+.twTimes{color:white}
+.twKeys{margin:clamp(13px,2.6cqh,26px) -10px 0}
+.twKeys svg{width:25px;height:25px}
+.twKeys :is(.prev,.next) svg{width:28px;height:28px}
+.twKeys .toggle,.twKeys .toggle:hover{width:var(--control);height:var(--control);background:white;color:#292437;box-shadow:0 7px 23px #10051c33}
+.twKeys .toggle svg{width:48%;height:48%}
+.twKeys button:active{transform:scale(.9)}
+#twLike[aria-pressed=true] svg{fill:#ff8191;stroke:#ff8191}
+#twilight.quiet .twHead,#twilight.quiet .twFoot,.inVinyl:has(.quiet) .status{opacity:0;pointer-events:none}
+#twilight:is(.reading,.halfdisc).quiet .twHead{opacity:.72;pointer-events:none;transform:none}
+#twilight:is(.reading,.halfdisc).quiet .twHead>*{pointer-events:auto}
+#twilight.halfdisc.quiet .twArcMeta{opacity:.72}
+.inVinyl:has(:is(.reading,.halfdisc).quiet) .status{opacity:.72}
+.quiet .twHead{transform:translateY(-8px)}.quiet .twFoot{transform:translateY(12px)}
+/* Compact live waveform bar in full lyrics & standalone half-disc footer */
+.twMiniWaveRow{display:none;align-items:center;gap:10px;height:28px;margin-bottom:4px}
+.twMiniWaveRow time{font-size:11px;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums;min-width:34px;letter-spacing:.2px}
+.twMiniWaveRow time:last-child{text-align:right}
+.twMiniWaveWrap{position:relative;flex:1;height:26px}
+#twLrcWave{width:100%;height:100%;display:block;pointer-events:none}
+#twLrcScrub{position:absolute;inset:-6px 0;width:100%;height:calc(100% + 12px);opacity:0;cursor:ew-resize;touch-action:none;appearance:none}
+#twLrcScrub::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+#twLrcScrub::-moz-range-thumb{width:1px;border:0}
+.twMiniWaveWrap:has(:focus-visible){outline:1px solid #fff9;outline-offset:3px;border-radius:8px}
+#twilight:is(.reading,.halfdisc) #twSeek,#twilight:is(.reading,.halfdisc) .twTimes{display:none}
+#twilight:is(.reading,.halfdisc) .twMiniWaveRow{display:flex}
+#twilight:is(.reading,.halfdisc) .twFoot{padding:0 0 .4cqh;z-index:4}
+#twilight:is(.reading,.halfdisc) .twFoot:before{background:linear-gradient(transparent,rgba(8,6,18,.5) 46%,rgba(6,4,14,.84))}
+#twilight:is(.reading,.halfdisc) .twKeys{margin-top:clamp(6px,1.4cqh,12px)}
+#twilight:is(.reading,.halfdisc) .twKeys .toggle,#twilight:is(.reading,.halfdisc) .twKeys .toggle:hover{width:clamp(44px,6.2cqh,52px);height:clamp(44px,6.2cqh,52px);background:rgba(255,255,255,.15);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),0 6px 20px rgba(8,5,20,.28)}
+#twilight:is(.reading,.halfdisc) .twKeys .toggle:hover{background:rgba(255,255,255,.24)}
+#twilight:is(.reading,.halfdisc) .twWaveSlot{z-index:3}
+#twilight:is(.reading,.halfdisc) .twWaveZone{inset:clamp(12px,2cqh,22px) 0 auto;height:clamp(44px,6.2cqh,58px)}
+#twFull{position:absolute;inset:calc(var(--top) + 7cqh) 0 calc(var(--control) + 11.8cqh);z-index:3;overflow:auto;padding:24cqh clamp(22px,8.5cqw,40px) 30cqh;mask-image:linear-gradient(transparent,#000 14% 85%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 14% 85%,transparent);overscroll-behavior:contain;scrollbar-width:none;transition:inset .35s ease}
+#twFull::-webkit-scrollbar{display:none}
+#twilight:is(.reading,.halfdisc).quiet #twFull{bottom:clamp(84px,12cqh,114px)}
+#twilight.halfdisc #twFull{top:calc(var(--top) + 20.5cqh);padding-top:15cqh;mask-image:linear-gradient(transparent,#000 14% 85%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 14% 85%,transparent)}
+#twFull button{position:relative;display:block;margin-inline:auto;max-width:100%;text-align:center;font:560 clamp(17px,5.05cqw,22px)/1.56 var(--tw-font);letter-spacing:.2px;opacity:.46;padding:12.5px 4px;width:100%;text-wrap:balance;overflow-wrap:anywhere;transform:scale(.97);transition:opacity .44s ease,transform .44s cubic-bezier(.22,1,.36,1),filter .44s ease}
+#twFull button[data-d="1"]{opacity:.52;filter:none;transform:scale(.98)}
+#twFull button[data-d="2"]{opacity:.34;filter:blur(.4px);transform:scale(.962)}
+#twFull button[data-d="3"]{opacity:.21;filter:blur(.85px);transform:scale(.946)}
+#twFull.browsing button:not(.active){opacity:.62;filter:none;transform:scale(.98)}
+#twFull.browsing button.previewed{opacity:.96;transform:scale(1.015)}
+#twFull button:hover{opacity:.92;filter:none}
+#twFull button.active{opacity:1;font-weight:720;filter:none;transform:scale(1.065);text-shadow:0 0 22px var(--glow-text,rgba(255,255,255,.34)),0 2px 14px rgba(6,4,16,.52)}
+#twFull button.active:before{content:"";position:absolute;inset:2px -14px;border-radius:999px;background:radial-gradient(ellipse 68% 85% at 50% 50%,var(--glow-band,rgba(255,255,255,.13)),transparent 74%);pointer-events:none;z-index:-1}
+#twFull .active span{white-space:pre}
+#twFull small{display:block;font-size:clamp(12.5px,3.5cqw,14.5px);font-weight:450;opacity:.78;margin-top:4px;letter-spacing:.15px}
+#twilight.noTr #twFull small,#twilight.noTr #twTranslation{display:none}
+.twEmptyLrc{display:grid;place-items:center;gap:12px;height:100%;text-align:center;color:rgba(255,255,255,.66);font-size:15px;letter-spacing:1.2px}
+/* Intro / interlude breathing dots */
+.twInterlude{position:absolute;left:50%;transform:translate(-50%,-50%);z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none;opacity:.85}
+.twInterlude[hidden]{display:none}
+.twInterlude i{display:block;width:6px;height:6px;border-radius:50%;background:var(--glow-dot,#fff);box-shadow:0 0 10px var(--glow-text,rgba(255,255,255,.45));animation:twDot 1.6s ease-in-out infinite}
+.twInterlude i:nth-child(2){animation-delay:.22s}
+.twInterlude i:nth-child(3){animation-delay:.44s}
+.paused .twInterlude i{animation-play-state:paused}
+@keyframes twDot{0%,100%{opacity:.28;transform:scale(.82)}50%{opacity:1;transform:scale(1.18)}}
+/* Browsing center time-guide line */
+.twSeekGuide{position:absolute;left:14px;right:14px;transform:translateY(-50%);z-index:4;display:flex;align-items:center;gap:8px;pointer-events:none;opacity:0;transition:opacity .24s ease}
+.twSeekGuide.show{opacity:1}
+#twGuideTime{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.88);background:rgba(12,10,24,.52);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:2px 7px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.twSeekGuide i{flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.32),transparent 18% 82%,rgba(255,255,255,.32))}
+#twGuidePlay{pointer-events:auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.26)}
+#twGuidePlay:hover{background:rgba(255,255,255,.3)}
+#twGuidePlay svg{width:13px;height:13px;margin-left:1px}
+#twilight:is(.reading,.halfdisc) :is(.twMeta,#twWords){opacity:0;visibility:hidden;pointer-events:none}
+#twilight.reading .twDeck{opacity:0;visibility:hidden;pointer-events:none}
+#twilight.halfdisc .twDeck{opacity:1;visibility:visible;pointer-events:none;z-index:3}
+#twilight.halfdisc #twRecord{pointer-events:auto;cursor:pointer;opacity:.76;transform:translateY(calc(-50cqh - 58px)) scale(.82);filter:brightness(.92) drop-shadow(0 12px 24px rgba(5,4,14,.55))}
+#twilight.halfdisc #twRecord:hover{opacity:.9;transform:translateY(calc(-50cqh - 53px)) scale(.835);filter:brightness(1) drop-shadow(0 14px 26px rgba(5,4,14,.6))}
+#twilight.halfdisc #twRecord:active{transform:translateY(calc(-50cqh - 55px)) scale(.81)}
+#twilight.halfdisc #twArm{opacity:0;transform:translate(16px,-16px) rotate(-18deg)}
+#twModes[hidden]{display:none}
+#twThemeSwitch{margin:10px 0 10px}
+#twSide{width:286px;max-height:94dvh;overflow:auto;color:#272639;padding:8px 5px}
+#twSide .brand,#twSide .reset{color:#685477}
+#twSide h1{margin:15px 0 9px;font-size:30px}
+#twSide p{line-height:1.7;color:#6c667c}
+#twSide .compare{background:#4c304d10;margin:18px 0}
+#twSide .compare .on{color:#523965}
+.twCaption{font-size:12px;letter-spacing:.5px;font-weight:600;color:#645e73;margin:22px 0 10px}
+#twSamples{display:grid;gap:4px}
+#twSamples button{gap:12px;padding:9px 12px 9px 9px;border-radius:14px;text-align:left;min-width:0}
+#twSamples button:hover{background:#fff7}
+#twSamples button[aria-pressed=true]{background:#fffd;box-shadow:0 3px 15px #35314d09}
+#twSamples img{width:42px;height:42px;border-radius:9px}
+#twSamples b{font-size:14px;font-weight:650}
+#twSamples small{display:block;margin-top:4px;color:#777084;font-size:12px}
+#twSamples svg{width:18px;color:#705782;opacity:.6}
+#twSamples [aria-pressed=true] svg{opacity:1}
+#twSide .foot{font-size:12px;margin:18px 0 0;border-top:1px solid #3025411a;padding-top:14px}
+#twModes button:disabled{opacity:.4;cursor:default}
+@media(min-width:660px) and (max-width:800px){
+ main:has(.inVinyl){gap:28px;padding-inline:18px}
+ main:has(.inVinyl) #twSide{display:block;width:clamp(213px,35vw,273px);flex:none}
+}
+@container (max-height:680px){
+ #twilight{padding-bottom:25px;--slot:30px;--control:50px}
+ .twKeys{margin-top:8px}.twMeta{padding:0}#twArtist{margin-top:2px}
+ .twDeck{flex:1.5}
+ #twFull{bottom:150px}
+}
+@container (max-height:530px){
+ #twilight{overflow-y:auto;display:block;min-height:100%}.twDeck{height:190px}#twWords{height:135px;width:100%}
+ #twilight.reading{display:flex}.reading .twFoot{margin-top:auto}.reading .twDeck,.reading .twMeta,.reading #twWords{display:none}
+}
+@media(prefers-reduced-motion:reduce){#twilight *{animation:none!important;transition:none!important}}
 </style></head><body>
 <main>
 <div class="phone" id="phone">
@@ -890,14 +1202,122 @@ button.stRow:hover{background:#faf9f7}
 </div>
 <div id="shade" hidden><div id="sheet"><div class="spread" style="margin-bottom:10px"><h2 id="sheetTitle"></h2><button class="icon close" data-i="x" aria-label="关闭"></button></div><div id="items"></div></div></div>
 <div id="toast" role="status"></div>
+<section id="onboard" tabindex="-1" aria-label="首次使用" hidden></section>
+<section id="twilight" aria-label="暮光黑胶 2.0" hidden tabindex="-1">
+ <div class="twSky"></div><div class="twSky"></div>
+ <div class="twArtBg" aria-hidden="true">
+  <canvas class="twMeshCanvas" id="twMeshCanvas" width="180" height="360"></canvas>
+  <img class="twArtImg" id="twArtImgA" alt="">
+  <img class="twArtImg" id="twArtImgB" alt="">
+  <canvas class="twFxCanvas" id="twFxA" width="360" height="720"></canvas>
+  <canvas class="twFxCanvas" id="twFxB" width="360" height="720"></canvas>
+  <div class="twAura"></div>
+  <div class="twArtWash"></div>
+  <div class="twArtGrain"></div>
+ </div>
+ <div class="spread twHead">
+  <button id="twBack" data-i="down" aria-label="收起播放器"></button>
+  <button id="twLyricTitle" class="twMiniHead" hidden aria-label="返回黑胶唱片">
+   <img id="twMiniCover" alt="">
+   <span class="twMiniText"><span class="ell" id="twMiniName"></span><span class="ell" id="twMiniArtist"></span></span>
+  </button>
+  <div class="twHeadRight">
+   <button id="twTrBtn" type="button" hidden aria-pressed="true" aria-label="显示或隐藏歌词翻译">译</button>
+   <button id="twMore" data-i="more" aria-label="更多操作"></button>
+  </div>
+ </div>
+ <button class="twArcMeta" id="twArcMeta" aria-label="歌曲选项">
+  <span class="ell" id="twArcName"></span>
+  <span class="ell" id="twArcArtist"></span>
+ </button>
+ <div class="twDeck">
+  <button id="twRecord" aria-label="暂停">
+   <span class="twDisc"><span class="twSpin"></span></span>
+   <img id="twCover" alt="">
+   <svg id="twArm" viewBox="0 0 114 252" aria-hidden="true">
+    <defs>
+     <linearGradient id="twSteel" x2="1" y2=".2"><stop stop-color="#39353d"/><stop offset=".26" stop-color="#e6dbcf"/><stop offset=".46" stop-color="#faf2e7"/><stop offset=".73" stop-color="#938d90"/><stop offset="1" stop-color="#4a4753"/></linearGradient>
+     <radialGradient id="twPivot" cx=".3" cy=".2" r=".9"><stop stop-color="#635f67"/><stop offset=".9" stop-color="#17151c"/></radialGradient>
+    </defs>
+    <circle cx="86" cy="35" r="21" fill="#18152233"/><circle cx="86" cy="35" r="17" fill="url(#twSteel)"/><circle cx="86" cy="35" r="15" fill="url(#twPivot)"/>
+    <g id="twNeedle">
+     <path d="M91 1L65 166Q64 172 60 178L33 216" fill="none" stroke="#24212b" stroke-width="8"/>
+     <path d="M91 1L65 166Q64 172 60 178L33 216" fill="none" stroke="#9c9998" stroke-width="5.5"/>
+     <path d="M90 1L64 166Q63 172 59 178L32 216" fill="none" stroke="#fff6ed" stroke-width="1.65"/>
+     <g transform="translate(34 215) rotate(35)">
+      <rect x="-6" y="-14" width="12" height="22" rx="2" fill="#201f28"/>
+      <rect x="-9" y="-7" width="18" height="28" rx="3" fill="#14121a"/>
+      <rect x="-8" y="-7" width="16" height="23" rx="2" fill="url(#twSteel)"/>
+      <circle cy="7" r="3" fill="#48414a"/><path d="M7 -2H21" stroke="#e9e2dd" stroke-width="2.7"/>
+     </g>
+    </g>
+    <circle cx="86" cy="35" r="12" fill="url(#twSteel)"/><circle cx="86" cy="35" r="9" fill="url(#twPivot)"/>
+    <circle cx="86" cy="35" r="3.8" fill="url(#twSteel)"/>
+   </svg>
+  </button>
+ </div>
+ <div class="twMeta"><div class="ell" id="twName"></div><div class="ell" id="twArtist"></div></div>
+ <button id="twWords" aria-label="查看完整歌词">
+  <span class="twNeighbor ell" id="twPrevLine"></span>
+  <span class="twCenter"><span id="twFocus"><span id="twInk"></span></span><span id="twTranslation" class="ell"></span></span>
+  <span class="twNeighbor ell" id="twNextLine"></span>
+ </button>
+ <div id="twFull" hidden></div>
+ <div class="twInterlude" id="twInterlude" hidden aria-hidden="true"><i></i><i></i><i></i></div>
+ <div class="twSeekGuide" id="twSeekGuide" aria-hidden="true">
+  <span id="twGuideTime">00:00</span>
+  <i></i>
+  <button id="twGuidePlay" type="button" aria-label="从当前句开始播放"></button>
+ </div>
+ <div class="twWaveSlot">
+  <div class="twWaveZone">
+   <canvas id="twWave" width="900" height="180" aria-hidden="true"></canvas>
+   <input id="twScrub" type="range" aria-label="波形播放进度" min="0" step=".01" value="0">
+  </div>
+ </div>
+ <div class="twFoot">
+  <div class="twMiniWaveRow">
+   <time id="twLrcTime"></time>
+   <div class="twMiniWaveWrap">
+    <canvas id="twLrcWave" width="640" height="56" aria-hidden="true"></canvas>
+    <input id="twLrcScrub" type="range" aria-label="歌词波形播放进度" min="0" step=".01" value="0">
+   </div>
+   <time id="twLrcDur"></time>
+  </div>
+  <input id="twSeek" type="range" aria-label="歌曲进度" min="0" step=".01" value="0">
+  <div class="twTimes spread"><time id="twTime"></time><time id="twDuration"></time></div>
+  <div class="twKeys spread">
+   <button id="twLike" data-i="heart" aria-label="喜欢"></button>
+   <button class="prev" data-i="prev" aria-label="上一首"></button>
+   <button class="toggle" aria-label="暂停"></button>
+   <button class="next" data-i="next" aria-label="下一首"></button>
+   <button id="twQueue" data-i="queue" aria-label="播放队列"></button>
+  </div>
+ </div>
+</section>
 </div>
+<aside id="twSide" hidden>
+ <div class="spread"><div class="row brand"><span data-i="album"></span>Halcyon</div><button class="row reset" id="twExit">收起播放页<span data-i="down"></span></button></div>
+ <h1 id="twSideTitle">暮光黑胶 2.0</h1>
+ <p id="twSideLead">拖动波形调整进度，亮起的部分代表已播放。轻点空白处唤出控件，4 秒后自动收起。点唱片暂停或继续，左右滑动切歌。</p>
+ <div class="twCaption">播放页主题预览</div>
+ <div class="compare row" id="twThemeSwitch">
+  <button class="on" data-theme="twilight" aria-pressed="true">暮光黑胶 2.0</button>
+  <button data-theme="halfdisc" aria-pressed="false">半盘暮光</button>
+ </div>
+ <div class="compare row" id="twModes"><button class="on">黑胶唱片</button><button>完整歌词</button></div>
+ <div class="twCaption">切换歌曲，看看暮色与光幕变化</div>
+ <div id="twSamples"></div>
+ <p class="foot">预览使用内嵌封面和歌词，静音模拟播放。滑动歌词时中轴会浮现时间准线便于精准跳播。</p>
+</aside>
 <aside id="panel">
 <div class="row brand"><svg viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-16v20m5-15v10m5-7v4"/></svg>Halcyon</div>
 <h1>联动预览</h1>
 <p id="lead">从「最近添加专辑」进入音乐库，切歌后回到首页，播放进度会同步保留。</p>
-<div class="compare row"><button id="goHome">首页</button><button id="goLib">音乐库</button><button id="goPl">歌单</button><button id="goSr">搜索</button></div>
+<div class="compare row"><button id="goWelcome">引导</button><button id="goHome">首页</button><button id="goLib">音乐库</button><button id="goPl">歌单</button><button id="goSr">搜索</button></div>
 <div class="spread label">快捷体验<button id="reset" class="row reset"><span data-i="reset"></span>重置</button></div>
 <div id="guides"></div>
+<p id="obNote">连接、授权和扫描均为模拟。预览使用示例曲库，不访问服务器或手机文件。</p>
 <div class="stats"><div class="spread"><b>离线可播</b><b id="offlineCount"></b></div>
 <p id="math"></p>
 <button class="spread manage" id="local"><span class="row"><span data-i="mobile"></span>手机音乐设置</span><span data-i="arrow"></span></button></div>
@@ -1026,9 +1446,13 @@ function mini(){syncDetail();syncPl();syncAct();
 }
 let sheetQueue=null;
 function sheet(title,body,q=null){
+ if(!tw.hidden)clearTimeout(twHideTimer);
  dismiss();$('sheet').className='';$('sheetTitle').textContent=title;$('items').innerHTML=body;$('shade').hidden=false;$('sheet').scrollTop=0;sheetQueue=q;mini()
 }
-function closeSheet(){$('shade').hidden=true;sheetQueue=null}
+function closeSheet(){
+ $('shade').hidden=true;sheetQueue=null;
+ if(!tw.hidden)resetTwHideTimer()
+}
 $('shade').onclick=e=>{if(e.target===$('shade')||e.target.closest('.close'))closeSheet()};
 function showGroup(g){openDetail(tab===1?'artist':'album',tab===1?g.title:g.songs[0].a,scope)}
 let touch;sc.addEventListener('touchstart',e=>touch=e.touches[0],{passive:true});sc.addEventListener('touchend',e=>{let t=e.changedTouches[0],x=t.clientX-touch.clientX;if(Math.abs(x)>65&&Math.abs(x)>2*Math.abs(t.clientY-touch.clientY))changeTab(Math.min(four?3:2,Math.max(0,tab-Math.sign(x))))},{passive:true});
@@ -1038,6 +1462,7 @@ shelf.onpointermove=e=>{if(startX==null||!e.buttons)return;let dx=e.clientX-star
 shelf.onpointerup=shelf.onpointercancel=()=>{startX=null;shelf.classList.remove('drag');setTimeout(()=>moved=false,50)};
 
 function timeText(){
+if(!tw.hidden)twClock();
 const tick=Math.floor(pos*10);if(lastTick===tick)return;lastTick=tick;
 $('elapsed').textContent=clock(pos);wave.setAttribute('aria-valuenow',Math.floor(pos));wave.setAttribute('aria-valuetext',clock(pos)+' / '+clock(duration));
 const line=track.lyrics.findLast(x=>x[0]<=pos);
@@ -1081,7 +1506,7 @@ wave.onpointerup=e=>{dragging=false;scrub(e)};
 wave.onpointercancel=()=>{dragging=false;seek(downAt)};
 wave.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();seek(({ArrowLeft:pos-5,ArrowRight:pos+5,Home:0,End:duration})[e.key])}};
 }function frame(t){const dt=prevTime?Math.min(.25,(t-prevTime)/1000):0;prevTime=t;
-if(playing&&!dragging&&!document.hidden){pos+=dt;if(pos>=duration)skip(1);timeText();if(home&&scrollBox.scrollTop<hero.offsetHeight+50)paint()}requestAnimationFrame(frame)}
+if(playing&&!dragging&&!document.hidden){pos+=dt;if(pos>=duration)skip(1);timeText();if(tw.hidden&&home&&scrollBox.scrollTop<hero.offsetHeight+50)paint()}requestAnimationFrame(frame)}
 
 Object.assign(paths,{
  filter:'M3 4h18l-7 8v8l-4-2v-6Z',checks:'M3 5l2 2 3-4m3 2h10M3 12l2 2 3-4m3 2h10M3 19l2 2 3-4m3 2h10',
@@ -1146,6 +1571,8 @@ function panel(){if(currentDetail())return detailPanel();if(plShown)return plPan
  $('math').textContent=`下载 ${count(3)} 首，手机 ${count(4)} 首`+(looseLocal?`（含 ${looseLocal} 首散曲）`:'')+`，重合 ${filtered(3).filter(isLocal).length} 首`;
  $('lead').textContent=home?'点右上角 ⚙ 体验全新暖纸白极简「设置」页：干掉 209 个旧控件与搜索框，收束为单屏扁平 4 组共 15 行；首页「全部历史 / 全部排行」直达全屏「聆听记录」。':'曲库顶栏精简为「随机 + 排序」2 图标；全部音乐下专辑/艺人墙严格展示 Navidrome 主曲库，全站长按或点 ⋮ 唤出统一单曲面板。';
  $('guides').innerHTML=
+  choice('暮光黑胶 2.0','album','twDemo',false,'旋转唱片、波形交互与磨砂长虹光幕完整歌词',icon('arrow'))+
+  choice('半盘暮光（独立播放页主题）','album','hdDemo',false,'半盘旋转黑胶停驻顶边，居中逐字歌词 + 动态波形',icon('arrow'))+
   choice('体验新版极简设置页','settings','demoSettings',false,'暖纸白单屏扁平设计：音乐源、播放、外观与歌词一目了然',icon('arrow'))+
   choice('聆听记录 · 最近 / 最常播放','timer','demoActRecent',false,'全屏二级页，按歌曲去重 + 时间分组 + 榜单排行',icon('arrow'))+
   choice('体验新版单曲操作面板','dots','demoSongSheet',false,'Navidrome 云端 / 本机可播 / 手机本地三态语义',icon('arrow'))+
@@ -1270,8 +1697,9 @@ function formatListenDur(secs){
  return mins>=60?Math.floor(mins/60)+' 小时 '+(mins%60)+' 分':mins+' 分钟';
 }
 function renderHome(){
- // Plan C: Home album shelf stays strictly structured Navidrome albums.
- const cards=albumOrder.filter(a=>filtered(2).some(s=>s.a===a));
+ // Tradeoff A: Navidrome albums when a server library exists; structured local fallback in pure local mode.
+ const homeAlbumTracks=filtered(2).length?filtered(2):filtered(0).filter(hasAlbum);
+ const cards=albumOrder.filter(a=>homeAlbumTracks.some(s=>s.a===a));
  $('allAlbums').innerHTML='全部 '+cards.length+' 张'+icon('arrow');
  const offset=shelf.scrollLeft;
  shelf.innerHTML=cards.slice(0,8).map(id=>{
@@ -1316,6 +1744,7 @@ function setTrack(s,t=0){
  updateState();timeText();if(home&&w)paint()
 }
 function updateState(){
+ if(!tw.hidden)twSync();
  phone.classList.toggle('paused',!playing);$('state').textContent=playing?'正在播放':'已暂停';
  $('heart').classList.toggle('on',likes.has(now));$('heart').setAttribute('aria-pressed',likes.has(now));$('heart').setAttribute('aria-label',likes.has(now)?'取消喜欢':'加入我喜欢的音乐');$('heart').title=$('heart').getAttribute('aria-label');
  all('.toggle').forEach(b=>{b.innerHTML=icon(playing?'pause':'play');b.setAttribute('aria-label',playing?'暂停':'播放')});mini()
@@ -1522,6 +1951,8 @@ document.addEventListener('click',e=>{
  case 'goOffline':navigate(false);scope=1;tab=0;render(true);toast('已切换到「离线可播」');break;
  case 'toggleOffline':offlineSim=!offlineSim;if(!home)navigate(true);else{renderHome();panel()}toast(offlineSim?'已模拟断网：顶部显示离线可播横幅':'已恢复在线状态');break;
  case 'demoSettings':showSettings();break;
+ case 'twDemo':openTwilight(true,'twilight');break;
+ case 'hdDemo':openTwilight(true,'halfdisc');break;
  case 'demoActRecent':showAct(0);break;
  case 'demoActFreq':showAct(1);break;
  case 'demoSongSheet':if(home)navigate(false);tab=0;scope=0;render(false);songSheet(18);break;
@@ -1548,10 +1979,18 @@ $('goLib').onclick=nav[1].onclick=()=>{if(currentDetail()||actShown||stShown||ho
 nav[2].onclick=$('goPl').onclick=()=>{srFromSearch=false;showPl()};
 nav[3].onclick=$('goSr').onclick=()=>{if(srShown&&!currentDetail()&&!plShown){$('srScroll').scrollTo({top:0,behavior:'smooth'});$('srInput').focus()}else showSr()};
 $('local').onclick=()=>manage();$('reset').onclick=reset;
-$('miniInfo').onclick=$('thumb').onclick=nav[0].onclick;
+for(const item of [$('miniInfo'),$('thumb'),$('cover'),$('song'),$('artist'),$('lyric')]){
+ item.onclick=()=>openTwilight()
+}
+for(const item of [$('miniInfo'),$('cover')]){
+ item.setAttribute('role','button');item.tabIndex=0;item.setAttribute('aria-label','打开暮光黑胶播放页');
+ item.onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();e.stopPropagation();openTwilight()}}
+}
 all('.prev').forEach(b=>b.onclick=()=>skip(-1));all('.next').forEach(b=>b.onclick=()=>skip(1));all('.toggle').forEach(b=>b.onclick=toggle);
 scrollBox.onscroll=onscrolling;
 document.onkeydown=e=>{
+ if(!tw.hidden&&$('shade').hidden&&e.key==='Escape'){twBack();return}
+ if(!ob.hidden){if(e.key==='Escape')setupBack();return}
  if(e.key==='Escape'){if(!$('drop').hidden)dismiss();else if(!$('shade').hidden)closeSheet();else if(currentDetail())detailBack();else if(stShown)stBack();else if(actShown)actBack();else if(plShown)plBack();else if(srShown&&(srQuery||srQuick))srClearQuery();else if(srShown)navigate(true);else if(!home)navigate(true)}
  if(e.code==='Space'&&!['BUTTON','INPUT'].includes(e.target.tagName)){e.preventDefault();toggle()}
 };
@@ -2659,15 +3098,10 @@ const stThemeOpts=['跟随系统','浅色','深色'];
 const stLangOpts=['跟随系统','简体中文','English'];
 const stLyricSizeOpts=['小','标准','大'];
 const stPlayerStyles=[
- {id:'twilight',name:'暮光黑胶',desc:'旋转唱片 · 三行歌词',kind:'disc'},
- {id:'halcyon',name:'Halcyon',desc:'经典全宽封面',kind:'sq'},
- {id:'apple',name:'Apple Music',desc:'流光沉浸布局',kind:'sq'},
- {id:'lyrics',name:'沉浸歌词',desc:'大字逐字居中',kind:'lines'},
- {id:'vinyl',name:'黑胶唱机',desc:'拟物唱臂黑胶',kind:'disc'},
- {id:'editorial',name:'杂志',desc:'暖纸留白排版',kind:'sq'},
- {id:'signal',name:'电波',desc:'动态波形居中',kind:'lines'},
- {id:'cinema',name:'胶卷',desc:'宽银幕画幅',kind:'sq'},
- {id:'fan',name:'卡片扇形',desc:'层叠封面切歌',kind:'sq'}
+ {id:'twilight',name:'暮光黑胶 2.0',desc:'点按体验 · 旋转唱片与长虹歌词',kind:'disc'},
+ {id:'halfdisc',name:'半盘暮光',desc:'点按体验 · 半盘黑胶 + 居中歌词',kind:'halfdisc'},
+ {id:'halcyon',name:'Halcyon',desc:'经典全宽封面布局',kind:'sq'},
+ {id:'signal',name:'电波',desc:'动态波形居中布局',kind:'lines'}
 ];
 const stFontOpts=[
  {id:'system',name:'系统默认',sub:'跟随系统无衬线字体，中英混排清晰',css:'system-ui,-apple-system,"PingFang SC",sans-serif'},
@@ -2809,6 +3243,7 @@ function drawSettings(){
      <div class="stCopy"><span class="stTitle">关于 Halcyon</span><span class="stSub">版本、应用日志与恢复默认配置</span></div>
      <span class="stEnd">v1.3.1${moreArrow()}</span>
     </button>
+    <button class="stRow" data-do="openSetup"><div class="stCopy"><span class="stTitle">重看首次使用引导</span></div><span class="stArrow">${moreArrow()}</span></button>
    </div>
    <p class="stFootNote">高阶音频解码、无缝播放与断点续播已默认调校为最优方案，无需手动配置。</p>
   `;
@@ -2929,7 +3364,7 @@ function stPanel(){
   choice('设置首页（单屏 4 组）','settings','stJumpRoot',!stSub,'音乐源、播放、外观与歌词、关于',moreArrow())+
   choice('Navidrome 服务器','cloud','stOpen:servers',stSub==='servers','多服务器切换、主备地址与独立码率',moreArrow())+
   choice('离线与存储','offline','stOpen:storage',stSub==='storage','存储分布条、查看下载与一键清理缓存',moreArrow())+
-  choice('播放页风格选择','album','stPickStyle',false,'9 套可选布局视觉预览（含暮光黑胶）',moreArrow())+
+  choice('播放页风格选择','album','stPickStyle',false,'4 套可选布局视觉预览（暮光黑胶、半盘暮光、Halcyon、电波）',moreArrow())+
   choice('歌词字体预览','lyric','stOpen:lyricFont',stSub==='lyricFont','实时双语字体预览与本地字体导入',moreArrow())+
   choice('首页预览模拟选项','tune','stOpenDemoPrefs',false,'控制原型的波形动画、断网横幅等演示开关',moreArrow())
 }
@@ -2963,11 +3398,12 @@ document.addEventListener('click',e=>{
  case 'stPickStyle':
   if(!stShown)showSettings(null);
   sheet('播放页风格',`<div class="stStyleGrid">${stPlayerStyles.map(p=>{
-   const thumb=p.kind==='disc'?'<span class="disc"></span><span class="bar"></span><span class="bar short"></span>':p.kind==='lines'?'<span class="bar"></span><span class="bar"></span><span class="bar short"></span>':'<span class="artSq"></span><span class="bar"></span>';
+   const thumb=p.kind==='halfdisc'?'<span class="halfDisc"></span><span class="halfLines"><span class="bar short"></span><span class="bar"></span><span class="bar short"></span></span>':p.kind==='disc'?'<span class="disc"></span><span class="bar"></span><span class="bar short"></span>':p.kind==='lines'?'<span class="bar"></span><span class="bar"></span><span class="bar short"></span>':'<span class="artSq"></span><span class="bar"></span>';
    return `<button class="stStyleItem ${stState.playerStyle===p.id?'on':''}" data-do="stUseStyle:${p.id}"><div class="stStyleThumb">${thumb}</div><b>${escPl(p.name)}</b><small>${escPl(p.desc)}</small></button>`;
   }).join('')}</div>`);
   break;
  case 'stUseStyle':
+  if(v==='twilight'||v==='halfdisc'){stState.playerStyle=v;closeSheet();drawSettings();openTwilight(false,v);break}
   stState.playerStyle=v;closeSheet();drawSettings();toast('播放页风格已切换为「'+(stPlayerStyles.find(x=>x.id===v)?.name||v)+'」');break;
  case 'stUseServer':
   stState.serverId=i;drawSettings();toast('已切换服务器：'+(stServers.find(x=>x.id===i)?.name||''));break;
@@ -2997,5 +3433,875 @@ document.addEventListener('click',e=>{
  }
 });
 
+// Draw the sleeve once, so the preview stays self-contained offline.
+let obCover;
+function obLandscape(){
+ if(obCover)return obCover;
+ const c=document.createElement('canvas');c.width=c.height=640;
+ const g=c.getContext('2d');let seed=38;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const wash=g.createLinearGradient(0,0,0,640);
+ ['#6596a4','#bdc7bc','#fcd29e','#f2a070','#98aeb0','#397586','#113847'].forEach((s,i)=>wash.addColorStop(i/6,s));
+ g.fillStyle=wash;g.fillRect(0,0,640,640);
+ g.fillStyle='#fff3cc';g.beginPath();g.arc(405,245,74,0,Math.PI*2);g.fill();
+ for(let i=0;i<90;i++){
+  g.fillStyle='rgba(255,241,201,'+random()*.18+')';
+  g.fillRect(random()*660-90,130+random()*188,30+random()*200,random()*3);
+ }
+ function ridge(color,heights,end,rough=1){
+  g.beginPath();g.moveTo(0,end);
+  for(let x=0;x<640;x++){
+   const t=x/640*(heights.length-1),i=Math.floor(t);
+   const h=heights[i]+(heights[i+1]-heights[i])*(t-i);
+   g.lineTo(x,h+(Math.sin(x*.053)*5+Math.sin(x*.13)*3+random()*6)*rough);
+  }
+  g.lineTo(640,end);g.closePath();g.fillStyle=color;g.fill();
+ }
+ ridge('#bf9390',[227,211,249,258,239,274,249,283,313,299,251,237,203],362);
+ ridge('#7a8592',[194,211,254,267,301,313,331,323,287,270,262,211],371);
+ ridge('#41667a',[232,255,301,305,328,352,365,355,332,323,300,277],382,.7);
+ ridge('#204b5d',[303,318,332,366,382,385,386,387,385,382,368,361,325,317],392,.45);
+ for(let y=393;y<640;y++){
+  const x=400+(random()-.5)*(y-310);
+  g.fillStyle='rgba(255,221,162,'+(.8-(y-390)/340)+')';
+  g.fillRect(x-random()*52,y,random()*90,1.6);
+  g.fillStyle='rgba(213,222,205,.24)';g.fillRect(random()*640,y,random()*145,1);
+ }
+ function pine(x,y,h){
+  g.fillRect(x-h*.009,y-h,h*.018,h);
+  for(let j=1;j<35;j++){
+   const level=j/38;
+   const w=(.08+random()*.14)*h*level;
+   g.beginPath();g.moveTo(x,y-h*(1.07-level));g.lineTo(x+w,y-h*(1-level));
+   g.lineTo(x,y-h*(1.025-level));g.lineTo(x-w,y-h*(.99-level));g.fill();
+  }
+ }
+ for(let i=0;i<200;i++){
+  const x=random()*640,y=425+Math.sin(x*.05)*6;
+  g.fillStyle='#194653';
+  if(x<165||x>526)pine(x,y,random()*84*Math.abs(x-340)/340+9);
+ }
+ ridge('#133948',[393,414,473,506,548,575,522,491,453,422],641);
+ g.fillStyle='#0b2a36';
+ for(let x=0;x<660;x+=4+random()*14){
+  const y=489+Math.min(x,640-x)*.51;
+  pine(x,y,26+random()*Math.pow(Math.abs(x-348)/335,2)*230);
+  g.fillRect(x-15,y-10,30,300);
+ }
+ pine(73,500,255);pine(592,520,177);
+ g.strokeStyle='#15394b';g.lineWidth=3;
+ for(const [x,y,w] of [[153,192,16],[225,154,22],[275,175,11]]){
+  g.beginPath();g.moveTo(x-w,y-9);g.quadraticCurveTo(x-6,y-9,x,y);g.quadraticCurveTo(x+5,y-12,x+w,y-12);g.stroke();
+ }
+ const img=g.getImageData(0,0,640,640);
+ for(let i=0;i<img.data.length;i+=4){
+  const n=(random()-.5)*37;
+  for(let k=0;k<3;k++)img.data[i+k]+=n;
+ }
+ g.putImageData(img,0,0);
+ g.font='italic 74px Georgia,serif';g.fillStyle='#fff5d9';g.fillText('Halcyon',35,582);
+ g.font='600 15px sans-serif';g.fillText('S I D E    A',515,581);
+ obCover=c;return c
+}
+const ob=$('onboard'),obPanel=$('panel');
+Object.assign(paths,{
+ obNext:'M4 12h15m-6-6 6 6-6 6',
+ obServer:'M5 3h14q2 0 2 2v4q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM5 14h14q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM7 7h.3m-.3 10.5h.3M13 7h4m-4 10.5h4',
+ obMusic:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM11 18.5h2M13 13V7l3 1m-3 5a2 1.6 0 1 1-4 0 2 1.6 0 1 1 4 0'
+});
+let setup;
+const obBadge=(ic,isLocal=false)=>'<span class="obEmblem '+(isLocal?'local':'')+'">'+icon(ic)+'</span>';
+function obOption(id,ic,title,description,on,warm=false){
+ return `<button type="button" class="obOption" data-ob="${id}" ${on===null?'':`aria-pressed="${on}"`}>${obBadge(ic,warm)}
+ <span class="flex"><b>${title}</b><small>${description}</small></span>${on===null?icon('arrow'):'<span class="obRadio">'+icon('check')+'</span>'}</button>`
+}
+function openSetup(){
+ navigate(true);
+ setup={step:'source',source:null,server:false,device:false,mode:2,dirs:new Set([0]),url:'',username:'',returnTo:'source'};
+ phone.classList.add('onboarding');obPanel.classList.add('obSide');ob.hidden=false;
+ for(const el of phone.children)if(el!==ob && !el.classList.contains('status'))el.inert=true;
+ if(location.hash!=='#welcome')history.replaceState(null,'','#welcome');
+ drawSetup('source')
+}
+function leaveSetup(){
+ if(ob.hidden)return;
+ ob.hidden=true;ob.replaceChildren();setup=null;
+ phone.classList.remove('onboarding');obPanel.classList.remove('obSide');
+ for(const el of phone.children)el.inert=false;
+ $('goWelcome').classList.remove('on');
+ if(location.hash==='#welcome')history.replaceState(null,'',location.pathname+location.search);
+ navigate(true)
+}
+function drawObPanel(){
+ const step=setup.step;
+ document.querySelector('#panel h1').textContent='首次使用';
+ $('lead').textContent='可以只听手机里的音乐，也可以连接自己的 Navidrome 服务器。两种方式都能跳过，稍后再设置。';
+ all('#panel .compare button').forEach(btn=>btn.classList.toggle('on',btn.id==='goWelcome'));
+ $('guides').innerHTML=[
+  ['source','选择音乐来源','note','欢迎页 · 两种来源任选其一'],
+  ['device','添加本地音乐','folder','指定文件夹或扫描系统音乐库'],
+  ['server','连接 Navidrome','obServer','可选 · 使用示例账号预览同步'],
+  ['ready','完成设置','offline','查看曲库，或添加另一种来源']
+ ].map(([key,label,ic,desc])=>choice(label,ic,'ob:'+key,step===key,desc,step===key?'':icon('arrow'))).join('')
+}
+function drawSetup(step){
+ const s=setup;s.step=step;
+ const first=step==='source',ready=step==='ready',server=step==='server';
+ const stage=first?0:ready?2:1;
+ const action=(label,extra='')=>`<button class="obPrimary" data-ob="continue" ${extra}>${label}${icon('obNext')}</button>`;
+ let content='',footer='';
+ if(first){
+  content=`<div class="obIntro"><div class="obArt" aria-hidden="true"><div class="obVinyl"></div><div class="obSleeve"></div></div>
+   <h2>欢迎使用 Halcyon</h2><p>选择音乐来源，开始聆听。</p></div>
+   <div class="obGroup" aria-label="音乐来源">
+    ${obOption('device','obMusic','本地音乐','扫描手机音乐库或指定文件夹',null,true)}
+    ${obOption('server','obServer','Navidrome<span class="obOptional">可选</span>','连接你的私人音乐服务器',null)}
+   </div>`;
+  footer='<p>两种来源可以同时使用，之后可在设置中添加。</p>'
+ }else if(server){
+  content=`<div class="obTitle">${obBadge('obServer')}<h2>连接 Navidrome</h2><p>使用服务器地址和账号，同步你的音乐库。</p></div>
+   <div class="obForm">
+    <label>服务器地址<input id="obUrl" type="url" required autocomplete="off" inputmode="url" placeholder="https://music.example.com" spellcheck="false"></label>
+    <label>用户名<input id="obUser" required autocomplete="off" placeholder="Navidrome 用户名" spellcheck="false"></label>
+    <label>密码<input id="obPassword" type="password" required autocomplete="new-password" placeholder="请输入示例密码"></label>
+    <p class="obError" role="alert"></p>
+    <p>仅供预览，请勿输入真实账号和密码。</p>
+    <button type="button" class="obLink" data-ob="example">填入示例账号</button>
+   </div>`;
+  footer=action('连接并同步')
+ }else if(step==='device'){
+  const manual=s.mode===2;
+  content=`<div class="obTitle">${obBadge('obMusic',true)}<h2>添加本地音乐</h2><p>选择要扫描的范围，手机里的原文件会保留。</p></div>
+   <div class="obGroup">
+   ${obOption('manual','folder','指定文件夹','仅扫描选中的文件夹和子目录',manual,true)}
+   ${manual?'<div class="obDirs">'+folders.map(([dir,ids],i)=>`<button class="obCheck" data-ob="folder" data-index="${i}" role="checkbox" aria-checked="${s.dirs.has(i)}"><span class="obRadio">${icon('check')}</span><span class="flex ell">${dir}</span><small>${ids.length} 首</small></button>`).join('')+'</div>':''}
+   ${obOption('auto','mobile','系统音乐库','自动过滤铃声、录音和短音频',!manual,true)}
+   </div>`;
+  const n=scanIds(s).size;
+  footer=action(manual?(n?'添加 '+n+' 首歌曲':'请选择文件夹'):'授权并扫描',n?'':'disabled')+
+   '<p>'+(manual?'只读取你选择的文件夹':'需要允许 Halcyon 访问手机上的音乐和音频')+'</p>'
+ }else{
+  const ids=new Set(s.server?songs.filter(song=>song.remote).map(song=>song.id):[]);
+  if(s.device)for(const id of scanIds(s))ids.add(id);
+  const covers=[...new Set([...ids].map(i=>art(songs[i])).filter(a=>a!==DEFAULT_ART))];
+  const result=(ic,label,n)=>`<div class="obResult">${icon(ic)}<span class="flex">${label}</span><small>${n} 首</small>${icon('check')}</div>`;
+  content=`<div class="obIntro"><div class="obAlbums">${(covers.length?covers.slice(0,3):[DEFAULT_ART]).map(a=>'<img src="'+a+'" alt="">').join('')}</div>
+   <h2>音乐库已就绪</h2><p>已收录 ${ids.size} 首歌曲，随时可以播放。</p></div>
+   ${s.server?result('obServer','Navidrome',count(2)):''}${s.device?result('obMusic','本地音乐',scanIds(s).size):''}`;
+  footer=action('进入音乐库')+(s.server&&s.device?'<p>相同的歌曲只计入一次</p>':'<button class="obLink" data-ob="another">再添加'+(s.server?'本地音乐':' Navidrome')+'</button>')
+ }
+ const animate=ob.dataset.page!==step;
+ ob.dataset.page=step;
+ ob.innerHTML=`<div class="obPage ${animate?'obEnter':''}"><div class="row obHead">
+ ${first?'':'<button data-ob="back" aria-label="上一步">'+icon('back')+'</button>'}
+ <div class="obSteps" aria-label="第 ${stage+1} 步，共 3 步">${[0,1,2].map(i=>'<i class="'+(i===stage?'now':i<stage?'done':'')+'"></i>').join('')}</div>
+ ${ready?'':'<button data-ob="skip">稍后设置</button>'}</div>
+ ${content}<div class="obFoot">${footer}</div></div>`;
+ if(first)ob.querySelector('.obSleeve').append(obLandscape());
+ if(server){$('obUrl').value=s.url;$('obUser').value=s.username}
+ if(animate){ob.scrollTop=0;ob.focus({preventScroll:true})}
+ drawObPanel()
+}
+function setupBack(){
+ if(setup.step==='source'){leaveSetup();return}
+ if(setup.step==='ready'){setup[setup.source]=false;drawSetup(setup.source);return}
+ if(setup.returnTo==='ready'){
+  setup.source=setup.server?'server':'device';
+  setup.returnTo='source';drawSetup('ready');return
+ }
+ drawSetup(setup.returnTo)
+}
+function finishSetup(){
+ const s=setup;
+ if(s.device){scanMode=s.mode;dirs=new Set(s.dirs);accepted=scanIds(s);local=true}
+ leaveSetup();tab=0;scope=s.server?(s.device?0:2):4;navigate(false);sc.scrollTop=0
+}
+ob.onclick=e=>{
+ const btn=e.target.closest('button[data-ob]');if(!btn)return;
+ const op=btn.dataset.ob,s=setup;
+ if(s.step==='server'){s.url=$('obUrl').value.trim();s.username=$('obUser').value.trim()}
+ if(op==='skip'){if(s.returnTo==='ready')setupBack();else leaveSetup();return}
+ if(op==='back')return setupBack();
+ if(op==='server'||op==='device'){
+  s.source=op;s.returnTo='source';drawSetup(op);
+  return
+ }
+ if(op==='example'){
+  $('obUrl').value=stServers[0].url;$('obUser').value='listener';$('obPassword').value='preview';
+  ob.querySelector('.obError').textContent='';return
+ }
+ if(['folder','manual','auto'].includes(op)){
+  const i=Number(btn.dataset.index);
+  if(op==='folder'){if(s.dirs.has(i))s.dirs.delete(i);else s.dirs.add(i)}
+  else s.mode=op==='auto'?1:2;
+  drawSetup('device');ob.querySelector(op==='folder'?'[data-index="'+i+'"]':'[data-ob="'+op+'"]').focus({preventScroll:true});return
+ }
+ if(op==='another'){
+  s.returnTo='ready';s.source=s.server?'device':'server';drawSetup(s.source);return
+ }
+ if(op!=='continue')return;
+ if(s.step==='ready')return finishSetup();
+ if(s.step==='server'){
+  let valid=false;
+  try{const u=new URL(s.url);valid=['http:','https:'].includes(u.protocol)&&!!u.host&&!u.username&&!u.password}catch{}
+  const error=!valid?['obUrl','请填写以 http:// 或 https:// 开头的服务器地址']:!s.username?['obUser','请填写用户名']:!$('obPassword').value?['obPassword','请填写示例密码']:null;
+  if(error){ob.querySelector('.obError').textContent=error[1];$(error[0]).focus();return}
+ }
+ s[s.step]=true;drawSetup('ready')
+};
+ob.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();ob.querySelector('.obPrimary').click()}};
+$('goWelcome').onclick=openSetup;
+obPanel.addEventListener('click',e=>{
+ const btn=e.target.closest('button');if(!btn)return;
+ const op=btn.dataset.do;
+ if(ob.hidden)return;
+ if(btn.id==='reset'){e.stopImmediatePropagation();openSetup();return}
+ if(btn.closest('.compare')&&btn.id!=='goWelcome'){leaveSetup();return}
+ if(!op?.startsWith('ob:'))return;
+ const step=op.slice(3);
+ if(step==='source')return openSetup();
+ setup.returnTo='source';
+ if(step==='ready'){
+  if(!setup.server&&!setup.device){
+   setup.source||='device';
+   if(setup.source==='device'&&!scanIds(setup).size)setup.dirs.add(0);
+   setup[setup.source]=true
+  }else if(!setup[setup.source])setup.source=setup.device?'device':'server'
+ }else{
+  setup.server=setup.device=false;setup.source=step
+ }
+ drawSetup(step)
+},true);
+$('settingsPage').addEventListener('click',e=>{if(e.target.closest('[data-do="openSetup"]'))openSetup()});
+// Twilight Vinyl & Half-Disc Twilight share the prototype's queue, playback clock and favorites.
+const tw=$('twilight'),twSeek=$('twSeek'),twFull=$('twFull'),twRecord=$('twRecord');
+const twScrub=$('twScrub'),twWave=$('twWave'),twWaveCtx=twWave.getContext('2d');
+const twLrcScrub=$('twLrcScrub'),twLrcWave=$('twLrcWave'),twLrcWaveCtx=twLrcWave.getContext('2d');
+const twMeshCanvas=$('twMeshCanvas'),twMeshCtx=twMeshCanvas.getContext('2d');
+const twSamples=[19,3,23,1,28,6],twNoMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const twPalette=new Map();
+let twSong,twIndex,twRows=[],twTokens=[],twCursor=-1,twFollow=0,twRestore,twInert=[],twTimer,twSeeking=false;
+let twHideTimer,twPointer,twBrowseTimer,twTheme='twilight',twShowTr=true,twGuideIdx=-1;
+let twMeshPhase=0,twMeshCur=Array.from({length:5},()=>[36,44,68]),twMeshBase=[14,15,24],twFluteAlbum=null;
+const twSubtitles=[
+ '你还好吗？','听得到我吗？','我沿着空无一人的铁道走着','想放声大哭','想让你笑一笑','紧抱那些想一直记得清清楚楚的往事',
+ '有些话远比告别重要','我想亲口告诉你','平凡却又特别','你看，若非透过这双眼睛','有些事我本无从看见','为何此刻都涌上心头',
+ '所以，即使再一次','转世重生','我大概还是会','选择这里吧','所以，若能与你','再次相逢','我不会再放手','我仍会选择此刻吧',
+ '即使没有约定','即使有时迷失在孤独里','流泪也没关系','天一定会亮的','我很好','嗯，我听得到你',
+ '风拨弄着我渐长的发梢','一切都有意义','那些停下脚步的日子也是','如今才终于明白，终于追上了你',
+ ...Array(10).fill(''),'无论身在何方','都笑给我看吧','每当闭上眼睛','我已迈开脚步','请看着我',
+ '哪怕只想见你一面','这样的话我不会说出口','呐，就今天','让我想起你，好吗？','所以，若能与你','再次相逢','我不会再犹豫','我仍会选择此刻吧',
+ '即使没有约定','即使有时迷失在孤独里','胸口如此疼痛','是否能证明你曾在这里','即使没有永恒','也总能传达到','流泪也没关系','天一定会亮的',
+ '我轻声哼着摇篮曲，等你回家'
+];
+function twLines(s){
+ if(s.lyrics.length<2)return [];
+ return s.lyrics.map(([time,line],i)=>({time,text:line.trim(),sub:s.id===3?twSubtitles[i>=30&&i<40?i-21:i]:''})).filter(l=>l.text)
+}
+function rgbToHsl(r,g,b){
+ r/=255;g/=255;b/=255;
+ const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo,l=(hi+lo)/2;
+ if(!d)return [0,0,l];
+ const s=d/(1-Math.abs(2*l-1));
+ const h=(hi===r?(g-b)/d+(g<b?6:0):hi===g?(b-r)/d+2:(r-g)/d+4)*60;
+ return [h,s,l]
+}
+function hslToRgb(h,s,l){
+ h=((h%360)+360)%360;
+ const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+ const [r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+ return [Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)]
+}
+function twBakeFluted(img,pal){
+ const sw=180,sh=360,w=360,h=720,ribs=18,ribW=w/ribs;
+ const src=document.createElement('canvas');src.width=sw;src.height=sh;
+ const sctx=src.getContext('2d');
+ const darkLift=clamp((.30-pal.luma)/.22),brightGuard=clamp((pal.luma-.38)/.34);
+ const bright=(0.88+darkLift*0.24-brightGuard*0.24).toFixed(2);
+ const sat=(1.18+darkLift*0.16).toFixed(2);
+ sctx.filter=`blur(7.5px) saturate(${sat}) brightness(${bright}) contrast(1.04)`;
+ const iw=img.naturalWidth||1,ih=img.naturalHeight||1,scale=Math.max(sw/iw,sh/ih);
+ const dw=iw*scale,dh=ih*scale;
+ sctx.drawImage(img,(sw-dw)/2,(sh-dh)/2,dw,dh);
+ sctx.filter='none';
+ const out=document.createElement('canvas');out.width=w;out.height=h;
+ const ctx=out.getContext('2d');
+ // Frosted cylindrical glass flute refraction: gentle wave distortion without harsh vertical seams.
+ for(let x=0;x<w;x++){
+  const rib=Math.floor(x/ribW),u=((x-rib*ribW)/ribW)*2-1;
+  const centerSrc=((rib+.5)/ribs)*sw;
+  const refracted=Math.max(0,Math.min(sw-1.1,centerSrc+Math.sin(u*Math.PI*.5)*(sw/ribs)*1.08));
+  const yCurve=(1-u*u)*3;
+  ctx.drawImage(src,refracted,0,1.2,sh,x,-yCurve,1,h+yCurve*2)
+ }
+ // Whisper-soft etched glass rib shading so columns read as atmospheric light rather than sharp stripes.
+ for(let r=0;r<ribs;r++){
+  const x0=r*ribW,grad=ctx.createLinearGradient(x0,0,x0+ribW,0);
+  grad.addColorStop(0,'rgba(4,4,12,.085)');
+  grad.addColorStop(.18,'rgba(255,255,255,.015)');
+  grad.addColorStop(.32,'rgba(255,255,255,.042)');
+  grad.addColorStop(.55,'rgba(255,255,255,.006)');
+  grad.addColorStop(.86,'rgba(4,4,12,.025)');
+  grad.addColorStop(1,'rgba(4,4,12,.07)');
+  ctx.fillStyle=grad;ctx.fillRect(x0,0,ribW,h)
+ }
+ return out
+}
+function twSyncFluted(s,pal){
+ if(twFluteAlbum===s.a&&$('twFxA').classList.contains('show')||twFluteAlbum===s.a&&$('twFxB').classList.contains('show'))return;
+ twFluteAlbum=s.a;
+ const a=$('twFxA'),b=$('twFxB');
+ if(!pal.fluted){a.classList.remove('show');b.classList.remove('show');return}
+ const next=a.classList.contains('show')?b:a,prev=next===a?b:a;
+ const ctx=next.getContext('2d');
+ ctx.clearRect(0,0,next.width,next.height);
+ ctx.drawImage(pal.fluted,0,0);
+ next.classList.add('show');prev.classList.remove('show')
+}
+function drawTwMesh(snap=false){
+ if(tw.hidden||twTheme!=='halfdisc')return;
+ const pal=twPalette.get(track?.a);
+ if(!pal?.mesh)return;
+ const rate=snap?1:.055;
+ for(let i=0;i<5;i++){
+  for(let c=0;c<3;c++)twMeshCur[i][c]+=(pal.mesh[i][c]-twMeshCur[i][c])*rate
+ }
+ for(let c=0;c<3;c++)twMeshBase[c]+=(pal.baseRgb[c]-twMeshBase[c])*rate;
+ if(!snap&&anim&&!twNoMotion.matches)twMeshPhase+=playing?.0055:.001;
+ const ctx=twMeshCtx,{width:w,height:h}=twMeshCanvas;
+ const p=twMeshPhase,energy=playing&&anim?twEnvAt(pos):.36;
+ ctx.globalCompositeOperation='source-over';
+ ctx.fillStyle=`rgb(${twMeshBase[0]|0},${twMeshBase[1]|0},${twMeshBase[2]|0})`;
+ ctx.fillRect(0,0,w,h);
+ const anchors=[
+  [.24+Math.sin(p*.72)*.18,.22+Math.cos(p*.54)*.14,.74],
+  [.78+Math.cos(p*.63)*.16,.26+Math.sin(p*.78)*.15,.70],
+  [.26+Math.cos(p*.58+1.4)*.18,.78+Math.sin(p*.49)*.13,.76],
+  [.76+Math.sin(p*.67+2.2)*.16,.74+Math.cos(p*.61)*.15,.72],
+  [.50+Math.sin(p*.44+3.1)*.20,.48+Math.cos(p*.52+.8)*.16,.62+energy*.10]
+ ];
+ for(let i=0;i<5;i++){
+  const [nx,ny,nr]=anchors[i],cx=nx*w,cy=ny*h,rad=nr*Math.max(w,h)*.68;
+  const [r,g,b]=twMeshCur[i],alpha=i===4?(.54+energy*.16):.68;
+  const grad=ctx.createRadialGradient(cx,cy,0,cx,cy,rad);
+  grad.addColorStop(0,`rgba(${r|0},${g|0},${b|0},${alpha.toFixed(2)})`);
+  grad.addColorStop(.55,`rgba(${r|0},${g|0},${b|0},${(alpha*.48).toFixed(2)})`);
+  grad.addColorStop(1,`rgba(${r|0},${g|0},${b|0},0)`);
+  ctx.fillStyle=grad;ctx.fillRect(0,0,w,h)
+ }
+}
+function twColor(s){
+ // Weight midtones to keep dark borders and white typography out of the palette.
+ const img=$('twCover');
+ if(tw.hidden||s!==track||!img.naturalWidth)return;
+ if(!twPalette.has(s.a)){
+  let hue=224,hue2=262,rich=28,light=49,luma=.35;
+  let mesh=[[52,66,104],[124,84,108],[34,42,74],[86,62,92],[68,78,112]];
+  if(hasAlbum(s)){
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=32;
+   const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,32,32);
+   const px=ctx.getImageData(0,0,32,32).data,bins=Array.from({length:24},()=>[0,0,0]);
+   const zones=Array.from({length:5},()=>[0,0,0,0]);
+   let lumaSum=0;
+   for(let y=0;y<32;y++){
+    for(let x=0;x<32;x++){
+     const idx=y*32+x,i=idx*4;
+     const [r,g,b]=[px[i],px[i+1],px[i+2]],hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo,l=(hi+lo)/510;
+     const Y=(.299*r+.587*g+.114*b)/255;
+     lumaSum+=Y;
+     const sat=hi?d/hi:0;
+     const zw=.16+Math.pow(sat,1.35)*2.4*(.35+Math.sin(Math.min(1,Y)*Math.PI)*.65);
+     const q=(y<16?0:2)+(x<16?0:1);
+     zones[q][0]+=r*zw;zones[q][1]+=g*zw;zones[q][2]+=b*zw;zones[q][3]+=zw;
+     if(x>=7&&x<25&&y>=7&&y<25){
+      zones[4][0]+=r*zw;zones[4][1]+=g*zw;zones[4][2]+=b*zw;zones[4][3]+=zw
+     }
+     if(d<14||l<.09||l>.91)continue;
+     const h=hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d;
+     const bucket=bins[(Math.round(h*4)+24)%24],weight=Math.sqrt(d)*Math.sin(l*Math.PI);
+     bucket[0]+=weight;bucket[1]+=d*weight;bucket[2]+=l*weight
+    }
+   }
+   luma=lumaSum/1024;
+   mesh=zones.map(([sr,sg,sb,sw])=>{
+    if(!sw)return [42,48,74];
+    const [zh,zs,zl]=rgbToHsl(sr/sw,sg/sw,sb/sw);
+    return hslToRgb(zh,Math.min(.84,Math.max(.26,zs*1.16)),Math.min(.48,Math.max(.17,zl*.86+.06)))
+   });
+   const best=bins.reduce((a,b)=>b[0]>a[0]?b:a);
+   if(best[0]){
+    const bestIdx=bins.indexOf(best);
+    hue=bestIdx*15;rich=Math.min(61,26+best[1]/best[0]*.23);
+    light=44+best[2]/best[0]*18;
+    let altIdx=-1,altW=0;
+    for(let k=0;k<24;k++){
+     const dist=Math.min(Math.abs(k-bestIdx),24-Math.abs(k-bestIdx));
+     if(dist>=3&&bins[k][0]>altW){altW=bins[k][0];altIdx=k}
+    }
+    hue2=altIdx>=0?altIdx*15:(hue+38)%360
+   }
+  }
+  const tone=(h,s,l)=>'hsl('+h+' '+s+'% '+l+'%)';
+  const accent=tone(hue,rich*.8,light-6),warm=tone(hue>60&&hue<285?23:hue+18,50,66);
+  const deep=tone(251+Math.sin(hue*Math.PI/180)*22,27,13);
+  const sky='linear-gradient(#12102336,transparent 25%,#27172f63 52%,'+deep+' 96%),'+
+   'radial-gradient(ellipse 92% 51% at 96% 28%,'+warm+',transparent 82%),'+
+   'radial-gradient(ellipse 115% 70% at 0% 17%,'+accent+',transparent 84%),'+
+   'linear-gradient(157deg,#405378,#976875 48%,#4d3655 75%,'+deep+')';
+  const baseRgb=hslToRgb(hue,Math.min(.42,rich/100*.7),.10);
+  const palObj={
+   sky,ink:tone(hue,58,90),luma,mesh,baseRgb,
+   aura1:`hsla(${hue} ${Math.min(82,Math.round(rich+24))}% 58% / .38)`,
+   aura2:`hsla(${hue2} ${Math.min(78,Math.round(rich+18))}% 56% / .30)`,
+   glowBand:`hsla(${hue} ${Math.min(72,Math.round(rich+16))}% 74% / .15)`,
+   glowText:`hsla(${hue} ${Math.min(76,Math.round(rich+18))}% 82% / .42)`,
+   glowDot:tone(hue,42,92),
+   fluted:null
+  };
+  if(hasAlbum(s))palObj.fluted=twBakeFluted(img,palObj);
+  twPalette.set(s.a,palObj)
+ }
+ const pal=twPalette.get(s.a);
+ const [a,b]=tw.querySelectorAll('.twSky'),next=a.classList.contains('show')?b:a;
+ next.style.background=pal.sky;
+ next.classList.add('show');(next===a?b:a).classList.remove('show');
+ const darkLift=clamp((.31-pal.luma)/.21);
+ const brightGuard=clamp((pal.luma-.36)/.34);
+ tw.style.setProperty('--flute-scrim',(0.24-darkLift*0.04+brightGuard*0.20).toFixed(2));
+ tw.style.setProperty('--hd-bright',(0.78+darkLift*0.16-brightGuard*0.22).toFixed(2));
+ tw.style.setProperty('--hd-sat',(1.12+darkLift*0.10-brightGuard*0.06).toFixed(2));
+ tw.style.setProperty('--hd-scrim',(0.28-darkLift*0.06+brightGuard*0.20).toFixed(2));
+ tw.style.setProperty('--aura1',pal.aura1);
+ tw.style.setProperty('--aura2',pal.aura2);
+ tw.style.setProperty('--glow-band',pal.glowBand);
+ tw.style.setProperty('--glow-text',pal.glowText);
+ tw.style.setProperty('--glow-dot',pal.glowDot);
+ twSyncFluted(s,pal);
+ drawTwMesh(twTheme!=='halfdisc')
+}
+function twEnvAt(t){
+ const env=track?.env;
+ if(!env?.length)return .45;
+ const sample=Math.max(0,Math.min(env.length-2,t*20)),i=Math.floor(sample);
+ return (env[i]+(env[i+1]-env[i])*(sample-i))/255
+}
+function drawTwWave(){
+ if(twScrub.disabled||tw.hidden||!track?.bars)return;
+ const {bars}=track,{width,height}=twWave;
+ const step=width/bars.length,stroke=step*.55,progress=clamp(pos/duration);
+ const ctx=twWaveCtx,ink=twPalette.get(track.a)?.ink||'#f4eeff';
+ // Keep the track profile fixed. Only the soft pulses travel out from the center.
+ const moving=anim&&!twNoMotion.matches;
+ ctx.clearRect(0,0,width,height);
+ ctx.lineCap='round';ctx.lineWidth=stroke;
+ for(let i=0;i<bars.length;i++){
+  const u=(i+.5)/bars.length,x=u*width,dist=Math.abs(2*u-1);
+  const t=pos-dist*1.15;
+  const pulse=moving ? twEnvAt(t)*.48+twEnvAt(t-.07)*.32+twEnvAt(t-.15)*.2 : .45;
+  const taper=.15+.85*Math.pow(Math.cos(dist*Math.PI/2),1.25);
+  const amp=(.18+.82*bars[i])*(.4+.6*pulse)+.17*pulse;
+  const half=height*.39*taper*amp;
+  const played=clamp((progress-u)*bars.length+.5);
+  ctx.strokeStyle=played>0?'#fff':ink;
+  ctx.globalAlpha=(twSeeking ? .38:.28)+played*(twSeeking ? .56:.44);
+  ctx.beginPath();ctx.moveTo(x,height/2-half);ctx.lineTo(x,height/2+half);ctx.stroke()
+ }
+ ctx.globalAlpha=1
+}
+function drawTwLrcWave(){
+ if(tw.hidden||(!tw.classList.contains('reading')&&twTheme!=='halfdisc')||!track?.bars)return;
+ const {bars}=track,{width,height}=twLrcWave;
+ const n=44,step=width/n,stroke=step*.48,progress=clamp(pos/duration);
+ const ctx=twLrcWaveCtx,ink=twPalette.get(track.a)?.ink||'#ece7ff';
+ const moving=anim&&playing&&!twNoMotion.matches;
+ const livePulse=moving?twEnvAt(pos)*.6+twEnvAt(pos-.08)*.4:.42;
+ ctx.clearRect(0,0,width,height);
+ ctx.lineCap='round';ctx.lineWidth=stroke;
+ for(let i=0;i<n;i++){
+  const u=(i+.5)/n,x=u*width;
+  const bIdx=Math.min(bars.length-1,Math.floor(u*bars.length));
+  const localPulse=moving?twEnvAt(pos-Math.abs(u-progress)*1.4)*.55+livePulse*.45:.44;
+  const amp=(.24+.76*bars[bIdx])*(.52+.48*localPulse);
+  const half=Math.max(3,height*.42*amp);
+  const played=clamp((progress-u)*n+.5);
+  ctx.strokeStyle=played>0?'#fff':ink;
+  ctx.globalAlpha=(twSeeking?.36:.24)+played*(twSeeking?.62:.68);
+  ctx.beginPath();ctx.moveTo(x,height/2-half);ctx.lineTo(x,height/2+half);ctx.stroke()
+ }
+ ctx.globalAlpha=1
+}
+function twSyncArtBg(s){
+ const a=$('twArtImgA'),b=$('twArtImgB');
+ if(!hasAlbum(s)){a.classList.remove('show');b.classList.remove('show');return}
+ const next=a.classList.contains('show')?b:a,prev=next===a?b:a;
+ next.src=art(s);next.classList.add('show');prev.classList.remove('show')
+}
+function twSyncTrBtn(){
+ const hasSub=twRows.some(r=>r.sub);
+ const show=hasSub&&(tw.classList.contains('reading')||twTheme==='halfdisc');
+ $('twTrBtn').hidden=!show;
+ $('twTrBtn').setAttribute('aria-pressed',twShowTr);
+ tw.classList.toggle('noTr',!twShowTr)
+}
+function twSyncGuidePos(){
+ if(twFull.hidden)return;
+ const y=twFull.offsetTop+twFull.clientHeight*.46;
+ $('twSeekGuide').style.top=y+'px';
+ $('twInterlude').style.top=y+'px'
+}
+function twUpdateGuide(){
+ if(!twFull.classList.contains('browsing')||!twRows.length){
+  $('twSeekGuide').classList.remove('show');
+  twFull.querySelectorAll('.previewed').forEach(el=>el.classList.remove('previewed'));
+  twGuideIdx=-1;return
+ }
+ twSyncGuidePos();
+ const center=twFull.scrollTop+twFull.clientHeight*.46;
+ let bestIdx=0,bestDist=Infinity;
+ const btns=twFull.querySelectorAll('button[data-line]');
+ btns.forEach((b,i)=>{
+  const d=Math.abs(b.offsetTop+b.offsetHeight/2-center);
+  if(d<bestDist){bestDist=d;bestIdx=i}
+ });
+ if(bestIdx!==twGuideIdx){
+  btns.forEach((b,i)=>b.classList.toggle('previewed',i===bestIdx));
+  twGuideIdx=bestIdx;
+  $('twGuideTime').textContent=clock(twRows[bestIdx].time)
+ }
+ $('twSeekGuide').classList.add('show')
+}
+function twSyncParallax(){
+ if(tw.hidden||(!tw.classList.contains('reading')&&twTheme!=='halfdisc'))return;
+ const maxScroll=Math.max(1,twFull.scrollHeight-twFull.clientHeight);
+ const ratio=twFull.hidden?clamp(pos/duration):clamp(twFull.scrollTop/maxScroll);
+ tw.style.setProperty('--art-shift',((.5-ratio)*20).toFixed(1)+'px')
+}
+function twSync(){
+ if(!playing)showTwControls(true);
+ else resetTwHideTimer();
+ const liked=likes.has(now);
+ $('twLike').setAttribute('aria-pressed',liked);
+ $('twLike').setAttribute('aria-label',liked?'取消喜欢':'加入我喜欢的音乐');
+ $('twMiniName').textContent=track.name;$('twMiniArtist').textContent=track.credit;
+ $('twArcName').textContent=track.name;$('twArcArtist').textContent=track.credit;
+ twRecord.setAttribute('aria-label',playing?'暂停':'播放');
+ for(const btn of $('twSamples').children){
+  const selected=+btn.dataset.sample===now;
+  btn.setAttribute('aria-pressed',selected);
+  btn.lastElementChild.innerHTML=icon(selected&&playing?'pause':'play')
+ }
+ if(twSong===now){twSyncTrBtn();return}
+ const switching=twSong!==undefined;
+ twSong=now;twIndex=null;twRows=twLines(track);twFollow=0;twGuideIdx=-1;
+ if(!twRows.length&&tw.classList.contains('reading'))showTwLyrics(false);
+ $('twName').textContent=track.name;$('twArtist').textContent=track.credit;
+ $('twName').title=track.name;$('twArtist').title=track.credit;
+ const cover=$('twCover'),s=track,src=art(s);
+ cover.onload=()=>twColor(s);cover.src=src;
+ if(cover.complete&&cover.naturalWidth)twColor(s);
+ $('twMiniCover').src=src;
+ twSyncArtBg(s);
+ if(switching&&!twNoMotion.matches){
+  tw.classList.add('twChanging');clearTimeout(twTimer);twTimer=setTimeout(()=>tw.classList.remove('twChanging'),420);
+  cover.animate([{opacity:0,transform:'scale(.91)'},{opacity:1,transform:'none'}],{duration:460,easing:'ease-out'});
+  tw.querySelector('.twMeta').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:360})
+ }
+ twLrcScrub.max=twScrub.max=twSeek.max=duration;
+ $('twDuration').textContent=$('twLrcDur').textContent=clock(duration);
+ $('twWords').disabled=!twRows.length;
+ $('twModes').lastElementChild.disabled=!twRows.length;
+ twFull.innerHTML=twRows.length
+  ?twRows.map((r,i)=>'<button data-line="'+i+'">'+escPl(r.text)+(r.sub?'<small>'+escPl(r.sub)+'</small>':'')+'</button>').join('')
+  :'<div class="twEmptyLrc"><span>'+escPl(track.lyrics[0]?.[1]||'纯音乐，请欣赏')+'</span></div>';
+ twSyncTrBtn();
+ twClock()
+}
+function twActiveRow(){
+ const line=twRows[twIndex],ink=$('twInk'),text=line?.text||(!twRows.length?(track.lyrics[0]?.[1]||'暂无歌词'):'···');
+ const previous=twFull.querySelector('.active'),btns=twFull.querySelectorAll('button[data-line]'),fullLine=btns[twIndex];
+ if(previous){
+  previous.classList.remove('active');
+  const row=twRows[+previous.dataset.line];
+  if(row)previous.innerHTML=escPl(row.text)+(row.sub?'<small>'+escPl(row.sub)+'</small>':'')
+ }
+ $('twPrevLine').textContent=twRows[twIndex-1]?.text||'';
+ $('twNextLine').textContent=twRows[twIndex+1]?.text||'';
+ $('twTranslation').textContent=line?.sub||'';
+ const units=text.match(/[A-Za-zÀ-ž]+(?:[’'-][A-Za-zÀ-ž]+)*|./gu)||[];
+ let total=0;
+ twTokens=units.map(part=>{
+  const node=document.createElement('span');node.textContent=part;
+  const weight=/\s/u.test(part) ? .22 : /\p{P}/u.test(part) ? .35 : Math.min(3,1+.32*(part.length-1));
+  total+=weight;return {node,copy:node.cloneNode(true),end:total,weight}
+ });
+ ink.replaceChildren(...twTokens.map(t=>t.node));twCursor=null;
+ ink.style.transform='';ink.style.fontSize='';
+ const showIntro=!twFull.hidden&&twRows.length>0&&twIndex<0;
+ $('twInterlude').hidden=!showIntro;
+ if(showIntro)twSyncGuidePos();
+ if(!line){
+  for(const t of twTokens)t.node.className='sung';
+  btns.forEach((el,i)=>{el.dataset.d=Math.min(3,i+1)});
+  twFull.scrollTop=0;return
+ }
+ const width=$('twFocus').clientWidth;
+ if(ink.scrollWidth>width)ink.style.fontSize=Math.max(15,parseFloat(getComputedStyle(ink).fontSize)*width/ink.scrollWidth)+'px';
+ for(const t of twTokens){t.center=t.node.offsetLeft+t.node.offsetWidth/2}
+ const end=twRows[twIndex+1]?.time||duration;
+ line.span=Math.max(.35,Math.min((end-line.time)*.94,Math.max(2,total*.56)));
+ line.overflow=Math.max(0,ink.scrollWidth-width);line.width=width;
+ if(fullLine){
+  const sub=fullLine.querySelector('small');
+  fullLine.replaceChildren(...twTokens.map(t=>t.copy));
+  if(sub)fullLine.append(sub);
+  fullLine.classList.add('active');
+ }
+ btns.forEach((el,i)=>{
+  if(i===twIndex)delete el.dataset.d;
+  else el.dataset.d=Math.min(3,Math.abs(i-twIndex))
+ });
+ if(!twFull.hidden)twCenterRow();
+ if(!twSeeking&&!twNoMotion.matches)$('twWords').animate([{opacity:.48,translate:'0 8px'},{opacity:1,translate:'0 0'}],{duration:240,easing:'ease-out'})
+}
+function twClock(){
+ if(!twScrub.disabled){twScrub.value=pos;drawTwWave()}
+ if(tw.classList.contains('reading')||twTheme==='halfdisc'){
+  twLrcScrub.value=pos;drawTwLrcWave();drawTwMesh(false);
+  if(anim&&playing&&!twNoMotion.matches){
+   const energy=twEnvAt(pos);
+   tw.style.setProperty('--aura-alpha',(0.26+energy*0.24).toFixed(2))
+  }
+ }
+ twSeek.value=pos;twSeek.style.setProperty('--played',pos/duration*100+'%');
+ const elapsed=clock(pos);
+ if($('twTime').textContent!==elapsed||twIndex===null){
+  twRecord.style.setProperty('--groove',pos/duration*9+'deg');
+  $('twTime').textContent=$('twLrcTime').textContent=elapsed;
+  for(const slider of [twSeek,twScrub,twLrcScrub])slider.setAttribute('aria-valuetext',elapsed+' / '+clock(duration))
+ }
+ const index=twRows.findLastIndex(r=>r.time<=pos);
+ if(index!==twIndex){twIndex=index;twActiveRow()}
+ const line=twRows[index];
+ if(!line||!twTokens.length)return;
+ const value=twTokens.at(-1).end*Math.min(1,(pos-line.time)/line.span);
+ const cursor=twTokens.findIndex(t=>t.end>value);
+ if(cursor!==twCursor){
+  twTokens.forEach(({node,copy},i)=>{
+   node.className=copy.className=cursor<0||i<cursor?'sung':i===cursor?'sing':'';
+   node.style.removeProperty('--lit');copy.style.removeProperty('--lit')
+  });
+  twCursor=cursor;
+  if(line.overflow){
+   const dx=cursor<0?line.overflow:Math.min(line.overflow,Math.max(0,twTokens[cursor].center-line.width/2));
+   $('twInk').style.transform='translateX(-'+dx+'px)'
+  }
+ }
+ const unit=twTokens[cursor];
+ if(unit){
+  const lit=100*(1-(unit.end-value)/unit.weight)+'%';
+  unit.node.style.setProperty('--lit',lit);unit.copy.style.setProperty('--lit',lit)
+ }
+}
+function twCenterRow(instant=false){
+ const btns=twFull.querySelectorAll('button[data-line]'),btn=btns[twIndex];
+ if(btn&&performance.now()>twFollow){
+  twFull.scrollTo({top:btn.offsetTop-(twFull.clientHeight*.46-btn.offsetHeight/2),behavior:instant||twSeeking||twNoMotion.matches?'instant':'smooth'});
+  twSyncParallax()
+ }
+}
+function resetTwHideTimer(){
+ clearTimeout(twHideTimer);
+ if(tw.hidden||tw.classList.contains('quiet')||!playing||!twFull.hidden||
+    twSeeking||twPointer!=null||!$('shade').hidden)return;
+ twHideTimer=setTimeout(()=>showTwControls(false),4000)
+}
+function showTwControls(visible){
+ const quiet=!visible&&playing;
+ tw.classList.toggle('quiet',quiet);
+ twScrub.disabled=!quiet;
+ if(quiet){twScrub.value=pos;drawTwWave()}
+ const keepHead=!twFull.hidden;
+ for(const item of tw.querySelectorAll('.twHead,.twFoot')){
+  const hide=quiet&&!(keepHead&&item.classList.contains('twHead'));
+  if(hide&&item.contains(document.activeElement))tw.focus({preventScroll:true});
+  item.inert=hide
+ }
+ resetTwHideTimer()
+}
+function setTwTheme(theme,syncHash=true){
+ twTheme=theme;
+ stState.playerStyle=theme;
+ const isHalf=theme==='halfdisc';
+ tw.classList.toggle('halfdisc',isHalf);
+ tw.setAttribute('aria-label',isHalf?'半盘暮光':'暮光黑胶 2.0');
+ for(const b of $('twThemeSwitch').children){
+  const on=b.dataset.theme===theme;
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)
+ }
+ $('twSideTitle').textContent=isHalf?'半盘暮光':'暮光黑胶 2.0';
+ $('twSideLead').textContent=isHalf
+  ?'独立播放页主题：旋转黑胶半盘停驻顶边，下方直接展开居中逐字歌词与紧凑动态波形。点半盘暂停/继续，左右滑动切歌，轻点歌词留白可切静默波形。'
+  :'拖动波形调整进度，亮起的部分代表已播放。轻点空白处唤出控件，4 秒后自动收起；完整歌词采用柔和磨砂长虹光幕与居中逐字排布。';
+ $('twModes').hidden=isHalf;
+ twFull.classList.remove('browsing');$('twSeekGuide').classList.remove('show');clearTimeout(twBrowseTimer);
+ if(isHalf){
+  tw.classList.remove('reading');
+  twFull.hidden=false;
+  $('twBack').innerHTML=icon('down');
+  $('twBack').setAttribute('aria-label','收起播放器');
+  $('twLyricTitle').hidden=true;
+  showTwControls(true);
+  twSyncTrBtn();
+  $('twInterlude').hidden=!(twRows.length>0&&twIndex<0);
+  twFollow=0;
+  requestAnimationFrame(()=>{twCenterRow(true);twSyncGuidePos();drawTwLrcWave();drawTwMesh(true);twSyncParallax()})
+ }else{
+  showTwLyrics(false)
+ }
+ if(syncHash&&!tw.hidden){
+  const target=isHalf?'#halfdisc':'#twilight';
+  if(location.hash!==target)history.replaceState(null,'',target)
+ }
+}
+function showTwLyrics(reading){
+ if(twTheme==='halfdisc')return;
+ if(reading&&!twRows.length)return;
+ tw.classList.toggle('reading',reading);
+ twFull.hidden=!reading;
+ twFull.classList.remove('browsing');$('twSeekGuide').classList.remove('show');clearTimeout(twBrowseTimer);
+ Array.from($('twModes').children).forEach((b,i)=>{
+  const selected=reading===(i===1);
+  b.classList.toggle('on',selected);b.setAttribute('aria-pressed',selected)
+ });
+ $('twBack').innerHTML=icon(reading?'back':'down');
+ $('twBack').setAttribute('aria-label',reading?'返回唱片':'收起播放器');
+ $('twLyricTitle').hidden=!reading;
+ $('twInterlude').hidden=!(reading&&twRows.length>0&&twIndex<0);
+ showTwControls(reading);
+ twSyncTrBtn();
+ if(reading){
+  if(track&&twPalette.has(track.a))twSyncFluted(track,twPalette.get(track.a));
+  twFollow=0;requestAnimationFrame(()=>{twCenterRow(true);twSyncGuidePos();drawTwLrcWave();twSyncParallax()})
+ }
+}
+function twSample(id){
+ const s=songs[id];
+ if(now===id&&!tw.hidden){toggle();return}
+ start(twSamples.map(n=>songs[n]),s);
+ if(s.lyrics?.length>1)seek(s.lyrics[id===3?2:1][0]+.7)
+}
+function openTwilight(demo=false,themeOverride=null){
+ const targetTheme=themeOverride||(stState.playerStyle==='halfdisc'?'halfdisc':'twilight');
+ if(!tw.hidden){setTwTheme(targetTheme,true);return}
+ closeSheet();dismiss();twRestore=document.activeElement;
+ if(demo)twSample(19);
+ twInert=[...phone.children].filter(el=>!el.inert&&el!==tw&&el.id!=='shade'&&el.id!=='toast'&&!el.classList.contains('status'));
+ twInert.forEach(el=>el.inert=true);
+ phone.classList.add('inVinyl');tw.hidden=false;$('panel').hidden=true;$('twSide').hidden=false;
+ tw.style.setProperty('--lyric',[18,21,24][stState.lyricSize]+'px');
+ tw.style.setProperty('--tw-font',stFontOpts.find(f=>f.id===stState.lyricFont)?.css||'system-ui,sans-serif');
+ twSync();setTwTheme(targetTheme,true);tw.focus({preventScroll:true});
+}
+function closeTwilight(){
+ if(tw.hidden)return;
+ closeSheet();tw.hidden=true;twSong=undefined;twSeeking=dragging=false;phone.classList.remove('inVinyl');
+ clearTimeout(twHideTimer);clearTimeout(twBrowseTimer);twPointer=undefined;
+ twInert.forEach(el=>el.inert=false);twInert=[];
+ $('twSide').hidden=true;$('panel').hidden=false;
+ if(location.hash==='#twilight'||location.hash==='#halfdisc')history.replaceState(null,'',location.pathname+location.search);
+ twRestore?.focus({preventScroll:true});onscrolling();if(home)paint()
+}
+function twBack(){if(twTheme==='twilight'&&!twFull.hidden)showTwLyrics(false);else closeTwilight()}
+$('twExit').onclick=closeTwilight;$('twBack').onclick=twBack;
+$('twLyricTitle').onclick=e=>{e.stopPropagation();showTwLyrics(false)};
+$('twArcMeta').onclick=e=>{e.stopPropagation();songSheet(now)};
+$('twTrBtn').onclick=e=>{e.stopPropagation();twShowTr=!twShowTr;twSyncTrBtn();if(!twFull.hidden)requestAnimationFrame(()=>twCenterRow(true))};
+$('twGuidePlay').innerHTML=icon('play');
+$('twGuidePlay').onclick=e=>{
+ e.stopPropagation();
+ if(twGuideIdx<0||!twRows[twGuideIdx])return;
+ const targetIdx=twGuideIdx;
+ twFollow=0;twFull.classList.remove('browsing');$('twSeekGuide').classList.remove('show');clearTimeout(twBrowseTimer);
+ seek(twRows[targetIdx].time);twCenterRow()
+};
+$('twThemeSwitch').onclick=e=>{const b=e.target.closest('button[data-theme]');if(b)setTwTheme(b.dataset.theme,true)};
+$('twMore').onclick=()=>songSheet(now);
+$('twLike').onclick=()=>toggleSongLike(now);
+$('twQueue').onclick=()=>{
+ sheet('播放队列 · '+queue.length+' 首',queue.map(s=>row(s)).join(''),queue);
+ const current=$('items').querySelector('.active');
+ if(current)$('sheet').scrollTop=Math.max(0,current.offsetTop-$('sheet').clientHeight*.4)
+};
+$('shade').addEventListener('click',e=>{
+ if(!tw.hidden&&/^song(Album|Artist|PickArtist):/.test(e.target.closest('[data-do]')?.dataset.do))closeTwilight()
+},true);
+$('twWords').onclick=()=>showTwLyrics(true);
+$('twModes').onclick=e=>{if(e.target.tagName==='BUTTON')showTwLyrics(e.target===e.currentTarget.lastElementChild)};
+twFull.onclick=e=>{
+ const b=e.target.closest('button[data-line]');
+ if(!b){if(playing)showTwControls(tw.classList.contains('quiet'));return}
+ twFollow=0;twFull.classList.remove('browsing');$('twSeekGuide').classList.remove('show');clearTimeout(twBrowseTimer);
+ seek(twRows[+b.dataset.line].time);twCenterRow()
+};
+function twStartBrowsing(){
+ if(!twRows.length)return;
+ twFollow=performance.now()+3200;
+ twFull.classList.add('browsing');
+ twUpdateGuide();
+ clearTimeout(twBrowseTimer);
+ twBrowseTimer=setTimeout(()=>{
+  twFull.classList.remove('browsing');$('twSeekGuide').classList.remove('show');
+  twFull.querySelectorAll('.previewed').forEach(el=>el.classList.remove('previewed'));
+  twGuideIdx=-1;twFollow=0;twCenterRow()
+ },3250)
+}
+for(const evt of ['wheel','touchstart'])twFull.addEventListener(evt,twStartBrowsing,{passive:true});
+twFull.addEventListener('scroll',()=>{twSyncParallax();if(twFull.classList.contains('browsing'))twUpdateGuide()},{passive:true});
+tw.onclick=e=>{
+ // Playback buttons replace their SVG before this event bubbles to the background.
+ if(e.composedPath().some(el=>el===twFull||el.tagName==='BUTTON'||el.tagName==='INPUT'))return;
+ if(twFull.hidden||playing)showTwControls(tw.classList.contains('quiet'))
+};
+tw.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary)return;
+ twPointer=e.pointerId;clearTimeout(twHideTimer);
+ if(e.target===twSeek||e.target===twScrub||e.target===twLrcScrub)twSeeking=dragging=true
+});
+function twRelease(e){
+ if(twPointer==null||e.type!=='blur'&&e.pointerId!==twPointer)return;
+ twPointer=undefined;
+ if(twSeeking)twSeeking=dragging=false;
+ resetTwHideTimer()
+}
+for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,twRelease);
+tw.addEventListener('keydown',e=>{
+ if(e.key==='Tab'&&tw.classList.contains('quiet'))showTwControls(true);
+ else resetTwHideTimer()
+});
+twSeek.oninput=twScrub.oninput=twLrcScrub.oninput=e=>{twFollow=0;seek(+e.target.value);resetTwHideTimer()};
+let twStartX,twSwiped=false;
+twRecord.onpointerdown=e=>{twSwiped=false;twStartX=e.clientX;twRecord.setPointerCapture(e.pointerId)};
+twRecord.onpointerup=e=>{
+ const dx=e.clientX-twStartX;
+ if(Math.abs(dx)>48){twSwiped=true;skip(dx<0?1:-1)}
+};
+twRecord.onclick=e=>{
+ if(!twSwiped||!e.detail)toggle();twSwiped=false
+};
+$('twSamples').innerHTML=twSamples.map(id=>{
+ const s=songs[id];
+ return '<button class="row" data-sample="'+id+'"><img alt="" src="'+art(s)+'"><span class="flex"><b class="ell">'+escPl(s.name)+'</b><small class="ell">'+(id===3?'日中双语歌词':id===6?'纯音乐':escPl(s.credit))+'</small></span><span></span></button>'
+}).join('');
+$('twSamples').onclick=e=>{const b=e.target.closest('button');if(b)twSample(+b.dataset.sample)};
+window.addEventListener('resize',()=>{if(!tw.hidden){twIndex=null;twClock();twSyncGuidePos()}});
+function previewRoute(){
+ if(location.hash!=='#twilight'&&location.hash!=='#halfdisc')closeTwilight();
+ if(location.hash!=='#welcome')leaveSetup();
+ if(location.hash==='#welcome')openSetup();
+ if(location.hash==='#twilight')openTwilight(true,'twilight');
+ if(location.hash==='#halfdisc')openTwilight(true,'halfdisc')
+}
+window.addEventListener('hashchange',previewRoute);
 bindWave();reset();requestAnimationFrame(frame);
+previewRoute();
 </script></body></html>

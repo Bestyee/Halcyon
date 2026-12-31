@@ -461,24 +461,14 @@ internal fun SettingsAppearanceSection(
         .normalizeSearchClickPlaybackMode(searchClickPlaybackMode)
         .coerceIn(searchClickPlaybackLabels.indices)
     val playerPageStyleOptions = listOf(
-        SettingsManager.PLAYER_PAGE_STYLE_HALCYON to
-            stringResource(R.string.settings_player_page_style_halcyon),
-        SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC to
-            stringResource(R.string.settings_player_page_style_apple_music),
-        SettingsManager.PLAYER_PAGE_STYLE_IMMERSIVE_LYRICS to
-            stringResource(R.string.settings_player_page_style_immersive_lyrics),
-        SettingsManager.PLAYER_PAGE_STYLE_VINYL_TURNTABLE to
-            stringResource(R.string.settings_player_page_style_vinyl_turntable),
         SettingsManager.PLAYER_PAGE_STYLE_TWILIGHT_VINYL to
             stringResource(R.string.settings_player_page_style_twilight_vinyl),
-        SettingsManager.PLAYER_PAGE_STYLE_FAN_CARDS to
-            stringResource(R.string.settings_player_page_style_fan_cards),
-        SettingsManager.PLAYER_PAGE_STYLE_CINEMASCOPE to
-            stringResource(R.string.settings_player_page_style_cinemascope),
+        SettingsManager.PLAYER_PAGE_STYLE_HALF_DISC to
+            stringResource(R.string.settings_player_page_style_half_disc),
+        SettingsManager.PLAYER_PAGE_STYLE_HALCYON to
+            stringResource(R.string.settings_player_page_style_halcyon),
         SettingsManager.PLAYER_PAGE_STYLE_SIGNAL to
-            stringResource(R.string.settings_player_page_style_signal),
-        SettingsManager.PLAYER_PAGE_STYLE_EDITORIAL to
-            stringResource(R.string.settings_player_page_style_editorial)
+            stringResource(R.string.settings_player_page_style_signal)
     )
     val selectedPlayerPageStyle = playerPageStyleOptions
         .indexOfFirst { (style, _) -> style == playerPageStyle }
@@ -1859,36 +1849,6 @@ internal fun SettingsAppearanceSection(
                 )
                 } // search-anchor:end
 
-            }
-            if (playerPageStyle == SettingsManager.PLAYER_PAGE_STYLE_APPLE_MUSIC /* search-reveal */ || SettingsSearchFocus.reveals(R.string.settings_apple_music_player_immersive_cover, R.string.settings_apple_music_use_apple_favorite)) {
-                SettingsFocusAnchor(active = highlightKey == "player_apple_music_immersive_cover") {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.settings_apple_music_player_immersive_cover) {
-                    SwitchPreference(
-                        title = stringResource(R.string.settings_apple_music_player_immersive_cover),
-                        summary = stringResource(R.string.settings_apple_music_player_immersive_cover_summary),
-                        checked = appleMusicPlayerImmersiveCover,
-                        onCheckedChange = {
-                            scope.launch { settingsManager.setAppleMusicPlayerImmersiveCover(it) }
-                        }
-                    )
-                    } // search-anchor:end
-
-                }
-                SettingsFocusAnchor(active = highlightKey == "apple_music_use_apple_favorite") {
-                    // search-anchor:start
-                    SettingsSearchAnchor(R.string.settings_apple_music_use_apple_favorite) {
-                    SwitchPreference(
-                        title = stringResource(R.string.settings_apple_music_use_apple_favorite),
-                        summary = stringResource(R.string.settings_apple_music_use_apple_favorite_summary),
-                        checked = appleMusicUseAppleFavorite,
-                        onCheckedChange = {
-                            scope.launch { settingsManager.setAppleMusicUseAppleFavorite(it) }
-                        }
-                    )
-                    } // search-anchor:end
-
-                }
             }
             SettingsSearchAnchor(R.string.settings_player_center_title) {
                 // search-anchor:start

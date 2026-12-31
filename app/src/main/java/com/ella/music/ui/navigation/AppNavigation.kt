@@ -886,21 +886,23 @@ internal fun AppNavigation(
         }
 
         navigationPage(Screen.SettingsWizard.route) {
-            // The wizard can be the NavHost start destination on first launch — popping then
-            // would leave an empty stack, so fall back to opening the main pages instead.
-            val leaveWizard = {
-                if (!navController.popBackStack()) {
-                    navController.navigate(com.ella.music.MAIN_PAGES_ROUTE) {
-                        popUpTo(Screen.SettingsWizard.route) { inclusive = true }
-                    }
-                }
-            }
             SettingsWizardScreen(
-                onBack = { leaveWizard() },
-                onOpenScanFolders = { navController.navigate(Screen.ScanSettings.createRoute()) },
-                onOpenCoverMedia = { },
-                onOpenNavidromeConfig = { navController.navigate(Screen.NavidromeServerSettings.route) },
-                onFinish = { leaveWizard() },
+                onFinish = { source ->
+                    if (source == null && navController.previousBackStackEntry != null) {
+                        navController.popBackStack()
+                    } else {
+                        if (source != null) {
+                            libraryTab.intValue = 0
+                            libraryScope.value = source
+                        }
+                        val target = if (source == null) Screen.Home.route else Screen.Library.route
+                        val usePager = mainPageState?.select(target) == true
+                        navController.navigate(if (usePager) com.ella.music.MAIN_PAGES_ROUTE else target) {
+                            popUpTo(navController.graph.id) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                },
                 mainViewModel = mainViewModel
             )
         }

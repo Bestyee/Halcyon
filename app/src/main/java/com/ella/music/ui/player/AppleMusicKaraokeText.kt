@@ -76,6 +76,7 @@ import kotlin.math.roundToInt
 
 /** Specialized lyric scenes retain their own palette while the normal player follows settings. */
 internal val LocalKaraokeRainbowOverride = staticCompositionLocalOf<Boolean?> { null }
+internal val LocalKaraokeWordGlow = staticCompositionLocalOf { false }
 
 internal fun isInlineRubyPronunciation(text: String): Boolean {
     val compact = text.filterNot { it.isWhitespace() }
@@ -179,6 +180,7 @@ internal fun TimedLyricText(
                 lineStartMs = lineStartMs,
                 lineEndMs = lineEndMs,
                 words = emptyList(),
+                textAlign = style.textAlign,
                 modifier = modifier
             ) {
                 UntimedScrollableText(
@@ -326,6 +328,7 @@ internal fun TimedLyricText(
                 lineEndMs = lineEndMs,
                 words = timedWords.map { it.word },
                 geometry = focusGeometry,
+                textAlign = style.textAlign,
                 modifier = modifier
             ) {
                 Row(
@@ -457,6 +460,7 @@ private fun WordFocusScrollViewport(
     lineStartMs: Long,
     lineEndMs: Long,
     words: List<LyricWord>,
+    textAlign: TextAlign,
     geometry: WordFocusGeometry? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
@@ -478,16 +482,19 @@ private fun WordFocusScrollViewport(
                 lineEndMs = lineEndMs
             )
         }
-        // Smooth follower: tracks the per-frame target with a short critically-damped lag so
-        // seeks and line changes glide instead of snapping. Spring state lives outside the
-        // layer so it survives recomposition.
-        val follower = remember(lineStartMs) { WordFocusScrollFollower() }
-        // A new line begins at rest at its start; never glide in from the previous line's offset.
-        LaunchedEffect(lineStartMs) { follower.reset(0f) }
-        Box(Modifier.fillMaxWidth()) {
+        // Smooth ordinary word transitions but land directly on the target after a seek.
+        val follower = remember(spec) { WordFocusScrollFollower() }
+        Box(
+            Modifier.fillMaxWidth(),
+            contentAlignment = when (textAlign) {
+                TextAlign.Center -> Alignment.Center
+                TextAlign.End -> Alignment.CenterEnd
+                else -> Alignment.CenterStart
+            }
+        ) {
             Box(
                 modifier = Modifier
-                    .wrapContentWidth(unbounded = true)
+                    .wrapContentWidth(align = Alignment.Start, unbounded = true)
                     .onSizeChanged { contentWidthPx = it.width }
                     .graphicsLayer {
                         if (!viewportWidthPx.isFinite() || viewportWidthPx <= 0f || contentWidthPx <= 0) {
@@ -496,8 +503,9 @@ private fun WordFocusScrollViewport(
                         }
                         // Geometry may be incomplete for one frame after a line change; the rule
                         // then falls back to the duration sweep, which is still monotonic.
-                        val target = LyricWordFocusScroll.targetOffsetPx(spec, positionMs.value)
-                        val offset = follower.step(target)
+                        val clock = positionMs.value
+                        val target = LyricWordFocusScroll.targetOffsetPx(spec, clock)
+                        val offset = follower.step(target, clock)
                         translationX = if (isRtl) offset else -offset
                     }
             ) {
@@ -512,18 +520,16 @@ private class WordFocusScrollFollower {
     private var current = 0f
     private var lastFrameNs = 0L
 
-    fun reset(value: Float) {
-        current = value
-        lastFrameNs = 0L
-    }
+    private var lastPositionMs = 0L
 
-    fun step(target: Float): Float {
+    fun step(target: Float, positionMs: Long): Float {
         val nowNs = System.nanoTime()
-        if (lastFrameNs == 0L) {
+        val jump = positionMs - lastPositionMs
+        lastPositionMs = positionMs
+        // Paused seeks have no subsequent frames to finish a scroll animation.
+        if (lastFrameNs == 0L || jump !in 0L..150L) {
             lastFrameNs = nowNs
-            // A new line starts at rest at its beginning; a line change must not glide from
-            // the previous line's offset. Snap when the target went backwards (seek/new line).
-            if (target < current) current = target
+            current = target
             return current
         }
         val dtSeconds = ((nowNs - lastFrameNs) / 1_000_000_000f).coerceIn(0f, 0.1f)
@@ -939,6 +945,7 @@ private fun AppleMusicKaraokeGlyphs(
     val sustainTailExtended = LocalLyricSustainTailExtended.current
     val word = renderWord.word
     val measurer = rememberTextMeasurer()
+    val wordGlow = LocalKaraokeWordGlow.current
     val cache = layoutCache
     val baseAlpha = baseStyle.color.alpha
     val bright = contentColor.copy(alpha = baseAlpha)
@@ -983,9 +990,12 @@ private fun AppleMusicKaraokeGlyphs(
                     drawStyle = Stroke(width = outlineWidth)
                 )
             }
-            val envelope = if (referenceMotion && active && renderWord.sustainEndMs != null) {
-                appleReferenceEmphasis(clock - word.startMs, renderWord.sustainDurationMs, sustainTailExtended)
-            } else renderWord.sustainGlowAlpha(clock, active)
+            val envelope = when {
+                wordGlow && renderWord.sustainEndMs == null -> 1.8f * progress * (1f - progress)
+                referenceMotion && active && renderWord.sustainEndMs != null ->
+                    appleReferenceEmphasis(clock - word.startMs, renderWord.sustainDurationMs, sustainTailExtended)
+                else -> renderWord.sustainGlowAlpha(clock, active)
+            }
             val glow = envelope * effectiveSustainGlowScale.coerceIn(0f, glowCap)
             val fontSizePx = baseStyle.fontSize.toPx().coerceAtLeast(1f)
             val wordWidth = layout.size.width.toFloat().coerceAtLeast(1f)

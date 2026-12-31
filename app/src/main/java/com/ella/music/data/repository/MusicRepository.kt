@@ -935,7 +935,9 @@ class MusicRepository(private val context: Context) {
     }
 
     private fun Song.effectiveLocalPathForMetadata(allowFullDownload: Boolean = false): String {
+        if (path.isContentAudioSource()) return path
         RemoteAudioCache.localFileIfCached(this)?.let { return it.absolutePath }
+        com.ella.music.data.PhoneLocalMirror.localPathFor(this)?.let { return it }
         return path
     }
 

@@ -275,6 +275,12 @@ Music/Nine Track Mind/
 
 ## 🛠 构建
 
+### 本机 Kano 版
+
+频繁安装到手机调试用 **Debug**，验收和准备发版用 **Release**。请按 [两种构建的操作对照](docs/arm64-release.md) 选择只打包或直接安装。两者共用 `com.ella.music.kano`。
+
+### 上游包名构建（`com.ella.music`）
+
 ```bash
 git clone https://github.com/Kifranei/Halcyon.git
 cd Halcyon

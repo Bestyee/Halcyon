@@ -9,6 +9,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets
 
 /**
@@ -71,6 +73,18 @@ object EmbeddedArtworkReader {
     fun extractCoverArt(pfd: ParcelFileDescriptor): ByteArray? {
         return runCatching {
             FileInputStream(pfd.fileDescriptor).use { input ->
+                val channel = input.channel
+                val size = runCatching { channel.size() }.getOrDefault(-1L)
+                if (size >= 12L && runCatching { val p = channel.position(); channel.position(p); true }.getOrDefault(false)) {
+                    val header = ByteArray(12)
+                    if (channel.readAt(0L, header) == 12) {
+                        val fourCc = String(header, 4, 4, StandardCharsets.ISO_8859_1)
+                        if (fourCc == "ftyp" || fourCc == "moov") {
+                            return@use findMp4CovrAtom(channel, 0L, size)
+                        }
+                    }
+                    channel.position(0L)
+                }
                 extractFromStream(input, pfd.statSize)
             }
         }.getOrNull()
@@ -419,6 +433,91 @@ object EmbeddedArtworkReader {
     }
 
     private val CONTAINER_ATOMS = setOf("moov", "udta", "meta", "ilst")
+
+    private fun findMp4CovrAtom(channel: FileChannel, boxStart: Long, boxEnd: Long): ByteArray? {
+        var cursor = boxStart
+        val header = ByteArray(16)
+        while (cursor + 8L <= boxEnd) {
+            val headerRead = channel.readAt(cursor, header, 0, minOf(16L, boxEnd - cursor).toInt())
+            if (headerRead < 8) break
+            val size = header.int32At(0).toLong() and 0xFFFFFFFFL
+            val type = String(header, 4, 4, StandardCharsets.ISO_8859_1)
+            val (actualSize, contentOffset) = when (size) {
+                0L -> (boxEnd - cursor) to 8L
+                1L -> {
+                    if (headerRead < 16) break
+                    header.int64At(8) to 16L
+                }
+                else -> size to 8L
+            }
+            if (actualSize < contentOffset || cursor + actualSize > boxEnd) break
+            val contentStart = cursor + contentOffset
+            val contentEnd = cursor + actualSize
+
+            if (type == "covr") {
+                return findMp4DataAtom(channel, contentStart, contentEnd)
+            }
+            if (type in CONTAINER_ATOMS) {
+                val innerStart = if (type == "meta") contentStart + 4L else contentStart
+                val result = findMp4CovrAtom(channel, innerStart, contentEnd)
+                if (result != null) return result
+            }
+            cursor = contentEnd
+        }
+        return null
+    }
+
+    private fun findMp4DataAtom(channel: FileChannel, covrStart: Long, covrEnd: Long): ByteArray? {
+        var cursor = covrStart
+        val header = ByteArray(16)
+        while (cursor + 8L <= covrEnd) {
+            val headerRead = channel.readAt(cursor, header, 0, minOf(16L, covrEnd - cursor).toInt())
+            if (headerRead < 8) break
+            val size = header.int32At(0).toLong() and 0xFFFFFFFFL
+            val type = String(header, 4, 4, StandardCharsets.ISO_8859_1)
+            val (actualSize, contentOffset) = when (size) {
+                1L -> {
+                    if (headerRead < 16) break
+                    header.int64At(8) to 16L
+                }
+                else -> size to 8L
+            }
+            if (actualSize < contentOffset || cursor + actualSize > covrEnd) break
+            val contentStart = cursor + contentOffset
+            val contentEnd = cursor + actualSize
+
+            if (type == "data") {
+                val payloadStart = contentStart + 8L
+                val len = contentEnd - payloadStart
+                if (len in 1L..MAX_TAG_READ_BYTES) {
+                    val data = ByteArray(len.toInt())
+                    if (channel.readAt(payloadStart, data) == data.size) return data
+                }
+            }
+            cursor = contentEnd
+        }
+        return null
+    }
+
+    private fun FileChannel.readAt(offset: Long, dest: ByteArray, destOff: Int = 0, length: Int = dest.size - destOff): Int {
+        var total = 0
+        while (total < length) {
+            val buf = ByteBuffer.wrap(dest, destOff + total, length - total)
+            val n = read(buf, offset + total)
+            if (n <= 0) break
+            total += n
+        }
+        return total
+    }
+
+    private fun ByteArray.int64At(offset: Int): Long {
+        if (offset + 7 >= size) return 0L
+        var value = 0L
+        for (i in 0..7) {
+            value = (value shl 8) or (this[offset + i].toLong() and 0xFFL)
+        }
+        return value
+    }
 
     private fun extractWithFfmpeg(filePath: String): ByteArray? {
         val tempOutput = File.createTempFile("halcyon_art_", ".img")
