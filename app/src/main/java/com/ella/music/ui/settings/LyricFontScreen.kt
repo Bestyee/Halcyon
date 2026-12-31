@@ -106,7 +106,7 @@ fun LyricFontScreen(
     var systemFonts by remember { mutableStateOf<List<FontChoice>>(emptyList()) }
     var showSystemFontPicker by remember { mutableStateOf(false) }
     var activeTarget by remember { mutableStateOf(LyricFontTarget.GlobalWestern) }
-    val pageBackground = com.ella.music.ui.components.ellaPageBackground()
+    val pageBackground = editorialSettingsPalette().paper
     val settingsBackdrop = rememberLayerBackdrop()
     val selectedFontPath = when (activeTarget) {
         LyricFontTarget.GlobalWestern -> globalWesternFontPath.ifBlank { legacyWesternFontPath }
@@ -184,6 +184,10 @@ fun LyricFontScreen(
 
     var currentTab by remember { mutableStateOf(LyricFontTab.Global) }
 
+    CompositionLocalProvider(
+        com.ella.music.ui.components.LocalSharedAppBackgroundVisible provides false,
+        LocalSettingsCardFrosting provides null
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -566,6 +570,7 @@ fun LyricFontScreen(
                 }
             }
         }
+    }
     }
 
     if (showSystemFontPicker) {

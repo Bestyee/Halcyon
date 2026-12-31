@@ -1,38 +1,53 @@
 package com.ella.music.ui.online
 
 import com.ella.music.ui.components.EllaIcons
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.ella.music.R
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.isInsecureHttpUrl
@@ -43,27 +58,27 @@ import com.ella.music.data.remote.SavedRemoteServer
 import com.ella.music.data.remote.isSubsonicLike
 import com.ella.music.ui.components.ConfirmDangerDialog
 import com.ella.music.ui.components.EllaSmallTopAppBar
-import com.ella.music.ui.components.ellaPageBackground
+import com.ella.music.ui.components.GlassChevronBackwardIcon
+import com.ella.music.ui.components.ellaLayerBackdrop
+import com.ella.music.ui.components.toast
+import com.ella.music.ui.settings.EditorialNavRow
+import com.ella.music.ui.settings.EditorialRowDivider
+import com.ella.music.ui.settings.EditorialSectionHeader
+import com.ella.music.ui.settings.EditorialSettingsCard
+import com.ella.music.ui.settings.EditorialSettingsPalette
+import com.ella.music.ui.settings.EditorialSettingsTopBar
 import com.ella.music.ui.settings.SettingsCardGroup
-import com.ella.music.ui.settings.rememberSettingsLazyListState
+import com.ella.music.ui.settings.editorialSettingsPalette
+import com.ella.music.ui.settings.formatRemoteBitRateLabel
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import top.yukonga.miuix.kmp.basic.Button
-import com.ella.music.ui.components.GlassChevronBackwardIcon
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import com.ella.music.ui.components.ellaLayerBackdrop
-import com.ella.music.ui.components.toast
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -75,16 +90,23 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun RemoteServerSettingsScreen(
     provider: RemoteMusicProvider,
     onBack: () -> Unit,
-    onNavigateToEditor: (serverId: String?) -> Unit = {}
+    onNavigateToEditor: (serverId: String?) -> Unit = {},
+    onSyncNow: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settingsManager = remember { SettingsManager.getInstance(context) }
+    val palette = editorialSettingsPalette()
     val providerName = when (provider) {
         RemoteMusicProvider.Navidrome -> stringResource(R.string.remote_source_navidrome)
         RemoteMusicProvider.OpenSubsonic -> stringResource(R.string.remote_source_opensubsonic)
         RemoteMusicProvider.Emby -> stringResource(R.string.remote_source_emby)
         RemoteMusicProvider.Lx -> error("Unsupported remote server provider: ${provider.id}")
+    }
+    val screenTitle = if (provider == RemoteMusicProvider.Navidrome) {
+        stringResource(R.string.settings_ed_navidrome_title)
+    } else {
+        stringResource(R.string.remote_server_manage_title, providerName)
     }
     val servers by when (provider) {
         RemoteMusicProvider.Navidrome -> settingsManager.navidromeServers
@@ -100,73 +122,92 @@ fun RemoteServerSettingsScreen(
     }.collectAsState(initial = "")
 
     var pendingDelete by remember { mutableStateOf<SavedRemoteServer?>(null) }
-    val pageBackground = ellaPageBackground()
-    val settingsBackdrop = rememberLayerBackdrop()
-    val listState = rememberSettingsLazyListState("settings_remote_${provider.name}", settingsBackdrop)
+
+    fun activateServer(server: SavedRemoteServer) {
+        scope.launch {
+            when (provider) {
+                RemoteMusicProvider.Navidrome -> settingsManager.setActiveNavidromeServer(server.id)
+                RemoteMusicProvider.OpenSubsonic -> settingsManager.setActiveOpenSubsonicServer(server.id)
+                RemoteMusicProvider.Emby -> settingsManager.setActiveEmbyServer(server.id)
+                RemoteMusicProvider.Lx -> error("Unsupported remote server provider: ${provider.id}")
+            }
+            val label = server.name.ifBlank { server.config.baseUrl }
+            context.toast(context.getString(R.string.settings_ed_servers_switched_toast, label))
+            onSyncNow?.invoke()
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(pageBackground)
+            .background(palette.paper)
     ) {
-        EllaSmallTopAppBar(
-            backdrop = settingsBackdrop,
-            title = stringResource(R.string.remote_server_manage_title, providerName),
-            color = pageBackground,
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = GlassChevronBackwardIcon,
-                        contentDescription = stringResource(R.string.common_back),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
+        EditorialSettingsTopBar(
+            title = screenTitle,
+            showBackButton = true,
+            onBack = onBack
         )
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().ellaLayerBackdrop(settingsBackdrop),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(bottom = 120.dp)
         ) {
-            if (servers.isEmpty()) {
-                item {
-                    SettingsCardGroup {
-                        BasicComponent(
-                            title = stringResource(R.string.remote_server_empty),
-                            summary = stringResource(R.string.remote_server_manage_summary)
+            EditorialSectionHeader(title = stringResource(R.string.settings_ed_servers_section_configured))
+            EditorialSettingsCard {
+                if (servers.isEmpty()) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp)) {
+                        Text(
+                            text = stringResource(R.string.remote_server_empty),
+                            color = palette.ink,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.remote_server_manage_summary),
+                            color = palette.muted,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                } else {
+                    servers.forEachIndexed { index, server ->
+                        if (index > 0) EditorialRowDivider()
+                        CompactRemoteServerRow(
+                            server = server,
+                            provider = provider,
+                            isActive = server.id == activeId,
+                            palette = palette,
+                            onActivate = { activateServer(server) },
+                            onEdit = { onNavigateToEditor(server.id) },
+                            onDelete = { pendingDelete = server }
                         )
                     }
                 }
             }
-            items(servers, key = { it.id }) { server ->
-                RemoteServerRow(
-                    server = server,
-                    isActive = server.id == activeId,
-                    onSetActive = {
-                        scope.launch {
-                            when (provider) {
-                                RemoteMusicProvider.Navidrome -> settingsManager.setActiveNavidromeServer(server.id)
-                                RemoteMusicProvider.OpenSubsonic -> settingsManager.setActiveOpenSubsonicServer(server.id)
-                                RemoteMusicProvider.Emby -> settingsManager.setActiveEmbyServer(server.id)
-                                RemoteMusicProvider.Lx -> error("Unsupported remote server provider: ${provider.id}")
-                            }
-                        }
-                    },
-                    onEdit = { onNavigateToEditor(server.id) },
-                    onDelete = { pendingDelete = server }
+
+            EditorialSectionHeader(title = stringResource(R.string.settings_ed_servers_section_actions))
+            EditorialSettingsCard {
+                EditorialNavRow(
+                    title = stringResource(R.string.settings_ed_servers_add_named, providerName),
+                    subtitle = stringResource(R.string.settings_ed_servers_add_summary),
+                    onClick = { onNavigateToEditor(null) }
                 )
-            }
-            item {
-                SettingsCardGroup {
-                    ArrowPreference(
-                        title = stringResource(R.string.remote_server_add),
-                        summary = providerName,
-                        onClick = { onNavigateToEditor(null) }
+                if (onSyncNow != null) {
+                    val hasActiveServer = servers.any { it.config.isConfigured }
+                    EditorialRowDivider()
+                    EditorialNavRow(
+                        title = stringResource(R.string.settings_ed_servers_sync_now),
+                        subtitle = stringResource(R.string.settings_ed_servers_sync_now_summary),
+                        enabled = hasActiveServer,
+                        onClick = {
+                            context.toast(R.string.settings_ed_servers_syncing_toast)
+                            onSyncNow()
+                        }
                     )
                 }
-                Spacer(modifier = Modifier.height(120.dp))
             }
         }
     }
@@ -174,7 +215,7 @@ fun RemoteServerSettingsScreen(
     pendingDelete?.let { server ->
         ConfirmDangerDialog(
             show = true,
-            title = stringResource(R.string.remote_server_edit),
+            title = stringResource(R.string.common_delete),
             message = stringResource(R.string.remote_server_delete_message, server.name.ifBlank { server.config.baseUrl }),
             confirmText = stringResource(R.string.common_delete),
             onDismiss = { pendingDelete = null },
@@ -194,43 +235,201 @@ fun RemoteServerSettingsScreen(
 }
 
 @Composable
-private fun RemoteServerRow(
+private fun CompactRemoteServerRow(
     server: SavedRemoteServer,
+    provider: RemoteMusicProvider,
     isActive: Boolean,
-    onSetActive: () -> Unit,
+    palette: EditorialSettingsPalette,
+    onActivate: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    SettingsCardGroup {
-        Column {
-            BasicComponent(
-                title = server.name.ifBlank { server.config.baseUrl },
-                summary = buildString {
-                    append(server.config.baseUrl)
-                    if (isActive) {
-                        append('\n')
-                        append(stringResource(R.string.remote_server_active))
-                    }
-                }
-            )
-            if (!isActive) {
-                ArrowPreference(
-                    title = stringResource(R.string.remote_server_set_active),
-                    summary = server.name.ifBlank { server.config.baseUrl },
-                    onClick = onSetActive
-                )
+    var menuExpanded by remember { mutableStateOf(false) }
+    val activeBadgeBg = if (palette.isDark) Color(0xFF16382C) else Color(0xFFE6F4EE)
+    val activeBadgeFg = if (palette.isDark) Color(0xFF63D9B0) else Color(0xFF1A7256)
+    val rowTint = if (isActive) {
+        palette.statusGreen.copy(alpha = if (palette.isDark) 0.08f else 0.045f)
+    } else {
+        Color.Transparent
+    }
+    val originalLabel = stringResource(R.string.settings_ed_servers_bitrate_original)
+    val urlLine = buildString {
+        append(server.config.baseUrl)
+        if (server.config.secondaryBaseUrl.isNotBlank()) {
+            append(" · ")
+            append(stringResource(R.string.settings_ed_servers_has_backup))
+        }
+    }
+    val bitrateLine = if (provider.isSubsonicLike) {
+        stringResource(
+            R.string.settings_ed_servers_bitrate_summary,
+            formatRemoteBitRateLabel(server.config.streamMaxBitRate, originalLabel),
+            formatRemoteBitRateLabel(server.config.downloadMaxBitRate, originalLabel)
+        )
+    } else {
+        null
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(rowTint)
+            .clickable {
+                if (isActive) onEdit() else onActivate()
             }
-            ArrowPreference(
-                title = stringResource(R.string.remote_server_edit),
-                summary = server.name.ifBlank { server.config.baseUrl },
-                onClick = onEdit
+            .padding(start = 16.dp, end = 8.dp, top = 13.dp, bottom = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isActive) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(palette.statusGreen)
             )
-            ArrowPreference(
-                title = stringResource(R.string.common_delete),
-                summary = server.name.ifBlank { server.config.baseUrl },
-                onClick = onDelete
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .border(BorderStroke(1.4.dp, palette.muted.copy(alpha = 0.45f)), CircleShape)
             )
         }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = server.name.ifBlank { server.config.baseUrl },
+                    color = palette.ink,
+                    fontSize = 15.5.sp,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isActive) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(activeBadgeBg)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_ed_servers_current_badge),
+                            color = activeBadgeFg,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = urlLine,
+                color = palette.muted,
+                fontSize = 12.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (bitrateLine != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = bitrateLine,
+                    color = palette.muted.copy(alpha = 0.85f),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        Box {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable { menuExpanded = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.browse_details),
+                    tint = palette.muted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            if (menuExpanded) {
+                Popup(
+                    alignment = Alignment.TopEnd,
+                    offset = IntOffset(0, 8),
+                    onDismissRequest = { menuExpanded = false },
+                    properties = PopupProperties(focusable = true)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .width(156.dp)
+                            .shadow(14.dp, RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.card)
+                            .border(BorderStroke(0.8.dp, palette.hairline), RoundedCornerShape(14.dp))
+                            .padding(vertical = 6.dp)
+                    ) {
+                        if (!isActive) {
+                            ServerPopupActionRow(
+                                label = stringResource(R.string.remote_server_set_active),
+                                color = palette.statusGreen,
+                                bold = true
+                            ) {
+                                menuExpanded = false
+                                onActivate()
+                            }
+                        }
+                        ServerPopupActionRow(
+                            label = stringResource(R.string.remote_server_edit),
+                            color = palette.ink
+                        ) {
+                            menuExpanded = false
+                            onEdit()
+                        }
+                        ServerPopupActionRow(
+                            label = stringResource(R.string.common_delete),
+                            color = palette.accent
+                        ) {
+                            menuExpanded = false
+                            onDelete()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerPopupActionRow(
+    label: String,
+    color: Color,
+    bold: Boolean = false,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = color,
+            fontSize = 14.sp,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -298,7 +497,7 @@ fun RemoteServerEditorScreen(
         }
     }
 
-    val pageBackground = ellaPageBackground()
+    val pageBackground = com.ella.music.ui.settings.editorialSettingsPalette().paper
 
     val doSave = {
         if (!saving && url.isNotBlank()) {
@@ -349,6 +548,10 @@ fun RemoteServerEditorScreen(
     BackHandler(onBack = onBack)
 
     val editorBackdrop = rememberLayerBackdrop()
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.ella.music.ui.components.LocalSharedAppBackgroundVisible provides false,
+        com.ella.music.ui.components.LocalSettingsCardFrosting provides null
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -477,6 +680,7 @@ fun RemoteServerEditorScreen(
                 )
             }
         }
+    }
     }
 }
 

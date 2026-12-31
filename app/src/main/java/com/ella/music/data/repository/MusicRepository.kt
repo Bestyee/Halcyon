@@ -864,6 +864,35 @@ class MusicRepository(private val context: Context) {
         audioTagRepository.clear(song.effectiveLocalPathForMetadataBlocking(settingsManager, httpClient, remoteAudioCacheDir, remoteMetadataHeaderCacheDir))
     }
 
+    /**
+     * Clears cover, lyric, image, and metadata caches while preserving downloaded offline audio.
+     */
+    fun clearCoverAndLyricCache() {
+        clearCache()
+        runCatching {
+            val imageLoader = coil3.SingletonImageLoader.get(context)
+            imageLoader.memoryCache?.clear()
+            imageLoader.diskCache?.clear()
+        }.onFailure {
+            Log.w("MusicRepo", "Failed to clear Coil image cache", it)
+        }
+        runCatching {
+            listOf(
+                remoteMetadataHeaderCacheDir,
+                File(context.cacheDir, "coil3_disk_cache"),
+                File(context.cacheDir, "image_cache"),
+                File(context.cacheDir, "cover_share"),
+                File(context.cacheDir, "external_audio")
+            ).forEach { dir ->
+                if (dir.exists()) {
+                    dir.deleteRecursively()
+                }
+            }
+        }.onFailure {
+            Log.w("MusicRepo", "Failed to clear cover and lyric cache dirs", it)
+        }
+    }
+
     fun clearRemoteMetadataCache() {
         clearCache()
         webDavMetadataWindowAttempts.clear()

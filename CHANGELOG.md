@@ -1,5 +1,16 @@
 # Unreleased
 
+- 重构设置页为极简暖纸编辑风单屏设计（同步落地至 `docs/preview/Halcyon.html` 交互原型与 Android 端）：
+  - **收口 200+ 旧版配置为 4 组 15 项清晰单屏**：移除冗余顶部「搜索设置项」与多层嵌套子页，统一使用暖纸白/深色编辑风卡片、沉稳开关与内联胶囊控件；高阶音频解码、无缝播放与断点续播默认采用最优配置不再暴露复杂参数。
+  - **音乐来源与存储**：顶层实时状态点展示「Navidrome 服务器」「手机本地音乐（点击直接呼出文件夹/系统扫描面板）」「离线与存储」；同步将「Navidrome 服务器」管理页重构为紧凑暖纸列表（所有服务器收进单卡片、当前生效项高亮绿点与「当前使用」徽章、点击非当前服务器一键切换并同步曲库、行尾 `⋮` 收纳编辑与删除，底部提供添加服务器与立即同步曲库）；新增暖纸风「离线与存储」二级页，展示离线音频与封面/歌词缓存的真实磁盘占用进度条、直达已下载列表、独立清除封面与歌词缓存（不误删离线音频）以及二次确认清空离线音频。
+  - **播放与外观/歌词**：内联提供 ReplayGain 音量均衡、蓝牙连接自动播放（保留 Android 12+ 权限申请）、点播后打开播放页、允许与其他应用同时发声、外观主题、应用语言、三档歌词字号（小/标准/大）、状态栏实时歌词与蓝牙车载歌词；保留 9 款「播放页风格」并升级为 3×3 视觉缩略图弹窗，保留完整「歌词字体」自定义子页。
+  - **重构「关于 Halcyon」页面**：去除重型动态着色器毛玻璃，统一暖纸品牌头与折叠式致谢列表，并将「应用日志」与「恢复默认设置（仅重置播放与外观偏好，保留 Navidrome 服务器、本地目录、离线歌曲与歌单）」收进底部诊断与重置卡片。
+- Redesigned Settings into a minimal warm-editorial single-screen experience across `docs/preview/Halcyon.html` and Android:
+  - **Collapsed 200+ legacy controls into 4 clear sections (15 items)**: removed the top Settings Search bar and deep nested hubs in favor of warm paper cards, calm toggles, and inline pills; advanced audio decoding, gapless playback, and resume position stay tuned automatically.
+  - **Sources & Storage**: live status dots for Navidrome Server, Phone Local Music (opens the folder/system scan sheet in place), and Offline & Storage; redesigned the Navidrome Servers subpage into a compact warm-editorial single card with a clear active green dot + "Active" badge, one-tap server switching with auto-sync, compact overflow menu for edit/delete, and Add/Sync Now actions; added a warm-editorial `StorageSettingsScreen` with real disk-usage bar, quick link to downloads, safe Cover & Lyric cache clearing (preserving offline audio), and confirmed deletion of offline audio.
+  - **Playback, Appearance & Lyrics**: inline controls for ReplayGain, Bluetooth auto-play (with Android 12+ permission handling), Open Player on Play, Mix With Other Apps, Appearance Theme, App Language, 3-step Lyric Size (Small / Default / Large), Status Bar Live Lyrics, and Bluetooth Car Lyrics; preserved all 9 Player Styles in a 3×3 visual preview sheet and preserved the dedicated Lyric Font screen.
+  - **Restyled About Halcyon**: replaced heavy shader blur with the warm-editorial layout, collapsible open-source credits, and a quiet Diagnostics & Reset card containing App Logs and source-preserving Reset Preferences (retaining Navidrome servers, local folders, downloads, and playlists).
+
 - 重构 Navidrome 主曲库与手机本地双源架构（身份层与传输层解耦 + 取舍 A + 策略 2，同步更新 `docs/preview/Halcyon.html` 与 Android 端）：
   - **主身份锚定 Navidrome + 本地镜像传输解耦（策略 2）**：`MusicCatalog` 配对命中手机本地同曲文件时不再用本地裸对象覆盖 Navidrome `Song`，始终保留完整的 Navidrome 封面、年份、流派、专辑艺人、曲序、收藏同步、服务器精校歌词与 Scrobble 身份；新增传输层 `PhoneLocalMirror`，在 `Song.playbackUri()` 与元数据/歌词/音质本地回退链中按 `App 离线缓存 → 手机本地镜像 → Navidrome 云端` 自动免流量优先走本地文件播放，并清理歌单详情中的旧版队列替换逻辑。
   - **结构化视图严格纯净（取舍 A）**：当存在 Navidrome 主曲库时，音乐库「专辑 / 艺人」与搜索页「常听艺人 / 艺人 / 专辑」在「全部音乐 / 离线可播」等主范围下严格仅展示 Navidrome 主曲库，防止未整理的纯本地杂歌产生蓝色占位卡片，并在底部提供「去歌曲查看 ›」一键跳转；仅在主动切换至「手机本地」范围（或无服务器纯本地模式）时展示结构化本地专辑与艺人。

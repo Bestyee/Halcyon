@@ -169,6 +169,39 @@ class SettingsManager(private val context: Context) :
         context.dataStore.edit { preferences -> preferences.clear() }
     }
 
+    /**
+     * Resets playback, appearance, and lyric preferences to defaults while preserving
+     * configured remote music servers and onboarding completion state.
+     */
+    suspend fun resetPreferencesPreservingSources() {
+        context.dataStore.edit { preferences ->
+            val preservedStrings = listOf(
+                KEY_NAVIDROME_URL,
+                KEY_NAVIDROME_USERNAME,
+                KEY_NAVIDROME_PASSWORD,
+                KEY_NAVIDROME_SERVERS,
+                KEY_NAVIDROME_ACTIVE_ID,
+                KEY_OPENSUBSONIC_SERVERS,
+                KEY_OPENSUBSONIC_ACTIVE_ID,
+                KEY_EMBY_URL,
+                KEY_EMBY_USERNAME,
+                KEY_EMBY_TOKEN,
+                KEY_EMBY_USER_ID,
+                KEY_EMBY_SERVER_NAME,
+                KEY_EMBY_SERVERS,
+                KEY_EMBY_ACTIVE_ID
+            ).mapNotNull { key -> preferences[key]?.let { value -> Pair(key, value) } }
+            val wizardCompleted = preferences[KEY_SETUP_WIZARD_COMPLETED]
+
+            preferences.clear()
+
+            preservedStrings.forEach { (key, value) -> preferences[key] = value }
+            if (wizardCompleted != null) {
+                preferences[KEY_SETUP_WIZARD_COMPLETED] = wizardCompleted
+            }
+        }
+    }
+
     fun recentPlaybackLimit(tab: String): Flow<Int> = context.dataStore.data.map { preferences ->
         preferences[KEY_RECENT_PLAYBACK_LIMITS].orEmpty()
             .parseRecentPlaybackMap()[tab]

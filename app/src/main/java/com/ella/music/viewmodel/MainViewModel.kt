@@ -606,6 +606,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.clearRemoteMetadataCache()
     }
 
+    suspend fun clearCoverAndLyricCache() = withContext(Dispatchers.IO) {
+        repository.clearCoverAndLyricCache()
+        repository.clearLibrarySnapshotCache()
+    }
+
     fun clearRemoteAudioCache() {
         repository.clearRemoteAudioCache()
     }

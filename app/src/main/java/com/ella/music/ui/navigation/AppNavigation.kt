@@ -906,10 +906,9 @@ internal fun AppNavigation(
         }
 
         navigationPage(Screen.SettingsMaintenance.route) {
-            SettingsMaintenanceScreen(
+            com.ella.music.ui.settings.StorageSettingsScreen(
                 onBack = { navController.popBackStack() },
-                onNavigateToSetupWizard = { navController.navigate(Screen.SettingsWizard.route) },
-                onNavigateToPerformanceDiagnostics = { navController.navigate(Screen.PerformanceDiagnostics.route) },
+                onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
                 mainViewModel = mainViewModel,
                 playerViewModel = playerViewModel
             )
@@ -1024,15 +1023,14 @@ internal fun AppNavigation(
         }
 
         navigationPage(Screen.NavidromeServerSettings.route) {
-            SettingsLevel3Or4Scope(closeSettings) {
-                RemoteServerSettingsScreen(
-                    provider = RemoteMusicProvider.Navidrome,
-                    onBack = { navController.popBackStack() },
-                    onNavigateToEditor = { serverId ->
-                        navController.navigate(Screen.RemoteServerEditor.createRoute(RemoteMusicProvider.Navidrome, serverId))
-                    }
-                )
-            }
+            RemoteServerSettingsScreen(
+                provider = RemoteMusicProvider.Navidrome,
+                onBack = { navController.popBackStack() },
+                onNavigateToEditor = { serverId ->
+                    navController.navigate(Screen.RemoteServerEditor.createRoute(RemoteMusicProvider.Navidrome, serverId))
+                },
+                onSyncNow = { mainViewModel.scanMusic() }
+            )
         }
 
         navigationPage(Screen.OpenSubsonicServerSettings.route) {
@@ -1137,11 +1135,9 @@ internal fun AppNavigation(
         }
 
         navigationPage(Screen.LyricFont.route) {
-            SettingsLevel3Or4Scope(closeSettings) {
-                LyricFontScreen(
-                    onBack = { navController.popBackStack() }
-                )
-            }
+            LyricFontScreen(
+                onBack = { navController.popBackStack() }
+            )
         }
 
         navigationPage(Screen.Logs.route) {
@@ -1213,7 +1209,8 @@ internal fun AppNavigation(
 
         navigationPage(Screen.About.route) {
             AboutScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onNavigateToLogs = { navController.navigate(Screen.Logs.route) }
             )
         }
     }

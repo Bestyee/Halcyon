@@ -1566,6 +1566,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         repository.clearRemoteMetadataCache()
     }
 
+    fun clearCoverAndLyricCache() {
+        repository.clearCoverAndLyricCache()
+    }
+
     fun refreshCurrentSongAfterExternalEdit(updatedFromLibrary: Song?) {
         if (currentSong.value == null) return
         viewModelScope.launch {
