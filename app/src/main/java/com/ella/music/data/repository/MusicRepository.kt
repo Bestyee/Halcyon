@@ -460,6 +460,7 @@ class MusicRepository(private val context: Context) {
         audioInfoProvider.getCachedReplayGain(song, mode)
 
     fun getAudioInfo(song: Song): AudioInfo = audioInfoProvider.getAudioInfo(song)
+    fun peekCachedAudioQualityInfo(song: Song): AudioInfo? = audioInfoProvider.peekCachedAudioQualityInfo(song)
     fun getAudioQualityInfo(song: Song): AudioInfo = audioInfoProvider.getAudioQualityInfo(song)
     val audioQualityRevision: Long get() = audioInfoProvider.qualityRevision
 

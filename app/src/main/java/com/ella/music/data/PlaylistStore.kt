@@ -578,9 +578,8 @@ class PlaylistStore private constructor(context: Context) {
         synchronized(lock) {
             val now = System.currentTimeMillis()
             val next = playlists.value.withPlaylist(playlistId) { playlist ->
-                val currentByKey = playlist.songs.associateBy { it.key }
-                val reordered = orderedKeys.mapNotNull(currentByKey::get)
-                if (reordered.size != playlist.songs.size) return@withPlaylist playlist
+                val reordered = reorderPlaylistSongEntries(playlist.songs, orderedKeys)
+                    ?: return@withPlaylist playlist
                 playlist.copy(
                     songs = reordered,
                     updatedAt = now
@@ -779,4 +778,18 @@ class PlaylistStore private constructor(context: Context) {
                 instance ?: PlaylistStore(context).also { instance = it }
             }
     }
+}
+
+internal fun reorderPlaylistSongEntries(
+    existing: List<com.ella.music.data.model.PlaylistSong>,
+    orderedKeys: List<String>
+): List<com.ella.music.data.model.PlaylistSong>? {
+    if (orderedKeys.isEmpty()) return null
+    val currentByKey = existing.associateBy { it.key }
+    val reorderedVisible = orderedKeys.distinct().mapNotNull(currentByKey::get)
+    if (reorderedVisible.isEmpty()) return null
+    val visibleKeys = reorderedVisible.mapTo(hashSetOf()) { it.key }
+    // Preserve tracks hidden by another server profile so switching back restores them.
+    val preservedHidden = existing.filterNot { it.key in visibleKeys }
+    return reorderedVisible + preservedHidden
 }

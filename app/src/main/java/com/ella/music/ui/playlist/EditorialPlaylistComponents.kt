@@ -87,20 +87,99 @@ internal fun PlaylistSpotlight(vm: MainViewModel, list: UserPlaylist, tracks: Li
 }
 
 @Composable
-internal fun PlaylistEntry(vm: MainViewModel, list: UserPlaylist, tracks: List<Song>, open: () -> Unit,
-    longPress: (() -> Unit)?, play: () -> Unit, more: (() -> Unit)?) {
-    Row(Modifier.fillMaxWidth().combinedClickable(onClick = open, onLongClick = longPress)
-        .height(75.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun PlaylistEntry(
+    vm: MainViewModel,
+    list: UserPlaylist,
+    tracks: List<Song>,
+    open: () -> Unit,
+    longPress: (() -> Unit)?,
+    play: () -> Unit,
+    more: (() -> Unit)?,
+    checked: Boolean? = null,
+    selectable: Boolean = true,
+    draggedSelectionCount: Int? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = open, onLongClick = longPress)
+            .height(75.dp)
+            .padding(start = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (checked != null) {
+            Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) {
+                if (selectable) {
+                    Icon(
+                        imageVector = if (checked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = if (checked) browseRed else browseMuted
+                    )
+                }
+            }
+        }
         PlaylistArt(vm, tracks, false, Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Label(list.name, 15.5f, browseInk, true)
-            val info = listOfNotNull(stringResource(R.string.browse_tracks, tracks.size),
+            val info = listOfNotNull(
+                stringResource(R.string.browse_tracks, tracks.size),
                 if (tracks.isNotEmpty()) lengthLabel(tracks) else null,
-                if (list.isRemote && !list.remoteWritable) stringResource(R.string.pl_read) else null)
+                if (list.isRemote && !list.remoteWritable) stringResource(R.string.pl_read) else null
+            )
             Label(info.joinToString(" · "), 12f, modifier = Modifier.padding(top = 4.dp))
         }
-        if (tracks.isNotEmpty()) RoundAction(Icons.Default.PlayArrow, R.string.common_play, size = 36, action = play)
-        if (more != null) RoundAction(Icons.Default.MoreVert, R.string.browse_details, size = 34, action = more)
+        if (draggedSelectionCount != null && draggedSelectionCount > 1) {
+            Label(
+                text = stringResource(R.string.playlist_drag_selection_count, draggedSelectionCount),
+                size = 11.5f,
+                color = Color.White,
+                bold = true,
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .clip(CircleShape)
+                    .background(browseRed)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        }
+        if (checked == null) {
+            if (tracks.isNotEmpty()) RoundAction(Icons.Default.PlayArrow, R.string.common_play, size = 36, action = play)
+            if (more != null) RoundAction(Icons.Default.MoreVert, R.string.browse_details, size = 34, action = more)
+        } else {
+            trailing?.invoke()
+        }
+    }
+}
+
+@Composable
+internal fun EditorialSelectionBar(
+    title: String,
+    onClose: () -> Unit,
+    onTitleClick: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(browsePaper)
+            .statusBarsPadding()
+            .height(54.dp)
+            .padding(start = 8.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RoundAction(EllaIcons.Close, R.string.common_exit_selection, size = 38, action = onClose)
+        Label(
+            text = title,
+            size = 16f,
+            color = browseInk,
+            bold = true,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 4.dp)
+                .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
+        )
+        actions()
     }
 }
 
@@ -145,19 +224,20 @@ internal fun PlaylistBlank(message: Int, create: (() -> Unit)? = null, onImport:
 }
 
 @Composable
-internal fun PlaylistSearch(query: String, placeholder: Int, change: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp).clip(CircleShape)
-        .background(browseInk.copy(.065f)).height(42.dp).padding(horizontal = 13.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Icon(EllaIcons.Search, null, Modifier.size(18.dp), tint = browseMuted)
-        BasicTextField(query, change, Modifier.weight(1f).padding(horizontal = 9.dp), singleLine = true,
-            textStyle = TextStyle(color = browseInk, fontSize = 14.sp), cursorBrush = SolidColor(browseRed),
-            decorationBox = { input ->
-                if (query.isEmpty()) Label(stringResource(placeholder), 14f)
-                input()
-            })
-        if (query.isNotEmpty()) RoundAction(EllaIcons.Close, R.string.common_cancel, size = 30) { change("") }
-    }
+internal fun PlaylistSearch(
+    query: String,
+    placeholder: Int,
+    onClose: (() -> Unit)? = null,
+    autoFocus: Boolean = false,
+    change: (String) -> Unit
+) {
+    BrowseSearchBar(
+        query = query,
+        onQueryChange = change,
+        placeholder = stringResource(placeholder),
+        onClose = onClose,
+        autoFocus = autoFocus
+    )
 }
 
 @Composable

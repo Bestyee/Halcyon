@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
@@ -14,12 +17,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
@@ -43,6 +52,85 @@ internal val browseInk: Color @Composable get() = MiuixTheme.colorScheme.onSurfa
 internal val browseMuted: Color @Composable get() = if (browsePaper.luminance() > .5f) Color(0xFF767982) else Color(0xFFAAADB5)
 internal val browseRed = Color(0xFFE45149)
 internal val browseGreen = Color(0xFF18866B)
+internal const val LibraryHeaderActionSize = 34
+
+@Composable
+internal fun BrowseSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
+    autoFocus: Boolean = false
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    if (autoFocus) {
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(CircleShape)
+                .background(browseInk.copy(.065f))
+                .height(42.dp)
+                .padding(horizontal = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(EllaIcons.Search, null, Modifier.size(18.dp), tint = browseMuted)
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 9.dp)
+                    .focusRequester(focusRequester),
+                singleLine = true,
+                textStyle = TextStyle(color = browseInk, fontSize = 14.sp),
+                cursorBrush = SolidColor(browseRed),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                }),
+                decorationBox = { input ->
+                    if (query.isEmpty()) Label(placeholder, 14f)
+                    input()
+                }
+            )
+            if (query.isNotEmpty()) {
+                RoundAction(EllaIcons.Close, R.string.common_clear, size = 30) { onQueryChange("") }
+            }
+        }
+        if (onClose != null) {
+            Label(
+                text = stringResource(R.string.common_cancel),
+                size = 14f,
+                color = browseRed,
+                bold = true,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                        onClose()
+                    }
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
 
 @Composable
 internal fun Label(
@@ -116,7 +204,9 @@ internal fun BrowseCover(song: Song, vm: MainViewModel, modifier: Modifier, arti
 internal fun BrowseTrack(
     song: Song, vm: MainViewModel, catalog: MusicCatalog, current: Boolean, number: String? = null,
     title: String = song.title, checked: Boolean? = null, onCover: (() -> Unit)? = null,
-    onCredit: (() -> Unit)? = null, beforeMore: (@Composable () -> Unit)? = null, onPlay: () -> Unit, onLong: () -> Unit, onMore: () -> Unit
+    onCredit: (() -> Unit)? = null, beforeMore: (@Composable () -> Unit)? = null,
+    onPlay: () -> Unit, onLong: () -> Unit, onMore: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     val badge by produceState<String?>(null, song) {
         value = withContext(Dispatchers.IO) { runCatching { audioQualitySummary(vm.getAudioInfo(song)).listTag }.getOrNull() }
@@ -127,6 +217,10 @@ internal fun BrowseTrack(
         if (checked != null) {
             Icon(if (checked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, null,
                 Modifier.size(24.dp), tint = if (checked) browseRed else browseMuted)
+            if (number == null) {
+                Spacer(Modifier.width(10.dp))
+                BrowseCover(song, vm, Modifier.size(47.dp).clip(RoundedCornerShape(10.dp)))
+            }
         } else if (number != null) {
             Box(Modifier.width(25.dp), contentAlignment = Alignment.CenterStart) {
                 if (current) Icon(Icons.Default.Equalizer, null, Modifier.size(19.dp), tint = browseRed)
@@ -147,8 +241,12 @@ internal fun BrowseTrack(
             }
         }
         Label(song.durationText, 12f)
-        if (checked == null) beforeMore?.invoke()
-        if (checked == null) RoundAction(Icons.Default.MoreVert, R.string.browse_details, size = 34, action = onMore)
+        if (checked == null) {
+            beforeMore?.invoke()
+            RoundAction(Icons.Default.MoreVert, R.string.browse_details, size = 34, action = onMore)
+        } else {
+            trailing?.invoke()
+        }
     }
 }
 

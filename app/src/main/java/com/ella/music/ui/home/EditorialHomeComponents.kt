@@ -28,6 +28,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -646,9 +649,9 @@ internal fun HomeNowPlayingWaveformHero(
                     ) {
                         Box(Modifier.size(42.dp).background(Color.White, CircleShape))
                         Icon(
-                            imageVector = if (playing || waiting) EllaIcons.Pause else EllaIcons.Play,
+                            imageVector = if (playing || waiting) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = stringResource(if (playing || waiting) R.string.common_pause else R.string.common_play),
-                            tint = gradEnd, modifier = Modifier.size(22.dp)
+                            tint = gradEnd, modifier = Modifier.size(24.dp)
                         )
                     }
                     IconButton(onClick = playerViewModel::skipToNext, enabled = isCurrentSongLoaded) {
@@ -852,7 +855,6 @@ private fun EditorialAlbumShelfCard(
     Column(
         modifier = Modifier
             .width(132.dp)
-            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
         SafeCoverImage(

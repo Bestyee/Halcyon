@@ -137,7 +137,8 @@ fun PlaylistDetailScreen(
     }
     val isRemotePlaylist = playlist?.isRemote == true
     val isRemoteReadOnly = isRemotePlaylist && !playlist.remoteWritable
-    val songs = remember(playlist, librarySongs, fiveStarSongs, isFiveStarPlaylist) {
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
+    val songs = remember(playlist, librarySongs, catalog, fiveStarSongs, isFiveStarPlaylist) {
         if (isFiveStarPlaylist) fiveStarSongs else playlist?.let(mainViewModel::playlistSongs).orEmpty()
     }
     val remoteCacheProgress by mainViewModel.remoteAudioCacheProgress.collectAsState()
@@ -154,7 +155,6 @@ fun PlaylistDetailScreen(
             playlistDownloadableSongs.all(com.ella.music.data.repository.RemoteAudioCache::isDownloaded)
         }
     }
-    val catalog by mainViewModel.librarySources.catalog.collectAsState()
     val source by playerViewModel.playbackSourceKey.collectAsState()
     val playing by playerViewModel.isPlaying.collectAsState()
     val sourceKey = CategoryResumeKeys.playlist(playlistId)
@@ -432,75 +432,51 @@ fun PlaylistDetailScreen(
         val editable = writable && !playlist.isFavorites
         val title = if (playlist.isFavorites) stringResource(R.string.playlist_favorites_default_name) else playlist.name
         if (selection.selectionMode) {
-            PlaylistDetailTopBar(
-                backdrop = playlistBackdrop,
+            EditorialSelectionBar(
                 title = stringResource(R.string.library_selected_fraction, selection.selectedIds.size, displayedSongs.size),
-                selectionMode = selection.selectionMode,
-                showRemoveSelected = !isFiveStarPlaylist && !isRemoteReadOnly,
-                showExport = !isFiveStarPlaylist,
-                showRatingFilter = showRatingFilter,
-                showFavoriteFilter = showFavoriteFilter,
-                hasUnratedSongs = remember(songs, ratingRevision) {
-                    songs.any { mainViewModel.getSongRating(it) <= 0 }
-                },
-                ratingFilter = ratingFilter,
-                onRatingFilterChange = {
-                    ratingFilter = it
-                    HomeRatingFilterUiState.selection = it
-                },
-                onNavigationClick = {
-                    if (selection.selectionMode) finishSelectionMode() else onBack()
-                },
-                onDownloadSelectedClick = {
-                    downloadLibrarySongs(context, selectedDisplayedSongs()) {
-                        mainViewModel.cacheSongsToLocal(it)
-                    }
-                },
-                onBatchEditSelectedClick = {
-                    val selected = selectedDisplayedSongs()
-                    if (selected.isEmpty()) {
-                        context.toast(R.string.library_select_songs_first)
-                    } else {
-                        batchEditSongs = selected
-                    }
-                },
-                onPlayNextSelectedClick = {
-                    val selected = selectedDisplayedSongs()
-                    if (selected.isEmpty()) {
-                        context.toast(R.string.library_select_songs_first)
-                    } else {
-                        playerViewModel.playNext(selected)
-                        context.toast(R.string.song_more_added_to_play_next)
-                        finishSelectionMode()
-                    }
-                },
-                onAddSelectedClick = {
-                    val selected = selectedDisplayedSongs()
-                    if (selected.isEmpty()) {
-                        context.toast(R.string.library_select_songs_first)
-                    } else {
-                        playlistPickerSongs = selected
-                    }
-                },
-                onRemoveSelectedClick = {
-                    val selected = selectedDisplayedSongs()
-                    if (selected.isNotEmpty()) removeSelectedPlaylistSongs = selected
-                },
-                onSearchClick = {
-                    searchExpanded = !searchExpanded
-                    if (!searchExpanded) searchQuery = ""
-                },
-                onExportClick = { showExportFormatSheet = true },
-                onSelectionModeClick = {
-                    selection.selectionMode = true
-                    if (selection.selectedIds.isEmpty()) {
-                        selection.rangeAnchorId = null
-                        selection.rangeTargetId = null
-                    }
-                },
-
-                onDoubleTapTitle = { scope.launch { activeListState.animateScrollToItem(0) } },
-            )
+                onClose = ::finishSelectionMode,
+                onTitleClick = { scope.launch { activeListState.animateScrollToItem(0) } }
+            ) {
+                com.ella.music.ui.components.SelectionActionButtons(
+                    onDownload = {
+                        downloadLibrarySongs(context, selectedDisplayedSongs()) {
+                            mainViewModel.cacheSongsToLocal(it)
+                        }
+                    },
+                    onBatchEdit = {
+                        val selected = selectedDisplayedSongs()
+                        if (selected.isEmpty()) {
+                            context.toast(R.string.library_select_songs_first)
+                        } else {
+                            batchEditSongs = selected
+                        }
+                    },
+                    onPlayNext = {
+                        val selected = selectedDisplayedSongs()
+                        if (selected.isEmpty()) {
+                            context.toast(R.string.library_select_songs_first)
+                        } else {
+                            playerViewModel.playNext(selected)
+                            context.toast(R.string.song_more_added_to_play_next)
+                            finishSelectionMode()
+                        }
+                    },
+                    onAddToPlaylist = {
+                        val selected = selectedDisplayedSongs()
+                        if (selected.isEmpty()) {
+                            context.toast(R.string.library_select_songs_first)
+                        } else {
+                            playlistPickerSongs = selected
+                        }
+                    },
+                    onDelete = if (!isFiveStarPlaylist && !isRemoteReadOnly) {
+                        {
+                            val selected = selectedDisplayedSongs()
+                            if (selected.isNotEmpty()) removeSelectedPlaylistSongs = selected
+                        }
+                    } else null
+                )
+            }
         } else {
             Column(Modifier.background(if (titlePinned) browsePaper else topColor).statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().height(49.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -558,7 +534,15 @@ fun PlaylistDetailScreen(
                         }
                     }
                 }
-                if (searchExpanded) PlaylistSearch(searchQuery, R.string.playlist_search_songs_placeholder) { searchQuery = it }
+                if (searchExpanded) PlaylistSearch(
+                    query = searchQuery,
+                    placeholder = R.string.playlist_search_songs_placeholder,
+                    onClose = {
+                        searchExpanded = false
+                        searchQuery = ""
+                    },
+                    autoFocus = true
+                ) { searchQuery = it }
             }
         }
         if (adding && writable) PlaylistAddTracks(mainViewModel, playlist) { adding = false }
@@ -665,84 +649,49 @@ fun PlaylistDetailScreen(
                                         settleManualOrder()
                                     }
                                 )
-                            if (!selection.selectionMode) {
-                                Box(Modifier.padding(end = if (showSongSideIndex) 13.dp else 0.dp)) {
-                                    BrowseTrack(song, mainViewModel, catalog, activeKey == songKey || pairedKey == songKey,
-                                        title = sortMode.songDisplaySpec().displayTitleFor(song),
-                                        onCover = { onNavigateToAlbum(song.albumIdentityId()) },
-                                        onCredit = {
-                                            val artists = browseNames(song.artist).filter(String::isNotBlank)
-                                            if (artists.size == 1) onNavigateToArtist(artists.first()) else artistChoices = artists
-                                        },
-                                        beforeMore = if (playlist.isFavorites) ({
-                                            RoundAction(EllaIcons.FavoriteFill, R.string.common_unfavorite, browseRed, 35) {
-                                                mainViewModel.removeSongFromPlaylist(playlist.id, songKey)
-                                            }
-                                        }) else null,
-                                        onPlay = { play(index) },
-                                        onLong = {
-                                            selection.selectionMode = true
-                                            selection.toggleSelection(songKey)
-                                        },
-                                        onMore = { actionSong = song })
-                                }
-                            } else {
-                                val albumArtUri = remember(song.albumId) {
-                                    song.albumId
-                                        .takeIf { it > 0L }
-                                        ?.let(mainViewModel::getAlbumArtUri)
-                                }
-                                SongItem(
+                            Box(Modifier.padding(end = if (showSongSideIndex && !selection.selectionMode) 13.dp else 0.dp)) {
+                                BrowseTrack(
                                     song = song,
-                                    titleOverride = sortMode.songDisplaySpec().displayTitleFor(song),
-                                    isCurrent = currentSong?.playlistIdentityKey() == song.playlistIdentityKey(),
-                                    albumArtUri = albumArtUri,
-                                    loadCoverArt = mainViewModel::getCoverArtBitmap,
-                                    loadAudioInfo = mainViewModel::getAudioInfo,
-                                    loadSongTagInfo = mainViewModel::getSongTagInfo,
-                                    selectionMode = selection.selectionMode,
-                                    selected = song.playlistIdentityKey() in selection.selectedIds,
-                                    dragSelectedSongs = selectedSongsForDrag,
-                                    isFavorite = song.playlistIdentityKey() in favoriteSongKeys,
-                                    loadSongRating = mainViewModel::getSongRating,
-                                    ratingRevision = ratingRevision,
-                                    showPlayNextInLists = showPlayNextInLists,
-                                    onClick = { selection.toggleSelection(songKey) },
-                                    onLongClick = {
-                                        if (pressedDragHandleSongKey == songKey) return@SongItem
-                                        selection.selectionMode = true
-                                        selection.selectedIds = selection.selectedIds + songKey
-                                        selection.updateRangeAnchorsForManualSelection(songKey, selectedNow = true)
+                                    vm = mainViewModel,
+                                    catalog = catalog,
+                                    current = activeKey == songKey || pairedKey == songKey,
+                                    title = sortMode.songDisplaySpec().displayTitleFor(song),
+                                    checked = if (selection.selectionMode) songKey in selection.selectedIds else null,
+                                    onCover = if (!selection.selectionMode) ({ onNavigateToAlbum(song.albumIdentityId()) }) else null,
+                                    onCredit = if (!selection.selectionMode) ({
+                                        val artists = browseNames(song.artist).filter(String::isNotBlank)
+                                        if (artists.size == 1) onNavigateToArtist(artists.first()) else artistChoices = artists
+                                    }) else null,
+                                    beforeMore = if (!selection.selectionMode && playlist.isFavorites) ({
+                                        RoundAction(EllaIcons.FavoriteFill, R.string.common_unfavorite, browseRed, 35) {
+                                            mainViewModel.removeSongFromPlaylist(playlist.id, songKey)
+                                        }
+                                    }) else null,
+                                    onPlay = {
+                                        if (selection.selectionMode) selection.toggleSelection(songKey) else play(index)
                                     },
-                                    onPlayNext = { playerViewModel.playNext(song) },
-                                    onRemove = if (
-                                        playlist.isFiveStarRating ||
-                                        isRemoteReadOnly ||
-                                        !showRemoveFromPlaylistButton
-                                    ) null else {
-                                        {
-                                            removeFromPlaylistSong = song
+                                    onLong = {
+                                        if (pressedDragHandleSongKey != songKey) {
+                                            selection.selectionMode = true
+                                            if (songKey !in selection.selectedIds) {
+                                                selection.selectedIds = selection.selectedIds + songKey
+                                                selection.updateRangeAnchorsForManualSelection(songKey, selectedNow = true)
+                                            }
                                         }
                                     },
                                     onMore = { actionSong = song },
-                                    leadingLabel = (manualOrder.indexOfFirst {
-                                        it.playlistIdentityKey() == song.playlistIdentityKey()
-                                    } + 1).toString(),
-                                    leadingLabelBeforeCover = true,
-                                    trailingContent = if (reorderHandlesVisible) {
+                                    trailing = if (selection.selectionMode && reorderHandlesVisible) {
                                         {
+                                            Spacer(Modifier.width(4.dp))
                                             PlaylistDetailReorderHandle(
                                                 isDragging = isDragging,
                                                 draggedSelectionCount = draggedSelectionKeys
                                                     .size
-                                                    .takeIf { isDragging && song.playlistIdentityKey() == draggedSongKey && it > 1 },
-                                                modifier = Modifier
-                                                    .then(dragHandleModifier)
+                                                    .takeIf { isDragging && songKey == draggedSongKey && it > 1 },
+                                                modifier = dragHandleModifier
                                             )
                                         }
-                                    } else null,
-                                    showTrailingContentInSelectionMode = reorderHandlesVisible,
-                                    modifier = Modifier.padding(end = 0.dp)
+                                    } else null
                                 )
                             }
                         }
@@ -761,14 +710,14 @@ fun PlaylistDetailScreen(
                     },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(top = 53.dp)
+                        .padding(top = 53.dp, bottom = 110.dp)
                 )
             } else if (showScrollIndicator) {
                 LazyListScrollIndicator(
                     state = activeListState,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(top = 53.dp)
+                        .padding(top = 53.dp, bottom = 110.dp)
                 )
             }
 

@@ -77,6 +77,12 @@ internal class MusicAudioInfoProvider(
         return getAudioQualityInfo(song).copy(replayGainDb = getReplayGain(song))
     }
 
+    fun peekCachedAudioQualityInfo(song: Song): AudioInfo? {
+        onlineStreamInfo(song)?.let { return it }
+        val key = song.metadataCacheKey() + ":quality:${song.duration}:${song.mimeType}"
+        return qualityCache.get(key)
+    }
+
     fun getAudioQualityInfo(song: Song): AudioInfo {
         onlineStreamInfo(song)?.let { return it }
         val key = song.metadataCacheKey() + ":quality:${song.duration}:${song.mimeType}"

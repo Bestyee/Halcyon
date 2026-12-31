@@ -742,7 +742,8 @@ class ExoPlayerManager(private val context: Context) {
                 pending.startIndex,
                 honorShuffle = pending.honorShuffle,
                 resetQueueLock = pending.resetQueueLock,
-                startPlayback = pending.startPlayback
+                startPlayback = pending.startPlayback,
+                startPositionOverrideMs = pending.startPositionOverrideMs
             )
         } else {
             isRestoringSavedQueue = true
@@ -767,8 +768,20 @@ class ExoPlayerManager(private val context: Context) {
 
     //region Queue management
 
-    fun setPlaylist(songs: List<Song>, startIndex: Int = 0, startPlayback: Boolean = true) {
-        setPlaylist(songs, startIndex, honorShuffle = true, resetQueueLock = true, startPlayback = startPlayback)
+    fun setPlaylist(
+        songs: List<Song>,
+        startIndex: Int = 0,
+        startPlayback: Boolean = true,
+        startPositionOverrideMs: Long? = null
+    ) {
+        setPlaylist(
+            songs,
+            startIndex,
+            honorShuffle = true,
+            resetQueueLock = true,
+            startPlayback = startPlayback,
+            startPositionOverrideMs = startPositionOverrideMs
+        )
     }
 
     fun setPlaylistForShuffleAll(
@@ -804,7 +817,8 @@ class ExoPlayerManager(private val context: Context) {
         startIndex: Int,
         honorShuffle: Boolean,
         resetQueueLock: Boolean,
-        startPlayback: Boolean = true
+        startPlayback: Boolean = true,
+        startPositionOverrideMs: Long? = null
     ) {
         if (songs.isEmpty()) return
         cancelPendingSeekCommand()
@@ -831,7 +845,9 @@ class ExoPlayerManager(private val context: Context) {
         val prepared = preparePlaybackQueue(songs, requestedIndex, honorShuffle)
         val queueSongs = prepared.songs
         val safeIndex = prepared.startIndex
-        val startPositionMs = queueSongs.getOrNull(safeIndex)?.let(::resumePositionFor) ?: 0L
+        val startPositionMs = startPositionOverrideMs?.coerceAtLeast(0L)
+            ?: queueSongs.getOrNull(safeIndex)?.let(::resumePositionFor)
+            ?: 0L
         // Repeat-OFF is the app's sequential mode.  The old implementation replaced it with
         // repeat-all whenever a new queue was attached, so selecting a song or rebuilding the
         // queue silently cancelled sequential playback (#634).
@@ -863,7 +879,8 @@ class ExoPlayerManager(private val context: Context) {
                 startIndex = safeIndex,
                 honorShuffle = false,
                 resetQueueLock = resetQueueLock,
-                startPlayback = startPlayback
+                startPlayback = startPlayback,
+                startPositionOverrideMs = startPositionOverrideMs
             )
             requestTransportState(target = startPlayback, controller = null)
             _repeatMode.value = requestedRepeatMode

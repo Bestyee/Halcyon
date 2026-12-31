@@ -1178,17 +1178,17 @@ internal fun LibrarySongs(
                         com.ella.music.ui.components.sortLabel(sortMode.sortField().labelRes, sortMode.isDescending())
                     LibraryHeader(summary, tabs) {
                         RoundAction(EllaIcons.Filter, R.string.library_audio_filter,
-                            if (!audioFilter.isEmpty || duplicatesOnly) browseRed else browseInk, 33) { audioFiltersExpanded = true }
-                        RoundAction(EllaIcons.SelectAll, R.string.common_select_all, size = 33) {
+                            if (!audioFilter.isEmpty || duplicatesOnly) browseRed else browseInk, LibraryHeaderActionSize) { audioFiltersExpanded = true }
+                        RoundAction(EllaIcons.SelectAll, R.string.common_select_all, size = LibraryHeaderActionSize) {
                             selection.selectionMode = true
                             selection.selectedIds = emptySet()
                         }
-                        RoundAction(EllaIcons.Search, R.string.common_search, size = 33) {
+                        RoundAction(EllaIcons.Search, R.string.common_search, size = LibraryHeaderActionSize) {
                             searchExpanded = !searchExpanded
                             if (!searchExpanded) searchQuery = ""
                         }
-                        RoundAction(Icons.Default.Shuffle, R.string.browse_shuffle, size = 33, action = ::shuffleLibraryAndStart)
-                        RoundAction(if (librarySongGrid) EllaIcons.ListView else EllaIcons.GridView, R.string.browse_layout, size = 33) {
+                        RoundAction(Icons.Default.Shuffle, R.string.browse_shuffle, size = LibraryHeaderActionSize, action = ::shuffleLibraryAndStart)
+                        RoundAction(if (librarySongGrid) EllaIcons.ListView else EllaIcons.GridView, R.string.browse_layout, size = LibraryHeaderActionSize) {
                             val next = when (librarySongLayout) {
                                 SettingsManager.LIBRARY_LAYOUT_LIST -> SettingsManager.LIBRARY_LAYOUT_GRID
                                 SettingsManager.LIBRARY_LAYOUT_GRID -> SettingsManager.LIBRARY_LAYOUT_MULTI_ROW
@@ -1234,31 +1234,18 @@ internal fun LibrarySongs(
                     }
                 }
                     if (searchExpanded) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EllaSearchBar(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                onSearch = { searchExpanded = false },
-                                placeholder = stringResource(R.string.library_search_placeholder),
-                                modifier = Modifier.weight(1f),
-                                containerColor = searchBarColor
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            EllaSearchCloseButton(
-                                onClick = {
-                                    libraryFocusManager.clearFocus()
-                                    libraryKeyboardController?.hide()
-                                    searchExpanded = false
-                                    searchQuery = ""
-                                },
-                                backdrop = libraryBackdrop
-                            )
-                        }
+                        BrowseSearchBar(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            placeholder = stringResource(R.string.library_search_placeholder),
+                            onClose = {
+                                libraryFocusManager.clearFocus()
+                                libraryKeyboardController?.hide()
+                                searchExpanded = false
+                                searchQuery = ""
+                            },
+                            autoFocus = true
+                        )
                     }
 
             }

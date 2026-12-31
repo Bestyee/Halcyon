@@ -1142,7 +1142,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         startIndex: Int = 0,
         resumeCategoryKey: String? = null,
         songSources: Map<String, String>? = null,
-        startPlayback: Boolean = true
+        startPlayback: Boolean = true,
+        startPositionMs: Long? = null
     ) {
         if (!songSources.isNullOrEmpty()) {
             com.ella.music.data.PlaybackSourceNavigation.recordSongSources(songSources)
@@ -1163,7 +1164,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _playbackSourceKey.value = queueSource
         com.ella.music.data.PlaybackSourceNavigation.updateSource(queueSource)
         sourceAwareSongs.getOrNull(safeStartIndex)?.let(::recordCategoryResume)
-        playerManager.setPlaylist(sourceAwareSongs, safeStartIndex, startPlayback = startPlayback)
+        playerManager.setPlaylist(
+            sourceAwareSongs,
+            safeStartIndex,
+            startPlayback = startPlayback,
+            startPositionOverrideMs = startPositionMs
+        )
     }
 
     fun setShuffledPlaylist(

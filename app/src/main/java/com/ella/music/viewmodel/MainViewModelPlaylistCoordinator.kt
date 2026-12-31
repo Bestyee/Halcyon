@@ -39,24 +39,12 @@ internal class MainViewModelPlaylistCoordinator(
     private val playlistOrderMutex = Mutex()
     private val playlistMetadataMutex = Mutex()
 
-    fun playlistSongs(playlist: UserPlaylist): List<Song> {
-        val libraryByKey = currentSongs().associateBy { it.playlistIdentityKey() }
-        return playlistSongs(playlist, libraryByKey)
-    }
+    fun playlistSongs(playlist: UserPlaylist): List<Song> =
+        resolvePlaylistSongs(playlist, currentSongs())
 
     fun playlistSongsById(playlists: List<UserPlaylist>): Map<String, List<Song>> {
-        val libraryByKey = currentSongs().associateBy { it.playlistIdentityKey() }
-        return playlists.associate { it.id to playlistSongs(it, libraryByKey) }
-    }
-
-    private fun playlistSongs(playlist: UserPlaylist, libraryByKey: Map<String, Song>): List<Song> {
-        return playlist.songs.map { item ->
-            val storedSong = item.toSong()
-            // A WebDAV playlist record is the durable metadata source after hydration. The
-            // library cache can still contain the original filename-only placeholder when the
-            // app was opened with a different library source, and must not overwrite it here.
-            if (storedSong.isWebDavRemoteSong()) storedSong else libraryByKey[item.key] ?: storedSong
-        }
+        val index = ActivePlaylistLibraryIndex.from(currentSongs())
+        return playlists.associate { it.id to resolvePlaylistSongs(it, index) }
     }
 
     fun createPlaylist(name: String, onCreated: (UserPlaylist?) -> Unit = {}) {
@@ -244,5 +232,78 @@ internal class MainViewModelPlaylistCoordinator(
                 )
             )
         }
+    }
+}
+
+private val SUBSONIC_ONLINE_SOURCES = setOf("navidrome", "opensubsonic")
+
+internal fun subsonicServerOrigin(path: String): String? {
+    val clean = path.trim().substringBefore('?')
+    if (clean.isBlank()) return null
+    val restIdx = clean.indexOf("/rest/", ignoreCase = true)
+    if (restIdx > 0) {
+        return clean.substring(0, restIdx).trimEnd('/').lowercase()
+    }
+    val schemeEnd = clean.indexOf("://")
+    if (schemeEnd <= 0) return null
+    val hostStart = schemeEnd + 3
+    val pathStart = clean.indexOf('/', hostStart)
+    return (if (pathStart > 0) clean.substring(0, pathStart) else clean).trimEnd('/').lowercase()
+}
+
+internal class ActivePlaylistLibraryIndex(
+    val byKey: Map<String, Song>,
+    val subsonicByOnlineId: Map<Pair<String, String>, List<Song>>,
+    val activeSubsonicOrigins: Set<String>
+) {
+    companion object {
+        fun from(activeSongs: List<Song>): ActivePlaylistLibraryIndex {
+            val byKey = HashMap<String, Song>(activeSongs.size * 2)
+            val byOnlineId = HashMap<Pair<String, String>, MutableList<Song>>()
+            val origins = HashSet<String>()
+            for (song in activeSongs) {
+                byKey[song.playlistIdentityKey()] = song
+                val source = song.onlineSource.lowercase()
+                if (source in SUBSONIC_ONLINE_SOURCES) {
+                    subsonicServerOrigin(song.path)?.let(origins::add)
+                    if (song.onlineId.isNotBlank()) {
+                        byOnlineId.getOrPut(source to song.onlineId) { mutableListOf() }.add(song)
+                    }
+                }
+            }
+            return ActivePlaylistLibraryIndex(byKey, byOnlineId, origins)
+        }
+    }
+}
+
+internal fun resolvePlaylistSongs(playlist: UserPlaylist, activeSongs: List<Song>): List<Song> =
+    resolvePlaylistSongs(playlist, ActivePlaylistLibraryIndex.from(activeSongs))
+
+internal fun resolvePlaylistSongs(playlist: UserPlaylist, index: ActivePlaylistLibraryIndex): List<Song> {
+    return playlist.songs.mapNotNull { item ->
+        val storedSong = item.toSong()
+        // A WebDAV playlist record is the durable metadata source after hydration. The
+        // library cache can still contain the original filename-only placeholder when the
+        // app was opened with a different library source, and must not overwrite it here.
+        if (storedSong.isWebDavRemoteSong()) return@mapNotNull storedSong
+
+        index.byKey[item.key]?.let { return@mapNotNull it }
+
+        val source = storedSong.onlineSource.lowercase()
+        if (source in SUBSONIC_ONLINE_SOURCES) {
+            if (storedSong.onlineId.isNotBlank()) {
+                val backupMatch = index.subsonicByOnlineId[source to storedSong.onlineId]
+                    ?.firstOrNull { candidate ->
+                        candidate.title.equals(storedSong.title, ignoreCase = true) &&
+                            candidate.artist.equals(storedSong.artist, ignoreCase = true)
+                    }
+                if (backupMatch != null) return@mapNotNull backupMatch
+            }
+            val origin = subsonicServerOrigin(storedSong.path)
+            if (index.activeSubsonicOrigins.isNotEmpty() && origin != null && origin !in index.activeSubsonicOrigins) {
+                return@mapNotNull null
+            }
+        }
+        storedSong
     }
 }

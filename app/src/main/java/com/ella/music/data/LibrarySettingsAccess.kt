@@ -305,7 +305,7 @@ internal class LibrarySettingsAccessImpl(private val context: Context) : Library
     override val libraryShowRatingFilter: Flow<Boolean> =
         context.dataStore.data.map { it[KEY_LIBRARY_SHOW_RATING_FILTER] ?: true }
     override val autoShowSearchKeyboard: Flow<Boolean> =
-        context.dataStore.data.map { it[KEY_AUTO_SHOW_SEARCH_KEYBOARD] ?: true }
+        context.dataStore.data.map { it[KEY_AUTO_SHOW_SEARCH_KEYBOARD] ?: false }
     override val searchReopenBehavior: Flow<Int> =
         context.dataStore.data.map {
             SettingsManager.normalizeSearchReopenBehavior(

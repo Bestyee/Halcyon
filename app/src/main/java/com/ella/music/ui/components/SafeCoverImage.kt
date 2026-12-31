@@ -45,6 +45,9 @@ fun SafeCoverImage(
     var artworkReady by remember(model, sizePx, loadOriginal) {
         mutableStateOf(model is Bitmap && !model.isRecycled)
     }
+    var artworkFailed by remember(model, sizePx, loadOriginal) {
+        mutableStateOf(false)
+    }
     var retainedPainter by remember { mutableStateOf<Painter?>(null) }
     if (lane != null && artworkKey != null) {
         SideEffect { lane.scene.artworkReady[artworkKey] = artworkReady }
@@ -66,9 +69,8 @@ fun SafeCoverImage(
     }
 
     Box(modifier = modifier) {
-        if (showDefaultPlaceholder && model == null) {
-            DefaultAlbumCover(modifier = Modifier.fillMaxSize())
-        } else if (retainArtwork && !artworkReady) {
+        val showRetained = retainArtwork && !artworkReady && !artworkFailed && model != null && retainedPainter != null
+        if (showRetained) {
             retainedPainter?.let {
                 Image(
                     painter = it,
@@ -77,6 +79,8 @@ fun SafeCoverImage(
                     contentScale = contentScale
                 )
             }
+        } else if (showDefaultPlaceholder && (model == null || artworkFailed || !artworkReady)) {
+            DefaultAlbumCover(modifier = Modifier.fillMaxSize())
         }
         if (model is Bitmap && !model.isRecycled && artworkKey != null) {
             // Resolved library bitmaps already exist. Re-enqueueing them through Coil on
@@ -87,15 +91,20 @@ fun SafeCoverImage(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale
             )
-        } else if (model != null) {
+        } else if (model != null && (model !is Bitmap || !model.isRecycled)) {
             AsyncImage(
                 model = request,
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale,
                 onSuccess = { state ->
+                    artworkFailed = false
                     artworkReady = true
                     retainedPainter = state.painter
+                },
+                onError = {
+                    artworkReady = false
+                    artworkFailed = true
                 }
             )
         }

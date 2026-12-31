@@ -102,7 +102,7 @@ private fun DividerLine() {
 }
 
 @Composable
-private fun PhoneSettings(sources: LibrarySources, scan: PhoneScan, catalog: MusicCatalog, close: () -> Unit) {
+internal fun PhoneSettings(sources: LibrarySources, scan: PhoneScan, catalog: MusicCatalog, close: () -> Unit) {
     val context = LocalContext.current
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) {
         if (it != null && !sources.add(it)) context.toast(R.string.browse_denied)
@@ -223,14 +223,14 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
     BackHandler(searching) { query = ""; searching = false }
     Column(Modifier.fillMaxSize().background(browsePaper)) {
         val countLabel = stringResource(if (artists) R.string.browse_artist_count else R.string.browse_album_count, count)
-        LibraryHeader(countLabel + " · " + stringResource(fields[field]) + if (desc) " ↓" else " ↑", tabs) {
+        LibraryHeader(countLabel + " · " + com.ella.music.ui.components.sortLabel(fields[field], desc), tabs) {
             RoundAction(if (pinned) EllaIcons.FavoriteFill else EllaIcons.FavoriteOutline, R.string.browse_pins,
-                if (pinned) browseRed else browseInk) { pinned = !pinned }
-            RoundAction(EllaIcons.Search, R.string.common_search) { searching = !searching; query = "" }
-            RoundAction(Icons.Default.Shuffle, R.string.browse_shuffle) {
+                if (pinned) browseRed else browseInk, LibraryHeaderActionSize) { pinned = !pinned }
+            RoundAction(EllaIcons.Search, R.string.common_search, size = LibraryHeaderActionSize) { searching = !searching; query = "" }
+            RoundAction(Icons.Default.Shuffle, R.string.browse_shuffle, size = LibraryHeaderActionSize) {
                 play(if (artists) profiles.flatMap { it.songs }.distinctBy { it.id } else releases.flatMap { it.tracks }, true)
             }
-            RoundAction(if (grid) EllaIcons.ListView else EllaIcons.GridView, R.string.browse_layout) { grid = !grid }
+            RoundAction(if (grid) EllaIcons.ListView else EllaIcons.GridView, R.string.browse_layout, size = LibraryHeaderActionSize) { grid = !grid }
             SortDropdownMenu(directionalSortDropdownItems(fields.mapIndexed { i, label ->
                 DirectionalSortField(i, stringResource(label), if (i == 0 || !artists && i == 1) SortDirection.Ascending else SortDirection.Descending)
             }, field, if (desc) SortDirection.Descending else SortDirection.Ascending,
@@ -239,8 +239,13 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
                 coroutine.launch { state.scrollToItem(0) }
             })
         }
-        if (searching) EllaSearchBar(query, { query = it }, stringResource(R.string.library_search_placeholder), {},
-            Modifier.padding(horizontal = 14.dp), autoFocus = true)
+        if (searching) BrowseSearchBar(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = stringResource(R.string.library_search_placeholder),
+            onClose = { query = ""; searching = false },
+            autoFocus = true
+        )
         Box(Modifier.fillMaxSize()) {
             LazyColumn(state = state, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 9.dp, bottom = 158.dp)) {
                 if (count == 0) item { Label(stringResource(R.string.browse_empty), modifier = Modifier.padding(20.dp)) }

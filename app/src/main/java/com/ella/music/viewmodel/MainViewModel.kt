@@ -28,6 +28,7 @@ import com.ella.music.data.metadata.AudioTagInfo
 import com.ella.music.data.metadata.AudioCoverInfo
 import com.ella.music.data.model.UserPlaylist
 import com.ella.music.data.model.albumIdentityId
+import com.ella.music.data.model.playlistIdentityKey
 import com.ella.music.data.remote.NavidromeService
 import com.ella.music.data.remote.OpenSubsonicCollectionsStore
 import com.ella.music.data.remote.RemoteMusicProvider
@@ -69,7 +70,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         playlistStore = playlistStore,
         settingsManager = settingsManager,
         scope = viewModelScope,
-        currentSongs = { songs.value },
+        currentSongs = {
+            (librarySources.catalog.value.tracks(com.ella.music.data.MusicScope.All) + songs.value)
+                .distinctBy { it.playlistIdentityKey() }
+        },
         resolveSongForPlaylist = { song -> repository.resolveSongForPlayback(song) }
     )
 
@@ -553,6 +557,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return repository.getReplayGain(song)
     }
 
+    fun peekCachedAudioQualityInfo(song: Song): AudioInfo? = repository.peekCachedAudioQualityInfo(song)
     fun getAudioQualityInfo(song: Song): AudioInfo = repository.getAudioQualityInfo(song)
     val audioQualityRevision: Long get() = repository.audioQualityRevision
 

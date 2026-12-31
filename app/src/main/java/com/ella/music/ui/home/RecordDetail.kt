@@ -265,8 +265,13 @@ internal fun RecordDetail(
                             selected.size == ids.size, { selection.applyRangeSelection(ids, index) },
                             { selection.toggleSelectAll(ids) }, { selection.invertSelection(ids) }, Modifier.padding(12.dp))
                     } else if (searching) {
-                        EllaSearchBar(query, { query = it }, stringResource(R.string.library_search_placeholder), {},
-                            Modifier.padding(horizontal = 16.dp, vertical = 5.dp), autoFocus = true)
+                        BrowseSearchBar(
+                            query = query,
+                            onQueryChange = { query = it },
+                            placeholder = stringResource(R.string.library_search_placeholder),
+                            onClose = { query = ""; searching = false },
+                            autoFocus = true
+                        )
                     } else BrowseTabs(if (artist) listOf(R.string.browse_overview, R.string.browse_songs,
                         R.string.browse_albums, R.string.browse_profile) else listOf(R.string.browse_songs, R.string.browse_info),
                         tab, ::changeTab) {

@@ -388,7 +388,7 @@ internal fun SettingsAppearanceSection(
         "songRatingDisplayMode",
         SettingsManager.SONG_RATING_DISPLAY_STAR_NUMBER
     )
-    val autoShowSearchKeyboard by settingsManager.autoShowSearchKeyboard.collectCachedAsState("autoShowSearchKeyboard", true)
+    val autoShowSearchKeyboard by settingsManager.autoShowSearchKeyboard.collectCachedAsState("autoShowSearchKeyboard", false)
     val searchReopenBehavior by settingsManager.searchReopenBehavior.collectCachedAsState(
         "searchReopenBehavior",
         SettingsManager.DEFAULT_SEARCH_REOPEN_BEHAVIOR

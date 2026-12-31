@@ -416,14 +416,20 @@ internal fun AppNavigation(
                 LibrarySearchScreen(
                     mainViewModel = mainViewModel,
                     playerViewModel = playerViewModel,
+                    source = libraryScope.value,
+                    onSource = { libraryScope.value = it },
                     localOnly = pageArguments?.getBoolean("localOnly") == true,
                     initialFilterType = pageArguments?.getString("type"),
                     initialQuery = pageArguments?.getString("keyword"),
                     autoFocusSearch = pageArguments?.getBoolean("focus") == true,
                     showBackButton = false,
                     onBack = onMainPageBack,
-                    onNavigateToAlbum = { albumId -> navController.navigate(Screen.AlbumDetail.createRoute(albumId)) },
-                    onNavigateToArtist = { artistName -> navController.navigate(Screen.ArtistDetail.createRoute(artistName)) },
+                    onNavigateToAllArtists = {
+                        libraryTab.intValue = 1
+                        navigateRestorableTopLevel(Screen.Library.route)
+                    },
+                    onNavigateToAlbum = { albumId -> openRecord(Screen.AlbumDetail.createRoute(albumId), libraryScope.value) },
+                    onNavigateToArtist = { artistName -> openRecord(Screen.ArtistDetail.createRoute(artistName), libraryScope.value) },
                     onNavigateToPlaylist = { playlistId -> navController.navigate(Screen.PlaylistDetail.createRoute(playlistId)) },
                     onNavigateToMetadataCategory = { type, name ->
                         navController.navigate(Screen.MetadataCategoryDetail.createRoute(type, name))

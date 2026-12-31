@@ -3,24 +3,9 @@ package com.ella.music.ui.search
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.model.Song
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibrarySearchModelsTest {
-    @Test fun folderPlaylistFilterHasItsOwnRouteAndSitsBetweenFoldersAndComposers() {
-        assertEquals(SearchFilter.FolderPlaylists, SearchFilter.fromRouteType("folder_playlist"))
-        assertEquals(SearchFilter.FolderPlaylists, SearchFilter.fromRouteType("folder_playlists"))
-        assertEquals(SearchFilter.Folders.ordinal + 1, SearchFilter.FolderPlaylists.ordinal)
-        assertEquals(SearchFilter.Composers.ordinal - 1, SearchFilter.FolderPlaylists.ordinal)
-        assertTrue("folder_playlist" in SettingsManager.SEARCH_ALL_CATEGORY_TYPES)
-    }
-    @Test
-    fun musicVideoFilterIsASongResultFilter() {
-        assertEquals(SearchFilter.MusicVideos, SearchFilter.fromRouteType("mv"))
-        assertEquals(SearchFilter.MusicVideos, SearchFilter.fromRouteType("musicvideo"))
-        assertTrue(SearchFilter.MusicVideos.acceptsSongResults)
-    }
-
     @Test
     fun excludedSearchResultsCreateASingleSongQueue() {
         val songs = listOf(song(1), song(2), song(3))

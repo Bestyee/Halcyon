@@ -108,6 +108,7 @@ fun PlaylistScreen(
         ?: history.getString("recent", null)
     val neteaseLibrary = false
     val librarySongs by mainViewModel.songs.collectAsState()
+    val catalog by mainViewModel.librarySources.catalog.collectAsState()
     val playbackStats by mainViewModel.playbackStats.collectAsState()
     val libraryCacheLoaded by mainViewModel.libraryCacheLoaded.collectAsState()
     val ratingRevision by mainViewModel.ratingRevision.collectAsState()
@@ -233,7 +234,7 @@ fun PlaylistScreen(
     // Resolving each playlist rebuilt the full library index on every drag move. Resolve once
     // for the stored data, off the UI thread; changing only the visible order reuses that result.
     val playlistSongsById by com.ella.music.ui.components.rememberBackgroundBrowseCalculation(
-        emptyMap<String, List<com.ella.music.data.model.Song>>(), playlists, librarySongs
+        emptyMap<String, List<com.ella.music.data.model.Song>>(), playlists, librarySongs, catalog
     ) { mainViewModel.playlistSongsById(playlists) }
     val randomPlaylistSongs = remember(storedCustomPlaylists, searchQuery, playlistSongsById) {
         storedCustomPlaylists
@@ -241,7 +242,7 @@ fun PlaylistScreen(
             .flatMap { playlistSongsById[it.id].orEmpty() }
             .distinctBy { it.id }
     }
-    val recent = displayedCustomPlaylists.firstOrNull { it.id == recentId && it.songs.isNotEmpty() }
+    val recent = displayedCustomPlaylists.firstOrNull { it.id == recentId && playlistSongsById[it.id].orEmpty().isNotEmpty() }
     val personalCount = displayedCustomPlaylists.count { !it.isRemote }
     fun playList(list: UserPlaylist) {
         val tracks = playlistSongsById[list.id].orEmpty()
@@ -539,19 +540,24 @@ fun PlaylistScreen(
                     }
                 }
             }
-            if (searchExpanded) PlaylistSearch(searchQuery, R.string.playlist_search_placeholder) { searchQuery = it }
+            if (searchExpanded) PlaylistSearch(
+                query = searchQuery,
+                placeholder = R.string.playlist_search_placeholder,
+                onClose = {
+                    searchExpanded = false
+                    searchQuery = ""
+                },
+                autoFocus = true
+            ) { searchQuery = it }
         }
         if (selection.selectionMode) {
-            PlaylistScreenTopBar(
-                backdrop = playlistBackdrop,
-                onlineReadOnly = neteaseLibrary,
-                selectionMode = selection.selectionMode,
-                selectedCount = selection.selectedIds.size,
-                totalCount = displayedCustomPlaylists.size,
-                showBackButton = showBackButton,
-                sortItems = directionalSortModeDropdownItems(orderFields, playlistSortMode, ::orderBy),
-                onBackClick = { if (selection.selectionMode) finishSelectionMode() else onBack() },
-                onPinSelectedClick = {
+            val selectableTotal = displayedCustomPlaylists.count { !it.isRemote }
+            EditorialSelectionBar(
+                title = stringResource(R.string.library_selected_fraction, selection.selectedIds.size, selectableTotal),
+                onClose = ::finishSelectionMode,
+                onTitleClick = { scope.launch { activeListState.animateScrollToItem(0) } }
+            ) {
+                RoundAction(EllaIcons.Pin, R.string.common_pin_to_top, size = 36) {
                     val keys = selection.selectedIdsInSelectionOrder()
                     if (keys.isNotEmpty()) {
                         val orderedIds = keys + storedCustomPlaylists
@@ -560,8 +566,8 @@ fun PlaylistScreen(
                         applyManualPlaylistOrder(orderedIds)
                         finishSelectionMode()
                     }
-                },
-                onExportSelectedClick = {
+                }
+                RoundAction(EllaIcons.Share, R.string.playlist_export_title, size = 36) {
                     val targets = selectedPlaylists()
                     if (targets.isEmpty()) {
                         context.toast(R.string.library_select_songs_first)
@@ -569,8 +575,8 @@ fun PlaylistScreen(
                         playlistsToExport = targets
                         showExportFormatSheet = true
                     }
-                },
-                onPlayNextSelectedClick = {
+                }
+                RoundAction(Icons.Default.SkipNext, R.string.song_more_play_next, size = 36) {
                     val selectedSongs = selectedPlaylistSongs()
                     if (selectedSongs.isEmpty()) {
                         context.toast(R.string.library_select_songs_first)
@@ -579,8 +585,8 @@ fun PlaylistScreen(
                         context.toast(R.string.song_more_added_to_play_next)
                         finishSelectionMode()
                     }
-                },
-                onAddSelectedToQueueClick = {
+                }
+                RoundAction(EllaIcons.Playlist, R.string.player_queue_title, size = 36) {
                     val selectedSongs = selectedPlaylistSongs()
                     if (selectedSongs.isEmpty()) {
                         context.toast(R.string.library_select_songs_first)
@@ -589,27 +595,20 @@ fun PlaylistScreen(
                         context.toast(R.string.song_more_added_to_queue)
                         finishSelectionMode()
                     }
-                },
-                onAddSelectedToPlaylistClick = {
+                }
+                RoundAction(Icons.Default.PlaylistAdd, R.string.song_more_add_to_playlist, size = 36) {
                     val selectedSongs = selectedPlaylistSongs()
                     if (selectedSongs.isEmpty()) {
                         context.toast(R.string.library_select_songs_first)
                     } else {
                         playlistPickerSongs = selectedSongs
                     }
-                },
-                onDeleteSelectedClick = {
+                }
+                RoundAction(EllaIcons.Delete, R.string.common_delete, tint = browseRed, size = 36) {
                     val targets = storedCustomPlaylists.filter { it.id in selection.selectedIds }
                     if (targets.isNotEmpty()) playlistsPendingDelete = targets
-                },
-                onSearchClick = {
-                    searchExpanded = !searchExpanded
-                    if (!searchExpanded) searchQuery = ""
-                },
-                onImportClick = ::importFiles,
-                onExportAllClick = { showExportAllFormatSheet = true },
-                onDoubleTapTitle = { scope.launch { activeListState.animateScrollToItem(0) } },
-            )
+                }
+            }
         }
         Box(modifier = Modifier.fillMaxSize()) {
             val playlistFastIndexLetters = remember(reorderablePlaylists, playlistIndexLettersById) {
@@ -686,15 +685,18 @@ fun PlaylistScreen(
                             }
                         }
                         if (!selection.selectionMode) {
-                            PlaylistEntry(mainViewModel, playlist, playlistSongsById[playlist.id].orEmpty(),
+                            PlaylistEntry(
+                                vm = mainViewModel,
+                                list = playlist,
+                                tracks = playlistSongsById[playlist.id].orEmpty(),
                                 open = { onPlaylistClick(playlist.id) },
                                 longPress = if (playlist.isRemote) null else ({
                                     selection.selectionMode = true
                                     togglePlaylistSelection(playlist)
                                 }),
                                 play = { playList(playlist) },
-                                more = { if (playlist.isRemote) createPlaylistSongs = mainViewModel.playlistSongs(playlist)
-                                    else playlistMenuTarget = playlist })
+                                more = { playlistMenuTarget = playlist }
+                            )
                         } else {
                             ReorderableItem(
                                 state = reorderableLazyListState,
@@ -714,44 +716,32 @@ fun PlaylistScreen(
                                             persistManualPlaylistOrder()
                                         }
                                     )
-                                PlaylistRow(
-                                    playlist = playlist,
-                                    coverModel = playlistSongsById[playlist.id]?.firstOrNull().playlistCoverModel(),
-                                    selectionMode = selection.selectionMode,
-                                    selected = playlist.id in selection.selectedIds,
+                                PlaylistEntry(
+                                    vm = mainViewModel,
+                                    list = playlist,
+                                    tracks = playlistSongsById[playlist.id].orEmpty(),
+                                    open = {
+                                        if (!playlist.isRemote) togglePlaylistSelection(playlist)
+                                    },
+                                    longPress = if (playlist.isRemote) null else ({
+                                        if (pressedDragHandlePlaylistId != playlist.id &&
+                                            shouldSelectPlaylistOnLongPress(true, playlist.id in selection.selectedIds)
+                                        ) {
+                                            togglePlaylistSelection(playlist)
+                                        }
+                                    }),
+                                    play = {},
+                                    more = null,
+                                    checked = playlist.id in selection.selectedIds,
+                                    selectable = !playlist.isRemote,
                                     draggedSelectionCount = draggedSelectionIds
                                         .size
                                         .takeIf { isDragging && playlist.id == draggedPlaylistId && it > 1 },
-                                    onClick = {
-                                        if (selection.selectionMode) {
-                                            togglePlaylistSelection(playlist)
-                                        } else {
-                                            onPlaylistClick(playlist.id)
-                                        }
-                                    },
-                                    onLongClick = if (playlist.isRemote) {
-                                        null
-                                    } else {
-                                        {
-                                            if (pressedDragHandlePlaylistId == playlist.id) return@PlaylistRow
-                                            if (selection.selectionMode) {
-                                                if (shouldSelectPlaylistOnLongPress(true, playlist.id in selection.selectedIds)) {
-                                                    togglePlaylistSelection(playlist)
-                                                }
-                                            } else {
-                                                selection.selectionMode = true
-                                                selection.selectedIds = selection.selectedIds + playlist.id
-                                                selection.updateRangeAnchorsForManualSelection(playlist.id, selectedNow = true)
-                                            }
-                                        }
-                                    },
-                                    onMore = if (selection.selectionMode || playlist.isRemote) null else { { playlistMenuTarget = playlist } },
-                                    trailingContent = if (reorderEnabled && !playlist.isRemote) {
+                                    trailing = if (reorderEnabled && !playlist.isRemote) {
                                         {
                                             PlaylistDragHandle(
                                                 isDragging = isDragging,
-                                                modifier = Modifier
-                                                    .then(dragHandleModifier)
+                                                modifier = dragHandleModifier
                                             )
                                         }
                                     } else null
@@ -768,7 +758,8 @@ fun PlaylistScreen(
                     letters = playlistFastIndexLetters,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .padding(bottom = 130.dp),
                     onLetterClick = { letter ->
                         val index = playlistFastIndexTargets[letter]
                         if (index != null) scope.launch { activeListState.scrollToItem(index) }
@@ -780,6 +771,7 @@ fun PlaylistScreen(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .fillMaxHeight()
+                        .padding(bottom = 130.dp)
                 )
             }
             FloatingSelectionControls(
@@ -863,58 +855,77 @@ fun PlaylistScreen(
     }
 
     playlistMenuTarget?.let { playlist ->
-        com.ella.music.ui.components.LibraryEntityActionSheet(
-            show = true,
-            title = stringResource(R.string.player_more_actions),
-            onDismissRequest = { playlistMenuTarget = null },
-            actions = listOf(
-                com.ella.music.ui.components.LibraryEntityActions.pinToTop {
+        val actions = buildList {
+            if (!playlist.isRemote) {
+                add(com.ella.music.ui.components.LibraryEntityActions.pinToTop {
                     val orderedIds = (listOf(playlist.id) + storedCustomPlaylists.map { it.id }).distinct()
                     applyManualPlaylistOrder(orderedIds)
                     playlistMenuTarget = null
-                },
-                com.ella.music.ui.components.LibraryEntityActions.export {
-                    playlistsToExport = listOf(playlist)
-                    showExportFormatSheet = true
-                    playlistMenuTarget = null
-                },
-                com.ella.music.ui.components.LibraryEntityActions.share {
+                })
+            }
+            add(com.ella.music.ui.components.LibraryEntityActions.playNext {
+                playerViewModel.playNext(mainViewModel.playlistSongs(playlist))
+                context.toast(R.string.song_more_added_to_play_next)
+                playlistMenuTarget = null
+            })
+            add(com.ella.music.ui.components.LibraryEntityActions.addToQueue {
+                playerViewModel.addToPlaylist(mainViewModel.playlistSongs(playlist))
+                context.toast(R.string.song_more_added_to_queue)
+                playlistMenuTarget = null
+            })
+            add(com.ella.music.ui.components.LibraryEntityActions.addToPlaylist {
+                playlistPickerSongs = mainViewModel.playlistSongs(playlist)
+                playlistMenuTarget = null
+            })
+            if (playlist.isRemote) {
+                add(com.ella.music.ui.components.LibraryEntityAction(
+                    title = stringResource(R.string.pl_copy),
+                    icon = Icons.Default.Smartphone,
+                    onClick = {
+                        createPlaylistSongs = mainViewModel.playlistSongs(playlist)
+                        playlistMenuTarget = null
+                    }
+                ))
+            }
+            add(com.ella.music.ui.components.LibraryEntityActions.export {
+                playlistsToExport = listOf(playlist)
+                showExportFormatSheet = true
+                playlistMenuTarget = null
+            })
+            if (!playlist.isRemote) {
+                add(com.ella.music.ui.components.LibraryEntityActions.share {
                     shareLocalSongs(context, mainViewModel.playlistSongs(playlist))
                     playlistMenuTarget = null
-                },
-                com.ella.music.ui.components.LibraryEntityActions.addToPlaylist {
-                    playlistPickerSongs = mainViewModel.playlistSongs(playlist)
-                    playlistMenuTarget = null
-                },
-                com.ella.music.ui.components.LibraryEntityActions.addToQueue {
-                    playerViewModel.addToPlaylist(mainViewModel.playlistSongs(playlist))
-                    context.toast(R.string.song_more_added_to_queue)
-                    playlistMenuTarget = null
-                },
-                com.ella.music.ui.components.LibraryEntityActions.playNext {
-                    playerViewModel.playNext(mainViewModel.playlistSongs(playlist))
-                    context.toast(R.string.song_more_added_to_play_next)
-                    playlistMenuTarget = null
-                },
-                com.ella.music.ui.components.LibraryEntityActions.rename {
+                })
+            }
+            if (!playlist.isRemote || playlist.remoteWritable) {
+                add(com.ella.music.ui.components.LibraryEntityActions.rename {
                     playlistToRename = playlist
                     playlistMenuTarget = null
-                },
-                com.ella.music.ui.components.LibraryEntityActions.desktopShortcut {
-                    val ok = requestPinnedEllaShortcut(
-                        context = context,
-                        id = "playlist_${playlist.id}",
-                        label = playlist.name,
-                        route = Screen.PlaylistDetail.createRoute(playlist.id)
-                    )
-                    context.toast(if (ok) context.getString(R.string.playlist_shortcut_requested, playlist.name) else context.getString(R.string.playlist_shortcut_unsupported))
-                    playlistMenuTarget = null
-                },
-                com.ella.music.ui.components.LibraryEntityActions.delete {
+                })
+            }
+            add(com.ella.music.ui.components.LibraryEntityActions.desktopShortcut {
+                val ok = requestPinnedEllaShortcut(
+                    context = context,
+                    id = "playlist_${playlist.id}",
+                    label = playlist.name,
+                    route = Screen.PlaylistDetail.createRoute(playlist.id)
+                )
+                context.toast(if (ok) context.getString(R.string.playlist_shortcut_requested, playlist.name) else context.getString(R.string.playlist_shortcut_unsupported))
+                playlistMenuTarget = null
+            })
+            if (!playlist.isRemote || playlist.remoteWritable) {
+                add(com.ella.music.ui.components.LibraryEntityActions.delete {
                     playlistPendingDelete = playlist
                     playlistMenuTarget = null
-                }
-            )
+                })
+            }
+        }
+        com.ella.music.ui.components.LibraryEntityActionSheet(
+            show = true,
+            title = playlist.name,
+            onDismissRequest = { playlistMenuTarget = null },
+            actions = actions
         )
     }
 
