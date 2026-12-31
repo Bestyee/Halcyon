@@ -1,5 +1,8 @@
 # Unreleased
 
+- 为个人调试包 `com.ella.music.kano` 收录共享调试签名 `app/kano-debug.keystore` 并补充跨机说明文档 `docs/local-signing.md`，保证多台开发电脑构建时签名一致、可直接覆盖安装。
+- Added shared debug keystore `app/kano-debug.keystore` and multi-machine signing guide `docs/local-signing.md` for `com.ella.music.kano` so builds from different computers share one signature and install over each other cleanly.
+
 - 将首页、音乐库和歌单的单页交互预览及本地启动脚本收录到 docs/preview。
 - Added the interactive Home, Library and Playlists preview and its local server under docs/preview.
 

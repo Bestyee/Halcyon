@@ -22,6 +22,7 @@ local.properties
 /ffmpeg-decoder/src/main/jni/ffmpeg/
 *.jks
 *.keystore
+!app/kano-debug.keystore
 .workbuddy
 /.analysis
 HANDOFF*.md

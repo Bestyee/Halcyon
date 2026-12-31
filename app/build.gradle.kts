@@ -123,6 +123,7 @@ android {
         }
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    val kanoDebugStoreFile = file("kano-debug.keystore")
     val releaseStoreFile = System.getenv("RELEASE_STORE_FILE")
         ?.takeIf { it.isNotBlank() }
         ?.let { file(it) }
@@ -161,6 +162,12 @@ android {
     }
 
     signingConfigs {
+        create("kanoDebug") {
+            storeFile = kanoDebugStoreFile
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             storeFile = releaseStoreFile
             storePassword = releaseStorePassword
@@ -171,13 +178,25 @@ android {
         }
     }
 
+    val originOsSigningConfig = if (kanoDebugStoreFile.exists()) {
+        signingConfigs.getByName("kanoDebug")
+    } else {
+        signingConfigs.getByName("debug")
+    }
+
     buildTypes {
+        debug {
+            if (originOsTestBuild) {
+                signingConfig = originOsSigningConfig
+            }
+        }
+
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (originOsTestBuild) {
-                signingConfigs.getByName("debug")
+                originOsSigningConfig
             } else if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else if (allowDebugSignedRelease) {
@@ -198,7 +217,7 @@ android {
         isShrinkResources = false
         matchingFallbacks += listOf("release")
         signingConfig = if (originOsTestBuild) {
-            signingConfigs.getByName("debug")
+            originOsSigningConfig
         } else if (hasReleaseSigning) {
             signingConfigs.getByName("release")
         } else if (allowDebugSignedRelease) {
