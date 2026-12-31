@@ -3415,4 +3415,10 @@
     <string name="activity_empty_chart_sub">多听几首歌，或者切换到更长的时间范围查看。</string>
     <string name="activity_empty_chart_sub_all_time">多听几首歌，播放次数与听歌时长会在这里累计成榜。</string>
     <string name="activity_switch_all_time">查看全部时间</string>
+    <string name="song_more_source_navidrome_mirror">Navidrome · 本机可播</string>
+    <string name="song_more_quick_local_mirror">本机可播</string>
+    <string name="song_more_local_mirror_ready">已关联本机音频（%1$s），免流量优先本地播放</string>
+    <string name="song_info_source_navidrome_mirror_detail">Navidrome · 已关联本机音频（%1$s），免流量优先本地播放</string>
+    <string name="browse_device_only_hidden_artists">另有 %1$d 首仅手机本地歌曲，艺人页仅展示 Navidrome 主曲库</string>
+    <string name="browse_device_only_hidden_albums">另有 %1$d 首仅手机本地歌曲，专辑墙仅展示 Navidrome 主曲库</string>
 </resources>

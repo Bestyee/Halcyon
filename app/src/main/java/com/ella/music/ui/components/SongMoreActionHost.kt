@@ -164,6 +164,9 @@ fun SongMoreActionHost(
         val isDownloaded = remember(song.id, catalog.downloaded, downloadedRevision) {
             song.id in catalog.downloaded || RemoteAudioCache.isDownloaded(song)
         }
+        val localMirror = remember(song.id, catalog) { catalog.localMirrorOf(song) }
+        val hasLocalMirror = isRemoteCacheable && localMirror != null
+        val effectiveFileSize = song.fileSize.takeIf { it > 0L } ?: localMirror?.fileSize ?: 0L
         val isLocalOnly = !isRemoteCacheable && catalog.local(song)
         val folderLabel = catalog.folderOf(song)
         val structuredArtists = remember(song) {
@@ -193,7 +196,9 @@ fun SongMoreActionHost(
                 isFavorite = isFavorite,
                 isRemoteCacheable = isRemoteCacheable,
                 isDownloaded = isDownloaded,
+                hasLocalMirror = hasLocalMirror,
                 isLocalOnly = isLocalOnly,
+                effectiveFileSize = effectiveFileSize,
                 folderLabel = folderLabel,
                 artistHint = structuredArtists.joinToString(" · "),
                 albumHint = structuredAlbumTitle,
@@ -231,11 +236,18 @@ fun SongMoreActionHost(
                     }
                 },
                 onDownload = {
-                    if (isDownloaded) {
-                        context.toast(R.string.browse_offline)
-                    } else {
-                        downloadLibrarySongs(context, listOf(song)) { mainViewModel.cacheSongsToLocal(it) }
-                        closeAction()
+                    when {
+                        isDownloaded -> context.toast(R.string.browse_offline)
+                        hasLocalMirror -> context.toast(
+                            context.getString(
+                                R.string.song_more_local_mirror_ready,
+                                folderLabel.ifBlank { context.getString(R.string.browse_phone) }
+                            )
+                        )
+                        else -> {
+                            downloadLibrarySongs(context, listOf(song)) { mainViewModel.cacheSongsToLocal(it) }
+                            closeAction()
+                        }
                     }
                 },
                 onShare = {

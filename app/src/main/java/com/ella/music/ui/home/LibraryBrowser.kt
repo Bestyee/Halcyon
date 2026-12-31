@@ -204,12 +204,15 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
     var field by rememberSaveable { mutableIntStateOf(0) }
     var desc by rememberSaveable { mutableStateOf(false) }
     val isGrid = !artists
-    val rawSongs = catalog.tracks(source)
-    // Plan C: Structured Artists/Albums views exclude loose local tracks missing artist/album tags.
-    val songs = remember(rawSongs, artists) {
-        if (artists) rawSongs.filter(Song::hasStructuredArtist) else rawSongs.filter(Song::hasStructuredAlbum)
+    // Tradeoff A: In All/Offline/Server/Downloads, Albums & Artists stay strictly on curated
+    // Navidrome tracks so device-only files never pollute curated galleries.
+    val songs = remember(catalog, source, artists) {
+        catalog.structuredTracks(source, forArtists = artists)
     }
-    val excludedLooseCount = (rawSongs.size - songs.size).coerceAtLeast(0)
+    val excludedLooseCount = remember(catalog, source, artists) {
+        catalog.excludedFromStructuredCount(source, forArtists = artists)
+    }
+    val isCuratedPrimaryScope = catalog.server.isNotEmpty() && source != MusicScope.Phone
     val showPlayer by vm.settingsManager.openPlayerOnPlay.collectAsState(initial = false)
     val fields = if (artists) listOf(R.string.artist_list_sort_name, R.string.artist_list_sort_song_count,
         R.string.artist_list_sort_album_count, R.string.artist_list_sort_participated_album_count,
@@ -229,7 +232,9 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
         }
     }
     val records by produceState(emptyList<Release>(), catalog, source, artists, nameRules, songs) {
-        if (!artists) value = withContext(Dispatchers.Default) { releasesFor(songs, catalog.tracks(MusicScope.All)) }
+        if (!artists) value = withContext(Dispatchers.Default) {
+            releasesFor(songs, catalog.structuredTracks(MusicScope.All, forArtists = false))
+        }
     }
     val profiles = remember(groups, field, desc) {
         groups.sortedWith(compareBy { when (field) {
@@ -305,7 +310,12 @@ private fun CollectionList(artists: Boolean, catalog: MusicCatalog, source: Musi
                         ) {
                             Label(
                                 text = stringResource(
-                                    if (artists) R.string.browse_loose_hidden_artists else R.string.browse_loose_hidden_albums,
+                                    when {
+                                        isCuratedPrimaryScope && artists -> R.string.browse_device_only_hidden_artists
+                                        isCuratedPrimaryScope -> R.string.browse_device_only_hidden_albums
+                                        artists -> R.string.browse_loose_hidden_artists
+                                        else -> R.string.browse_loose_hidden_albums
+                                    },
                                     excludedLooseCount
                                 ),
                                 size = 12f,

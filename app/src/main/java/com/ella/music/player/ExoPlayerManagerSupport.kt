@@ -13,6 +13,7 @@ import com.ella.music.data.isUriAudioSource
 import com.ella.music.data.model.Song
 import com.ella.music.data.repository.mediaStoreAlbumArtUriString
 import java.io.File
+import com.ella.music.data.PhoneLocalMirror
 import com.ella.music.data.repository.RemoteAudioCache
 
 /**
@@ -84,6 +85,9 @@ internal fun buildPseudoShuffleSeed(sourceOrder: List<Song>, current: Song): Lon
 internal fun Song.playbackUri(): Uri {
     RemoteAudioCache.localFileIfCached(this)?.let { cached ->
         return Uri.fromFile(cached)
+    }
+    PhoneLocalMirror.localPathFor(this)?.let { mirrorPath ->
+        return if (mirrorPath.isUriAudioSource()) mirrorPath.toUri() else Uri.fromFile(File(mirrorPath))
     }
     if (path.isUriAudioSource()) {
         return path.toUri()

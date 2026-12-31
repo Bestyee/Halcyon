@@ -2,6 +2,7 @@ package com.ella.music.ui.search
 
 import androidx.compose.ui.graphics.Color
 import com.ella.music.data.MusicCatalog
+import com.ella.music.data.MusicScope
 import com.ella.music.data.SongPlaybackStats
 import com.ella.music.data.model.AudioInfo
 import com.ella.music.data.model.FAVORITES_PLAYLIST_ID
@@ -269,5 +270,28 @@ class EditorialSearchEngineTest {
         assertEquals(6, candidates.size)
         assertEquals(setOf(1L, 2L, 3L), candidates.take(3).map { it.id }.toSet())
         assertEquals(listOf(10L, 11L, 12L), candidates.drop(3).map { it.id })
+    }
+
+    @Test
+    fun tradeoffAKeepsDeviceOnlyTracksInSongSearchWithoutPollutingArtistsOrAlbums() {
+        val navidrome = ostTrack.copy(id = 1L, title = "定玄", artist = "鸣潮先约电台", album = "定玄", onlineSource = "navidrome", onlineId = "nv1")
+        val deviceOnly = popTrack.copy(id = -2L, title = "愿戴荣光坠入天渊", artist = "jixwang", album = "真伪之塔", path = "content://media/external/audio/media/2", onlineSource = "", onlineId = "")
+        val catalog = MusicCatalog(server = listOf(navidrome), phone = listOf(deviceOnly))
+        val pool = catalog.tracks(MusicScope.All)
+
+        val res = collectEditorialSearchResults(
+            pool = pool,
+            allPool = pool,
+            playlists = emptyList(),
+            playlistSongsById = emptyMap(),
+            query = "jixwang",
+            structuredArtistPool = catalog.structuredTracks(MusicScope.All, forArtists = true),
+            structuredAlbumPool = catalog.structuredTracks(MusicScope.All, forArtists = false),
+            structuredAllAlbumPool = catalog.structuredTracks(MusicScope.All, forArtists = false)
+        )
+
+        assertEquals(listOf(-2L), res.songs.map { it.song.id })
+        assertTrue(res.artists.isEmpty())
+        assertTrue(res.albums.isEmpty())
     }
 }

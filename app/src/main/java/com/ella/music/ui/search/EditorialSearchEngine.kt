@@ -142,7 +142,10 @@ internal fun collectEditorialSearchResults(
     playlistSongsById: Map<String, List<Song>>,
     query: String,
     favoritesDisplayName: String = "",
-    lyricHits: List<SearchLyricHit> = emptyList()
+    lyricHits: List<SearchLyricHit> = emptyList(),
+    structuredArtistPool: List<Song> = pool,
+    structuredAlbumPool: List<Song> = pool,
+    structuredAllAlbumPool: List<Song> = allPool
 ): EditorialSearchResults {
     val tokens = searchTokens(query)
     if (tokens.isEmpty()) return EditorialSearchResults()
@@ -201,7 +204,7 @@ internal fun collectEditorialSearchResults(
     }
 
     val byArtist = LinkedHashMap<String, MutableList<Song>>()
-    for (song in pool) {
+    for (song in structuredArtistPool) {
         song.members().forEach { name ->
             if (LibraryNormalizer.isUsableArtistText(name)) {
                 byArtist.getOrPut(name) { mutableListOf() }.add(song)
@@ -223,7 +226,7 @@ internal fun collectEditorialSearchResults(
         .sortedWith(compareByDescending<SearchArtistHit> { it.songs.size }.thenBy { it.name.lowercase(Locale.ROOT) })
         .toList()
 
-    val allReleases = releasesFor(pool, allPool)
+    val allReleases = releasesFor(structuredAlbumPool, structuredAllAlbumPool)
     val albumHits = allReleases.filter { release ->
         val labels = release.tracks.flatMap { it.customTags.albumPublisherValues() }.distinct().joinToString(" ")
         val hay = "${release.album.name} ${release.credit} ${release.album.year} $labels"

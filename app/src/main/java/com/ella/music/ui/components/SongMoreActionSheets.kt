@@ -62,7 +62,9 @@ internal fun SongMoreActionSheet(
     isFavorite: Boolean,
     isRemoteCacheable: Boolean,
     isDownloaded: Boolean,
+    hasLocalMirror: Boolean = false,
     isLocalOnly: Boolean,
+    effectiveFileSize: Long = song.fileSize,
     folderLabel: String,
     artistHint: String,
     albumHint: String,
@@ -99,22 +101,24 @@ internal fun SongMoreActionSheet(
     val subtitleText = listOf(displayArtist, displayPlace).filter(String::isNotBlank).joinToString(" · ")
     val qualityTag = audioInfo?.let { audioQualitySummary(it).listTag }
     val compactSpec = formatSongCompactSpec(audioInfo)
-    val fileSizeText = formatSongSizeShort(song.fileSize)
+    val fileSizeText = formatSongSizeShort(effectiveFileSize)
     val specLine = listOf(compactSpec, fileSizeText).filter(String::isNotBlank).joinToString(" · ")
 
+    val isOfflineReady = isDownloaded || hasLocalMirror
     val sourceLabel = when {
         isLocalOnly -> stringResource(R.string.browse_phone)
         isDownloaded -> stringResource(R.string.song_more_source_navidrome_offline)
+        hasLocalMirror -> stringResource(R.string.song_more_source_navidrome_mirror)
         else -> stringResource(R.string.browse_server)
     }
     val sourceBg = when {
         isLocalOnly -> if (isDark) Color(0xFF1F2A40) else Color(0xFFEAF0FB)
-        isDownloaded -> if (isDark) Color(0xFF183128) else Color(0xFFE5F4EE)
+        isOfflineReady -> if (isDark) Color(0xFF183128) else Color(0xFFE5F4EE)
         else -> if (isDark) Color(0xFF23252E) else Color(0xFFEEEDE9)
     }
     val sourceFg = when {
         isLocalOnly -> if (isDark) Color(0xFF8FB0F0) else Color(0xFF3D5FA8)
-        isDownloaded -> accentGreen
+        isOfflineReady -> accentGreen
         else -> if (isDark) Color(0xFFB7BAC4) else Color(0xFF555865)
     }
 
@@ -273,13 +277,17 @@ internal fun SongMoreActionSheet(
             )
             if (isRemoteCacheable) {
                 SongQuickActionTile(
-                    icon = if (isDownloaded) Icons.Default.CheckCircleOutline else EllaIcons.Download,
+                    icon = if (isOfflineReady) Icons.Default.CheckCircleOutline else EllaIcons.Download,
                     label = stringResource(
-                        if (isDownloaded) R.string.song_more_quick_offline_done else R.string.song_more_quick_download
+                        when {
+                            isDownloaded -> R.string.song_more_quick_offline_done
+                            hasLocalMirror -> R.string.song_more_quick_local_mirror
+                            else -> R.string.song_more_quick_download
+                        }
                     ),
-                    bg = if (isDownloaded) doneTileBg else cardBg,
-                    border = if (isDownloaded) accentGreen.copy(alpha = 0.18f) else cardBorder,
-                    tint = if (isDownloaded) accentGreen else ink,
+                    bg = if (isOfflineReady) doneTileBg else cardBg,
+                    border = if (isOfflineReady) accentGreen.copy(alpha = 0.18f) else cardBorder,
+                    tint = if (isOfflineReady) accentGreen else ink,
                     modifier = Modifier.weight(1f),
                     onClick = onDownload
                 )

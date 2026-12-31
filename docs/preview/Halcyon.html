@@ -890,9 +890,10 @@ let tab,scope,four,layout,order,local,dl,now,playing,queue,groups,visible,timeou
 function toast(t){clearTimeout(timeout);$('toast').textContent=t;$('toast').style.opacity=1;timeout=setTimeout(()=>$('toast').style.opacity=0,1700)}
 function setTime(){$('clock').textContent=new Date().toTimeString().slice(0,5)}
 setTime();setInterval(setTime,15000);
-const isLocal=s=>local&&accepted.has(s.id),isDl=s=>dl.has(s.id);
+const isLocal=s=>local&&accepted.has(s.id),isDl=s=>dl.has(s.id),isMirror=s=>s.remote&&isLocal(s)&&!isDl(s);
 const inScope=(s,i)=>[s.remote||isLocal(s),isDl(s)||isLocal(s),s.remote,isDl(s),isLocal(s)][i];
 const filtered=i=>songs.filter(s=>inScope(s,i));
+const structuredPool=(list,scIdx)=>scIdx===4?list:list.filter(s=>s.remote);
 const count=i=>filtered(i).length;
 const art=s=>albOf(s)?.art||DEFAULT_ART;
 const colon=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
@@ -923,14 +924,17 @@ function render(top=true){
  $('scope').innerHTML=four?icon('tune'):scopes[scope]+icon('down');
  $('scope').setAttribute('aria-label','浏览范围，'+scopes[scope]);
  $('scope').classList.toggle('filtered',scope!==0);
- visible=filtered(scope);groups=group(visible);
+ visible=filtered(scope);
  const category=tab===1||tab===2,isGrid=tab===2;
- const excludedLoose=tab===1?visible.filter(s=>!hasArtist(s)).length:tab===2?visible.filter(s=>!hasAlbum(s)).length:0;
+ const curatedBase=category?structuredPool(visible,scope):visible;
+ groups=group(curatedBase);
+ const excludedLoose=tab===1?visible.length-curatedBase.filter(hasArtist).length:tab===2?visible.length-curatedBase.filter(hasAlbum).length:0;
  const sortDir=tab===0&&order[tab]===7?'':' · '+(descending[tab]?'降序':'升序');
  $('count').textContent=(four&&scope&&tab!==3?scopes[scope]+' · ':'')+(category?groups.length+(tab===1?' 位艺人':' 张专辑'):visible.length+' 首歌曲')+' · '+fields[tab][order[tab]]+sortDir;
  if(!category)visible=groups.map(g=>g.songs[0]);
  $('results').className=isGrid&&groups.length?'grid':'';
- const looseNote=excludedLoose&&category?`<button class="planCNote" data-do="tab:0"><span>已自动隐藏 ${excludedLoose} 首缺少${tab===1?'艺人':'专辑'}信息的手机本地散曲，保持${tab===1?'艺人':'专辑'}墙整洁</span><b>去歌曲查看 ›</b></button>`:'';
+ const looseNoteText=scope===4?`已自动隐藏 ${excludedLoose} 首缺少${tab===1?'艺人':'专辑'}信息的手机本地散曲，保持${tab===1?'艺人':'专辑'}墙整洁`:`另有 ${excludedLoose} 首仅手机本地歌曲，${tab===1?'艺人页':'专辑墙'}仅展示 Navidrome 主曲库`;
+ const looseNote=excludedLoose&&category?`<button class="planCNote" data-do="tab:0"><span>${looseNoteText}</span><b>去歌曲查看 ›</b></button>`:'';
  $('results').innerHTML=(groups.length?groups.map((g,i)=>isGrid?tile(g,i):row(g.songs[0],category?i:null)).join(''):'<div class="empty">当前范围内没有'+(tab===1?'带艺人信息的音乐':tab===2?'带专辑信息的音乐':'音乐')+'<button data-do="'+(excludedLoose?'tab:0':'scope:0')+'">'+(excludedLoose?'查看全部歌曲':'查看全部音乐')+'</button></div>')+looseNote;
  letters=order[tab]===0&&groups.length>5?[...new Set(groups.map(g=>g.letter))]:[];
  $('rail').innerHTML=letters.map((l,i)=>'<button data-do="jump:'+i+'">'+l+'</button>').join('');
@@ -1280,6 +1284,7 @@ function songSpecText(s){
 function songSourceBadge(s){
  if(!s.remote)return '<span class="smBadge local">手机本地</span>';
  if(isDl(s))return '<span class="smBadge dl">Navidrome · 已离线</span>';
+ if(isMirror(s))return '<span class="smBadge dl">Navidrome · 本机可播</span>';
  return '<span class="smBadge">Navidrome</span>';
 }
 function songSheet(id,ctx=null){
@@ -1287,12 +1292,14 @@ function songSheet(id,ctx=null){
  const activePl=ctx?.plId!=null?plGet(ctx.plId):(plShown&&!currentDetail()&&here()?here():null);
  const fromRecent=ctx?.fromRecent!=null?ctx.fromRecent:((actShown&&!currentDetail()&&actTab===0)||(home&&!currentDetail()&&!actShown&&!plShown&&!srShown&&mode===0));
  songSheetCtx={id,plId:activePl?.id??null,fromRecent};
- const liked=likes.has(id),isCached=isDl(s),isLocalOnly=!s.remote;
+ const liked=likes.has(id),isCached=isDl(s),hasMirror=isMirror(s),isLocalOnly=!s.remote;
  const fourthTile=isLocalOnly
   ?`<button class="smTile" data-do="songShare:${id}">${icon('send')}<span>分享文件</span></button>`
   :isCached
    ?`<button class="smTile done" data-do="songDl:${id}">${icon('offline')}<span>已离线</span></button>`
-   :`<button class="smTile" data-do="songDl:${id}">${icon('dl')}<span>离线下载</span></button>`;
+   :hasMirror
+    ?`<button class="smTile done" data-do="songDl:${id}">${icon('offline')}<span>本机可播</span></button>`
+    :`<button class="smTile" data-do="songDl:${id}">${icon('dl')}<span>离线下载</span></button>`;
  const artistNames=s.artists?.length?s.artists:(albOf(s)?.credit?[albOf(s).credit]:[]);
  const navRows=
   (artistNames.length?`<button class="smItem row" data-do="songArtist:${id}">${icon('person')}<span>前往艺人</span><span class="smHint ell">${escPl(artistNames.join(' · '))}</span>${moreArrow()}</button>`:'')+
@@ -1326,7 +1333,7 @@ function songSheet(id,ctx=null){
 }
 function info(i){
  const s=songs[i],meta=trackMeta[i]||{},gList=genres([s]);
- const source=!s.remote?'手机本地 · '+(s.folder||'本机目录'):isDl(s)?'Navidrome · 已下载到本地，支持离线播放':'Navidrome 云端流媒体';
+ const source=!s.remote?'手机本地 · '+(s.folder||'本机目录'):isDl(s)?'Navidrome · 已下载到本地，支持离线播放':isMirror(s)?'Navidrome · 已关联本机音频（'+(s.folder||'手机本地')+'），免流量优先本地播放':'Navidrome 云端流媒体';
  const stEntry=actStats.find(x=>x.id===i);
  const playStat=stEntry?.c[3]?`已播放 ${stEntry.c[3]} 次 · ${formatListenDur(stEntry.c[3]*s.duration)}`:actHistory.some(e=>e.id===i)?'最近听过':'暂无播放记录';
  const artistNames=s.artists?.length?s.artists:(albOf(s)?.credit?[albOf(s).credit]:[]);
@@ -1409,6 +1416,7 @@ document.addEventListener('click',e=>{
  case 'songDl':{
   const s=songs[i];
   if(isDl(s)){toast('已离线可播')}
+  else if(isMirror(s)){toast('已关联本机音频（'+(s.folder||'手机本地')+'），免流量优先本地播放')}
   else if(s.remote){dl.add(i);render(false);if(currentDetail())drawDetail();if(plShown&&!currentDetail())restorePl();if(srShown&&!currentDetail())drawSr();if(actShown&&!currentDetail())drawAct();songSheet(i,songSheetCtx);toast('已模拟下载，支持离线播放')}
   break}
  case 'songShare':closeSheet();toast('预览模式：系统分享本机文件');break;
@@ -2244,8 +2252,9 @@ function srCollect(pool,q){
    songHits.push({song:s,note,lyric:matchedLines[0]||null})
   }
  }
+ const curatedSrPool=structuredPool(pool,scope);
  const artistMap=new Map();
- for(const s of pool){
+ for(const s of curatedSrPool){
   if(!hasArtist(s))continue;
   const alb=albOf(s);
   for(const name of uniq([...(alb?.credit?[alb.credit]:[]),...(s.artists||[])])){
@@ -2256,11 +2265,11 @@ function srCollect(pool,q){
  const artistHits=[...artistMap.entries()].filter(([name])=>hasAll(name.toLowerCase()))
   .map(([name,list])=>({name,songs:list,albums:metrics(list)}))
   .sort((a,b)=>b.songs.length-a.songs.length||coll.compare(a.name,b.name));
- const albumIds=uniq(pool.filter(hasAlbum).map(s=>s.a));
+ const albumIds=uniq(curatedSrPool.filter(hasAlbum).map(s=>s.a));
  const albumHits=albumIds.filter(id=>{
-  const a=albums[id],tr=pool.filter(s=>s.a===id),m=trackMeta[tr[0]?.id]||{};
+  const a=albums[id],tr=curatedSrPool.filter(s=>s.a===id),m=trackMeta[tr[0]?.id]||{};
   return hasAll([a.title,m.full||'',a.credit,a.year,m.label||''].join(' ').toLowerCase())
- }).map(id=>({id,album:albums[id],songs:pool.filter(s=>s.a===id)}));
+ }).map(id=>({id,album:albums[id],songs:curatedSrPool.filter(s=>s.a===id)}));
  const playlistHits=plData.map(p=>{
   const items=plSongs(p).filter(s=>inScope(s,scope));
   if(!items.length&&p.id!==0)return null;
@@ -2339,10 +2348,11 @@ function drawSr(){
  $('srClear').hidden=!srQuery.length&&!srQuick;
  if(!q&&!srQuick){
   $('srTabs').hidden=true;
-  const albCount=uniq(pool.filter(hasAlbum).map(s=>s.a)).length;
+  const curatedPool=structuredPool(pool,scope);
+  const albCount=uniq(curatedPool.filter(hasAlbum).map(s=>s.a)).length;
   $('srSub').textContent=`${scopes[scope]} · ${pool.length} 首歌曲 · ${albCount} 张专辑`;
   const artistMap=new Map();
-  for(const s of pool){
+  for(const s of curatedPool){
    if(!hasArtist(s))continue;
    const alb=albOf(s);
    for(const n of uniq([...(alb?.credit?[alb.credit]:[]),...(s.artists||[])])){

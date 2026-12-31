@@ -85,6 +85,7 @@ internal fun Song.effectiveLocalPathForMetadataBlocking(
 ): String {
     if (path.isContentAudioSource()) return path
     RemoteAudioCache.localFileIfCached(this)?.let { return it.absolutePath }
+    com.ella.music.data.PhoneLocalMirror.localPathFor(this)?.let { return it }
     if (!path.isHttpAudioSource()) return path
     val fullCache = webDavFullCacheFile(remoteAudioCacheDir)
     if (fullCache.exists() && fullCache.length() > 0L) return fullCache.absolutePath

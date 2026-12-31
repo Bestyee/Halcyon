@@ -6,6 +6,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.util.Log
+import com.ella.music.data.PhoneLocalMirror
 import com.ella.music.data.SettingsManager
 import com.ella.music.data.isContentAudioSource
 import com.ella.music.data.metadata.AudioTagRepository
@@ -83,15 +84,19 @@ internal class MusicAudioInfoProvider(
         return getAudioQualityInfo(song).copy(replayGainDb = getReplayGain(song))
     }
 
+    private fun qualityCacheKey(song: Song): String {
+        val mirrorStamp = PhoneLocalMirror.localCopyOf(song)?.let { ":m=${it.id}:${it.dateModified}:${it.fileSize}" }.orEmpty()
+        return song.metadataCacheKey() + ":quality:v2:${song.duration}:${song.mimeType}$mirrorStamp"
+    }
+
     fun peekCachedAudioQualityInfo(song: Song): AudioInfo? {
         onlineStreamInfo(song)?.let { return it }
-        val key = song.metadataCacheKey() + ":quality:v2:${song.duration}:${song.mimeType}"
-        return qualityCache.get(key)
+        return qualityCache.get(qualityCacheKey(song))
     }
 
     fun getAudioQualityInfo(song: Song): AudioInfo {
         onlineStreamInfo(song)?.let { return it }
-        val key = song.metadataCacheKey() + ":quality:v2:${song.duration}:${song.mimeType}"
+        val key = qualityCacheKey(song)
         qualityCache.get(key)?.let { return it }
         // Foreground filters and background analysis may request the same cold file together.
         return synchronized(infoLocks[(key.hashCode() and Int.MAX_VALUE) % infoLocks.size]) {
@@ -256,8 +261,9 @@ internal class MusicAudioInfoProvider(
     }
 
     private fun Song.estimatedBitRate(): Int {
-        if (fileSize <= 0L || duration <= 0L) return 0
-        return ((fileSize * 8_000L) / duration).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val effectiveSize = fileSize.takeIf { it > 0L } ?: PhoneLocalMirror.localCopyOf(this)?.fileSize ?: 0L
+        if (effectiveSize <= 0L || duration <= 0L) return 0
+        return ((effectiveSize * 8_000L) / duration).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 }
 

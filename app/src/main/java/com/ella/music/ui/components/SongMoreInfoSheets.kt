@@ -140,15 +140,24 @@ fun SongInfoSheet(
     val sourceBg = if (isDark) Color(0xFF22242D) else Color(0xFFEFEEEA)
     val linkColor = if (isDark) Color(0xFF8AAAF2) else Color(0xFF35549B)
 
-    val titleValue = tagInfo?.title?.ifBlank { song.title } ?: song.title
-    val rawArtist = tagInfo?.artist?.ifBlank { song.artist } ?: song.artist
+    val isRemote = RemoteAudioCache.isCacheableRemoteSong(song)
+    val isDownloaded = song.id in catalog.downloaded || RemoteAudioCache.isDownloaded(song)
+    val localMirror = catalog.localMirrorOf(song)
+    val hasLocalMirror = isRemote && localMirror != null
+
+    // Navidrome is the authoritative metadata source; local mirror file tags must not override it.
+    fun pickMeta(songVal: String, tagVal: String?): String =
+        if (isRemote) songVal.ifBlank { tagVal.orEmpty() } else tagVal?.ifBlank { songVal } ?: songVal
+
+    val titleValue = pickMeta(song.title, tagInfo?.title)
+    val rawArtist = pickMeta(song.artist, tagInfo?.artist)
     val artistDisplay = LibraryNormalizer.cleanedArtistText(rawArtist)
         .ifBlank { stringResource(R.string.player_unknown_artist) }
         .replace(" • ", " · ")
-    val albumDisplay = LibraryNormalizer.cleanedAlbumText(tagInfo?.album?.ifBlank { song.album } ?: song.album)
+    val albumDisplay = LibraryNormalizer.cleanedAlbumText(pickMeta(song.album, tagInfo?.album))
     val folderDisplay = catalog.folderOf(song).ifBlank { stringResource(R.string.song_more_local_single_folder) }
-    val yearValue = (tagInfo?.year?.ifBlank { song.year } ?: song.year).trim()
-    val genreValue = (tagInfo?.genre?.ifBlank { song.genre } ?: song.genre).trim()
+    val yearValue = pickMeta(song.year, tagInfo?.year).trim()
+    val genreValue = pickMeta(song.genre, tagInfo?.genre).trim()
     val fileNameValue = song.fileName.ifBlank { song.path.substringAfterLast('/') }
 
     val statsStore = remember(context) { PlaybackStatsStore.getInstance(context) }
@@ -171,21 +180,21 @@ fun SongInfoSheet(
         else -> stringResource(R.string.song_info_play_stat_none)
     }
 
-    val isRemote = RemoteAudioCache.isCacheableRemoteSong(song)
-    val isDownloaded = song.id in catalog.downloaded || RemoteAudioCache.isDownloaded(song)
     val sourceIcon = when {
         !isRemote -> Icons.Default.Smartphone
-        isDownloaded -> Icons.Default.CheckCircleOutline
+        isDownloaded || hasLocalMirror -> Icons.Default.CheckCircleOutline
         else -> EllaIcons.Cloud
     }
     val sourceSummary = when {
         !isRemote -> stringResource(R.string.song_info_source_local_detail, folderDisplay)
         isDownloaded -> stringResource(R.string.song_info_source_navidrome_offline_detail)
+        hasLocalMirror -> stringResource(R.string.song_info_source_navidrome_mirror_detail, folderDisplay)
         else -> stringResource(R.string.song_info_source_navidrome_online_detail)
     }
 
     val specSummary = formatSongCompactSpec(audioInfo).ifBlank { "—" }
-    val sizeSummary = formatSongSizeShort(song.fileSize).ifBlank { "—" }
+    val effectiveFileSize = song.fileSize.takeIf { it > 0L } ?: localMirror?.fileSize ?: 0L
+    val sizeSummary = formatSongSizeShort(effectiveFileSize).ifBlank { "—" }
     val durationSummary = song.durationText.ifBlank { "—" }
 
     EllaMiuixSheetColumn(

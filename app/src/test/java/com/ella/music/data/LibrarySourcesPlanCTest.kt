@@ -116,4 +116,120 @@ class LibrarySourcesPlanCTest {
         assertEquals("Music / 无损", formatPhoneFolderLabel("/storage/emulated/0/Music/无损"))
         assertEquals("原声 / 现场", formatPhoneFolderLabel("primary:Audio/原声/现场"))
     }
+
+    @Test
+    fun pairedBarePhoneCopyPreservesNavidromeMetadataAndRoutesTransportViaMirror() {
+        val curatedNavidrome = Song(
+            id = 9223372036174783986L,
+            title = "红昭愿",
+            artist = "流芒菌",
+            album = "红昭愿",
+            albumId = 0L,
+            duration = 173_000L,
+            path = "http://192.168.1.5:4533/rest/stream.view?id=nv_hz",
+            fileName = "红昭愿.flac",
+            albumArtist = "流芒菌",
+            genre = "国风",
+            year = "2017",
+            trackNumber = 1,
+            discNumber = 1,
+            coverUrl = "http://192.168.1.5:4533/rest/getCoverArt.view?id=mf-hz",
+            onlineSource = "navidrome",
+            onlineId = "nv_hz"
+        )
+        val barePhoneCopy = Song(
+            id = -8675238020840670658L,
+            title = "红昭愿",
+            artist = "流芒菌",
+            album = "红昭愿",
+            albumId = -8675238020840670658L,
+            duration = 173_217L,
+            path = "content://media/external/audio/media/1000009851",
+            fileName = "流芒菌 - 红昭愿.flac",
+            fileSize = 20_331_598L,
+            coverUrl = "",
+            genre = "",
+            year = ""
+        )
+
+        val catalog = MusicCatalog(
+            server = listOf(curatedNavidrome),
+            phone = listOf(barePhoneCopy),
+            downloaded = emptySet(),
+            phoneFolders = mapOf(barePhoneCopy.id to "kgmusic / download")
+        )
+        PhoneLocalMirror.update(catalog.server, catalog.localCopies)
+        try {
+            // Identity & curated metadata stay Navidrome across All, Offline, and Phone scopes.
+            val allTrack = catalog.tracks(MusicScope.All).single()
+            assertEquals(curatedNavidrome.id, allTrack.id)
+            assertEquals("http://192.168.1.5:4533/rest/getCoverArt.view?id=mf-hz", allTrack.coverUrl)
+            assertEquals("2017", allTrack.year)
+            assertEquals("国风", allTrack.genre)
+            assertEquals("navidrome", allTrack.onlineSource)
+            assertEquals("nv_hz", allTrack.onlineId)
+
+            assertEquals(listOf(curatedNavidrome), catalog.tracks(MusicScope.Offline))
+            assertEquals(listOf(curatedNavidrome), catalog.tracks(MusicScope.Phone))
+            assertTrue(catalog.hasLocalMirror(allTrack))
+            assertFalse(catalog.isDeviceOnly(allTrack))
+            assertTrue(catalog.isOfflinePlayable(allTrack))
+            assertEquals("kgmusic / download", catalog.folderOf(allTrack))
+
+            // Transport layer resolves local content:// mirror both by ID and by onlineSource:onlineId.
+            assertEquals("content://media/external/audio/media/1000009851", PhoneLocalMirror.localPathFor(allTrack))
+            val refreshedStreamCopy = curatedNavidrome.copy(id = 42L, path = "http://192.168.1.5:4533/rest/stream?v=2")
+            assertEquals("content://media/external/audio/media/1000009851", PhoneLocalMirror.localPathFor(refreshedStreamCopy))
+        } finally {
+            PhoneLocalMirror.update(emptyList(), emptyMap())
+        }
+    }
+
+    @Test
+    fun tradeoffAKeepsCuratedAlbumsAndArtistsStrictToNavidromeInPrimaryScopes() {
+        val navidromeSong = song(
+            id = 1L,
+            title = "赤伶",
+            artist = "HITA",
+            album = "赤伶",
+            path = "http://192.168.1.5:4533/rest/stream?id=nv1",
+            onlineSource = "navidrome",
+            onlineId = "nv1"
+        )
+        val deviceTaggedButUncurated = song(
+            id = -2L,
+            title = "愿戴荣光坠入天渊",
+            artist = "jixwang",
+            album = "真伪之塔"
+        )
+        val deviceLooseUntagged = song(
+            id = -3L,
+            title = "单依纯-想你时风起",
+            artist = "",
+            album = ""
+        )
+
+        val catalog = MusicCatalog(
+            server = listOf(navidromeSong),
+            phone = listOf(deviceTaggedButUncurated, deviceLooseUntagged),
+            downloaded = emptySet()
+        )
+
+        // All songs scope includes everything so device-only tracks remain playable & searchable.
+        assertEquals(listOf(1L, -2L, -3L), catalog.tracks(MusicScope.All).map { it.id })
+        // Tradeoff A: All & Offline structured Artists/Albums strictly reflect curated Navidrome only.
+        assertEquals(listOf(1L), catalog.structuredTracks(MusicScope.All, forArtists = false).map { it.id })
+        assertEquals(listOf(1L), catalog.structuredTracks(MusicScope.All, forArtists = true).map { it.id })
+        assertEquals(2, catalog.excludedFromStructuredCount(MusicScope.All, forArtists = false))
+        assertTrue(catalog.structuredTracks(MusicScope.Offline, forArtists = false).isEmpty())
+        // Explicit Phone scope still surfaces structured phone albums while filtering untagged loose tracks.
+        assertEquals(listOf(-2L), catalog.structuredTracks(MusicScope.Phone, forArtists = false).map { it.id })
+
+        // Pure local setup (no Navidrome server) falls back gracefully to structured phone tracks.
+        val phoneOnlyCatalog = MusicCatalog(
+            server = emptyList(),
+            phone = listOf(deviceTaggedButUncurated, deviceLooseUntagged)
+        )
+        assertEquals(listOf(-2L), phoneOnlyCatalog.structuredTracks(MusicScope.All, forArtists = false).map { it.id })
+    }
 }

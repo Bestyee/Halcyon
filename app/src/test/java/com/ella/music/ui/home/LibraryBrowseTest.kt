@@ -33,14 +33,18 @@ class LibraryBrowseTest {
         assertEquals(listOf(remote, separate), catalog.tracks(MusicScope.Offline))
         assertEquals(listOf(remote), catalog.tracks(MusicScope.Downloads))
         assertEquals(listOf(remote), catalog.tracks(MusicScope.Server))
-        assertEquals(listOf(local, separate), catalog.tracks(MusicScope.Phone))
+        assertEquals(listOf(remote, separate), catalog.tracks(MusicScope.Phone))
         assertTrue(catalog.local(remote))
+        assertTrue(catalog.hasLocalMirror(remote))
     }
 
-    @Test fun preferLocalWhenRemoteTrackIsNotDownloaded() {
+    @Test fun pairedTrackKeepsNavidromeIdentityWhileMirroringLocalFile() {
         val catalog = MusicCatalog(listOf(remote), listOf(local))
-        assertEquals(listOf(local), catalog.tracks(MusicScope.All))
-        assertEquals(listOf(local), catalog.tracks(MusicScope.Offline))
+        assertEquals(listOf(remote), catalog.tracks(MusicScope.All))
+        assertEquals(listOf(remote), catalog.tracks(MusicScope.Offline))
+        assertEquals(local, catalog.localMirrorOf(remote))
+        assertTrue(catalog.hasLocalMirror(remote))
+        assertTrue(catalog.isOfflinePlayable(remote))
         assertTrue(catalog.tracks(MusicScope.Downloads).isEmpty())
     }
 

@@ -413,12 +413,9 @@ fun PlaylistDetailScreen(
         if (playlist?.isFavorites == false && !isFiveStarPlaylist) {
             context.getSharedPreferences("playlist_history", 0).edit().putString("recent", playlist.id).apply()
         }
-        val queue = if (offline) displayedSongs.map { track ->
-            if (track.id in catalog.downloaded) track else catalog.localCopies[track.id] ?: track
-        } else displayedSongs
         if (shuffle || sortMode == PlaylistSongSortMode.Random) {
-            playerViewModel.setShuffledPlaylist(queue, index, resumeCategoryKey = sourceKey, preserveOrder = !shuffle)
-        } else playerViewModel.setPlaylist(queue, index, resumeCategoryKey = sourceKey)
+            playerViewModel.setShuffledPlaylist(displayedSongs, index, resumeCategoryKey = sourceKey, preserveOrder = !shuffle)
+        } else playerViewModel.setPlaylist(displayedSongs, index, resumeCategoryKey = sourceKey)
         if (openPlayerOnPlay) onNavigateToPlayer()
     }
 
@@ -559,11 +556,10 @@ fun PlaylistDetailScreen(
             }, onDismiss = { artistChoices = emptyList() })
         }
         val activeQueue by playerViewModel.playlist.collectAsState()
-        val matchesQueue = remember(source, activeQueue, displayedSongs, catalog, offline) {
+        val matchesQueue = remember(source, activeQueue, displayedSongs) {
             source == sourceKey && activeQueue.size == displayedSongs.size &&
-                activeQueue.mapTo(hashSetOf()) { it.playlistIdentityKey() } == displayedSongs.mapTo(hashSetOf()) {
-                    (if (offline && it.id !in catalog.downloaded) catalog.localCopies[it.id] ?: it else it).playlistIdentityKey()
-                }
+                activeQueue.mapTo(hashSetOf()) { it.playlistIdentityKey() } ==
+                    displayedSongs.mapTo(hashSetOf()) { it.playlistIdentityKey() }
         }
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(

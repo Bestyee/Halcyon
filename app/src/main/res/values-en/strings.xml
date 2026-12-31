@@ -3413,4 +3413,10 @@
     <string name="activity_empty_chart_sub">Play a few songs or switch to a wider time range.</string>
     <string name="activity_empty_chart_sub_all_time">Play a few songs and your top tracks by plays and duration will appear here.</string>
     <string name="activity_switch_all_time">Show all time</string>
+    <string name="song_more_source_navidrome_mirror">Navidrome · On device</string>
+    <string name="song_more_quick_local_mirror">On device</string>
+    <string name="song_more_local_mirror_ready">Linked to device audio (%1$s) for zero-data offline playback</string>
+    <string name="song_info_source_navidrome_mirror_detail">Navidrome · Linked to device audio (%1$s), plays locally offline</string>
+    <string name="browse_device_only_hidden_artists">%1$d device-only tracks — Artists shows curated Navidrome library only</string>
+    <string name="browse_device_only_hidden_albums">%1$d device-only tracks — Albums shows curated Navidrome library only</string>
 </resources>

@@ -1,5 +1,14 @@
 # Unreleased
 
+- 重构 Navidrome 主曲库与手机本地双源架构（身份层与传输层解耦 + 取舍 A + 策略 2，同步更新 `docs/preview/Halcyon.html` 与 Android 端）：
+  - **主身份锚定 Navidrome + 本地镜像传输解耦（策略 2）**：`MusicCatalog` 配对命中手机本地同曲文件时不再用本地裸对象覆盖 Navidrome `Song`，始终保留完整的 Navidrome 封面、年份、流派、专辑艺人、曲序、收藏同步、服务器精校歌词与 Scrobble 身份；新增传输层 `PhoneLocalMirror`，在 `Song.playbackUri()` 与元数据/歌词/音质本地回退链中按 `App 离线缓存 → 手机本地镜像 → Navidrome 云端` 自动免流量优先走本地文件播放，并清理歌单详情中的旧版队列替换逻辑。
+  - **结构化视图严格纯净（取舍 A）**：当存在 Navidrome 主曲库时，音乐库「专辑 / 艺人」与搜索页「常听艺人 / 艺人 / 专辑」在「全部音乐 / 离线可播」等主范围下严格仅展示 Navidrome 主曲库，防止未整理的纯本地杂歌产生蓝色占位卡片，并在底部提供「去歌曲查看 ›」一键跳转；仅在主动切换至「手机本地」范围（或无服务器纯本地模式）时展示结构化本地专辑与艺人。
+  - **单曲操作与歌曲信息三态来源语义**：清晰区分「Navidrome 云端」「Navidrome · 本机可播（已关联本机镜像，不再重复下载且不显示危险的删除本机文件）」「仅手机本地」三态，并保证 Navidrome 曲目在「歌曲信息」中不被本机文件的原始标签覆盖，同时自动补全本地镜像文件大小。
+- Refactored the Navidrome-vs-device dual-source architecture (identity/transport separation + Tradeoff A + Strategy 2 across `docs/preview/Halcyon.html` and Android):
+  - **Navidrome Primary Identity + `PhoneLocalMirror` Transport (Strategy 2)**: `MusicCatalog` no longer overwrites paired Navidrome tracks with bare local `Song` copies, preserving curated covers, year, genre, album artist, track order, Star sync, server lyrics, and Scrobbling; added `PhoneLocalMirror` so `Song.playbackUri()` and local metadata/lyric/quality fallbacks transparently route `App offline cache -> paired phone mirror -> Navidrome stream` with zero traffic, and removed legacy playlist queue swapping.
+  - **Strict Pure Curated Views (Tradeoff A)**: When a Navidrome library is present, Library Albums/Artists and Search Top Artists/Artists/Albums under All/Offline/Server/Downloads strictly reflect the curated Navidrome catalog (with a subtle "View in Songs ›" note for device-only tracks), reserving local structured albums/artists for explicit Phone scope or server-less setups.
+  - **Clear 3-State Song Source Semantics**: Action and Song Info sheets distinguish Navidrome Cloud, Navidrome On-Device Mirror (shows green "On device", hides destructive "Delete device file", fills mirror file size, and prevents raw local tags from overriding curated Navidrome metadata), and Device-Only tracks.
+
 - 产品级精简与交互统一（同步落地至 `docs/preview/Halcyon.html` 交互原型与 Android 端）：
   - 精简顶栏与视图模式：音乐库「歌曲 / 艺人 / 专辑」顶栏统一收口为「随机播放 + 排序」2 图标并固定最优默认视图（歌曲单列、艺人圆头像列表、专辑 2 列画廊），移除冗余筛选、全选、局内搜索、布局切换与本地钉选；歌单列表同步移除顶部局内搜索保持双图标对称；专辑详情移除冗余「歌曲 / 专辑资料」双页签，改为吸顶「曲目 · N 首 + 排序」条，并将专辑资料与艺人简介收进 `···` 菜单；多选与排序仅保留在歌单与歌单详情（且移除无用的批量改标签入口）。
   - 统一全 App 单曲手势与操作面板：任意单曲行单击一律直接播放，长按与行尾 `⋮` 统一呼出重构后的单曲操作弹窗（无冗余标题、头部展示封面预览/规格与来源徽标/快捷红心、4 宫格高频操作、显式「前往艺人 / 前往专辑 / 歌曲信息」导航行并自动隐藏本地散曲缺失项，以及底部语境化红色危险操作区）；重构「歌曲信息」二级面板为顶部 3 规格卡片 + 来源说明 + 精简 6–7 行常用元数据卡片。

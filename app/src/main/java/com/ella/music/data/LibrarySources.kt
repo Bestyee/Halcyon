@@ -97,6 +97,48 @@ internal fun Song.normalizedRecordingKey(): Triple<String, List<String>, String>
     return Triple(normalizedTitle, normalizedArtists, normalizedAlbum)
 }
 
+/**
+ * Transport-layer lookup mapping a curated Navidrome song's identity to a matched local phone file.
+ * Keeps song identity, curated metadata, covers, lyrics, favorites, and scrobbling anchored to
+ * Navidrome while letting playback and offline fallbacks read directly from local phone storage.
+ */
+object PhoneLocalMirror {
+    @Volatile
+    private var bySongId: Map<Long, Song> = emptyMap()
+
+    @Volatile
+    private var byOnlineKey: Map<String, Song> = emptyMap()
+
+    internal fun update(serverTracks: List<Song>, localCopies: Map<Long, Song>) {
+        if (localCopies.isEmpty()) {
+            bySongId = emptyMap()
+            byOnlineKey = emptyMap()
+            return
+        }
+        val idMap = HashMap<Long, Song>(localCopies.size)
+        val onlineMap = HashMap<String, Song>(localCopies.size)
+        for (track in serverTracks) {
+            val copy = localCopies[track.id] ?: continue
+            idMap[track.id] = copy
+            onlineMirrorKey(track)?.let { onlineMap[it] = copy }
+        }
+        bySongId = idMap
+        byOnlineKey = onlineMap
+    }
+
+    fun localCopyOf(song: Song): Song? {
+        if (song.path.isContentAudioSource() || song.onlineId.isBlank()) return null
+        return bySongId[song.id] ?: onlineMirrorKey(song)?.let(byOnlineKey::get)
+    }
+
+    fun localPathFor(song: Song): String? = localCopyOf(song)?.path?.takeIf { it.isNotBlank() }
+
+    private fun onlineMirrorKey(song: Song): String? {
+        if (song.onlineSource.isBlank() || song.onlineId.isBlank()) return null
+        return "${song.onlineSource}:${song.onlineId}"
+    }
+}
+
 internal class MusicCatalog(
     val server: List<Song>,
     val phone: List<Song> = emptyList(),
@@ -115,6 +157,12 @@ internal class MusicCatalog(
             ) null else song.id to copy
         }.toMap()
     }
+    private val serverByLocalId: Map<Long, Song> = if (localCopies.isEmpty()) emptyMap() else buildMap {
+        for (track in server) {
+            val copy = localCopies[track.id] ?: continue
+            put(copy.id, track)
+        }
+    }
     val pairedKeys: Map<String, String> = if (localCopies.isEmpty()) emptyMap() else buildMap {
         for (track in server) {
             val copy = localCopies[track.id] ?: continue
@@ -125,25 +173,61 @@ internal class MusicCatalog(
         }
     }
 
-    private val matched = localCopies.values.map { it.id }.toSet()
-    private val extra = phone.filterNot { it.id in matched }
+    private val matchedLocalIds = localCopies.values.mapTo(HashSet()) { it.id }
+    val deviceOnly: List<Song> = phone.filterNot { it.id in matchedLocalIds }
+    private val deviceOnlyIds = deviceOnly.mapTo(HashSet()) { it.id }
+    private val serverIds = server.mapTo(HashSet()) { it.id }
+    private val phoneIds = phone.mapTo(HashSet()) { it.id }
+
     private val saved = server.filter { it.id in downloaded }
-    private val all = if (phone.isEmpty()) server else server.map {
-        if (it.id in downloaded) it else localCopies[it.id] ?: it
-    } + extra
-    private val savedCopies = downloaded.mapNotNull(localCopies::get).map(Song::id).toSet()
-    private val offline = saved + phone.filterNot { it.id in savedCopies }
-    private val phoneIds = phone.map { it.id }.toSet()
-    fun local(song: Song) = song.id in phoneIds || song.id in localCopies
+    // Navidrome Primary Identity + Strategy 2: paired tracks always retain their curated Navidrome
+    // Song identity & metadata; PhoneLocalMirror routes playback to local storage with zero traffic.
+    private val all = server + deviceOnly
+    private val offlineServer = server.filter { it.id in downloaded || it.id in localCopies }
+    private val offline = offlineServer + deviceOnly
+    private val phoneTracks = phone.map { serverByLocalId[it.id] ?: it }
+
+    fun local(song: Song): Boolean = song.id in phoneIds || song.id in localCopies
+    fun hasLocalMirror(song: Song): Boolean = song.id in localCopies
+    fun localMirrorOf(song: Song): Song? = localCopies[song.id]
+    fun isDeviceOnly(song: Song): Boolean = song.id in deviceOnlyIds
+    fun isServerTrack(song: Song): Boolean = song.id in serverIds || song.onlineId.isNotBlank()
+    fun isOfflinePlayable(song: Song): Boolean =
+        song.id in downloaded || song.id in localCopies || song.id in deviceOnlyIds || !song.path.isHttpAudioSource()
+
     fun folderOf(song: Song): String =
         phoneFolders[song.id] ?: localCopies[song.id]?.id?.let(phoneFolders::get).orEmpty()
-    fun tracks(scope: MusicScope) = when (scope) {
+
+    fun tracks(scope: MusicScope): List<Song> = when (scope) {
         MusicScope.All -> all
         MusicScope.Offline -> offline
         MusicScope.Downloads -> saved
         MusicScope.Server -> server
-        MusicScope.Phone -> phone
+        MusicScope.Phone -> phoneTracks
     }
+
+    /**
+     * Tradeoff A: Curated structured tracks for Albums & Artists views.
+     * When a Navidrome server library exists, All/Offline/Server/Downloads restrict Albums & Artists
+     * strictly to Navidrome so heterogeneous device-only files never pollute curated galleries.
+     * Only an explicit [MusicScope.Phone] filter (or a phone-only setup with no server tracks)
+     * includes structured phone-only tracks.
+     */
+    fun structuredTracks(scope: MusicScope, forArtists: Boolean): List<Song> {
+        val base = when {
+            server.isEmpty() -> tracks(scope)
+            scope == MusicScope.All -> server
+            scope == MusicScope.Offline -> offlineServer
+            scope == MusicScope.Downloads -> saved
+            scope == MusicScope.Server -> server
+            scope == MusicScope.Phone -> phoneTracks
+            else -> server
+        }
+        return if (forArtists) base.filter(Song::hasStructuredArtist) else base.filter(Song::hasStructuredAlbum)
+    }
+
+    fun excludedFromStructuredCount(scope: MusicScope, forArtists: Boolean): Int =
+        (tracks(scope).size - structuredTracks(scope, forArtists).size).coerceAtLeast(0)
 }
 
 internal data class PhoneScan(
@@ -182,7 +266,9 @@ internal class LibrarySources(
             phone = phone,
             downloaded = songs.filter(RemoteAudioCache::isDownloaded).map(Song::id).toSet(),
             phoneFolders = folderLabels
-        )
+        ).also { built ->
+            PhoneLocalMirror.update(built.server, built.localCopies)
+        }
     }.flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.Eagerly, MusicCatalog(remote.value))
 
     private var job: Job? = null

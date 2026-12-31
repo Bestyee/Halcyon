@@ -264,16 +264,28 @@ internal fun LibrarySearchScreen(
         }
     }
 
+    val structuredArtistPool = remember(catalog, activeScope) {
+        catalog.structuredTracks(activeScope, forArtists = true)
+    }
+    val structuredAlbumPool = remember(catalog, activeScope) {
+        catalog.structuredTracks(activeScope, forArtists = false)
+    }
+    val structuredAllAlbumPool = remember(catalog) {
+        catalog.structuredTracks(MusicScope.All, forArtists = false)
+    }
     val browseBuckets = remember(scopedSongs, catalog, hiResSongIds, playbackStats) {
         buildSearchBrowseBuckets(scopedSongs, catalog, hiResSongIds, playbackStats)
     }
-    val topArtists = remember(scopedSongs, nameRules) { topSearchArtists(scopedSongs, limit = 7) }
+    val topArtists = remember(structuredArtistPool, nameRules) { topSearchArtists(structuredArtistPool, limit = 7) }
     val favoritesName = stringResource(R.string.playlist_favorites_default_name)
 
     val baseResults by rememberBackgroundBrowseCalculation(
         EditorialSearchResults(),
         scopedSongs,
         allSongs,
+        structuredArtistPool,
+        structuredAlbumPool,
+        structuredAllAlbumPool,
         playlists,
         playlistSongsById,
         trimmedQuery,
@@ -286,7 +298,10 @@ internal fun LibrarySearchScreen(
             playlists = playlists,
             playlistSongsById = playlistSongsById,
             query = trimmedQuery,
-            favoritesDisplayName = favoritesName
+            favoritesDisplayName = favoritesName,
+            structuredArtistPool = structuredArtistPool,
+            structuredAlbumPool = structuredAlbumPool,
+            structuredAllAlbumPool = structuredAllAlbumPool
         )
     }
 
@@ -467,7 +482,7 @@ internal fun LibrarySearchScreen(
                             "${stringResource(activeScope.label)} · $title · ${stringResource(R.string.browse_tracks, activeBucket.songs.size)}"
                         }
                         else -> {
-                            val albumCount = scopedSongs.filter(Song::hasStructuredAlbum).distinctBy { it.albumIdentityId() }.size
+                            val albumCount = structuredAlbumPool.distinctBy { it.albumIdentityId() }.size
                             "${stringResource(activeScope.label)} · ${stringResource(R.string.sr_song_count, scopedSongs.size)} · ${stringResource(R.string.browse_album_count, albumCount)}"
                         }
                     }
